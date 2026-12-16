@@ -1,0 +1,166 @@
+import { createECDH, createHash, createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { WebSocket } from "ws";
+import { LanError } from "../lan-webui/ports.ts";
+import type { LanWorkspace } from "../lan-webui/workspace";
+import type { createDirectPeer } from "./desktop-rtc";
+
+type Options = {
+  url: URL;
+  secret: string;
+  workspace: Pick<LanWorkspace, "subscribe" | "livePreview">;
+  authorized(): Promise<boolean>;
+  dispatch(id: string, command: unknown, requireActive: () => void): Promise<unknown>;
+  direct: typeof createDirectPeer;
+  onClose(): void;
+};
+
+function createPeer(options: Options, relay: (value: string) => void, disconnect: () => void) {
+  let closed = false;
+  let session = "";
+  let key: Buffer | undefined;
+  let sent = 0, highest = 0, pending = 0;
+  let queue = Promise.resolve();
+  const seen = new Set<number>();
+  const stun = process.env.PI_DESKTOP_STUN_URL ?? "stun:stun.cloudflare.com:3478";
+  const server = /^stun:[a-z0-9.-]+(:[0-9]+)?$/i.test(stun) ? stun : "";
+  let direct: Awaited<ReturnType<typeof createDirectPeer>> | undefined;
+  let attempted = false;
+  let revision = 0;
+  const handshake = setTimeout(disconnect, 10000);
+  const unsubscribe = options.workspace.subscribe(({ sessionId }) => {
+    if (!sessionId || sessionId !== session || closed) return;
+    const current = ++revision;
+    void Promise.all([options.authorized(), options.workspace.livePreview(sessionId)]).then(([allowed, text]) => {
+      if (!allowed) return disconnect();
+      if (current === revision && sessionId === session) {
+        send({ event: text === undefined ? "refresh" : "live", session, text, revision });
+      }
+    }).catch(disconnect);
+  });
+
+  function requireActive() {
+    if (closed) throw new LanError(403, "FORBIDDEN");
+  }
+
+  function send(value: unknown, signaling = false) {
+    if (closed || !key) return;
+    const iv = randomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm", key, iv);
+    cipher.setAAD(Buffer.from("pi"));
+    const content = cipher.update(JSON.stringify([++sent, value]));
+    const frame = Buffer.concat([iv, content, cipher.final(), cipher.getAuthTag()]).toString("base64");
+    if (signaling || !direct?.send(frame)) relay(frame);
+  }
+
+  async function handle(frame: string, viaDirect: boolean) {
+    requireActive();
+    if (frame.length > 768 * 1024) throw new Error("Oversize");
+    if (!key) {
+      if (viaDirect || frame.length !== 90 || !frame.startsWith("K:")) throw new Error("Handshake");
+      const curve = createECDH("prime256v1");
+      const pub = curve.generateKeys();
+      key = createHash("sha256").update(curve.computeSecret(Buffer.from(frame.slice(2), "base64"))).digest();
+      clearTimeout(handshake);
+      relay("K:" + pub.toString("base64"));
+      send({ ready: true, stun: server }, true);
+      return;
+    }
+    const data = Buffer.from(frame, "base64");
+    const cipher = createDecipheriv("aes-256-gcm", key, data.subarray(0, 12));
+    cipher.setAAD(Buffer.from("web"));
+    cipher.setAuthTag(data.subarray(-16));
+    const [seq, message] = JSON.parse(Buffer.concat([cipher.update(data.subarray(12, -16)), cipher.final()]).toString());
+    if (!Number.isSafeInteger(seq) || seq <= 0 || seq <= highest - 128 || seen.has(seq)) throw new Error("Replay");
+    highest = Math.max(highest, seq);
+    seen.add(seq);
+    for (const n of seen) if (n <= highest - 128) seen.delete(n);
+    if (message.signal && !viaDirect) {
+      if (!attempted && message.signal.description?.type === "offer") {
+        attempted = true;
+        void options.direct(server, packet => {
+          if (packet.signal) send({ signal: packet.signal }, true);
+          if (packet.data) receive(packet.data, true);
+        }).then(peer => {
+          if (closed) return peer.close();
+          direct = peer;
+          peer.signal(message.signal);
+          for (const candidate of candidates.splice(0)) peer.signal(candidate);
+        }).catch(() => send({ noDirect: true }, true));
+      } else if (message.signal.candidate) {
+        if (direct) direct.signal(message.signal);
+        else if (candidates.length < 64) candidates.push(message.signal);
+      }
+      return;
+    }
+    const { id, command } = message;
+    if (typeof id !== "string" || !/^[a-f0-9-]{36}$/.test(id) || !command || !(await options.authorized())) throw new Error("Forbidden");
+    requireActive();
+    try {
+      if (data.length > (command.op === "video_upload" ? 541 : 97) * 1024) throw new LanError(413, "PAYLOAD_TOO_LARGE");
+      const result = await options.dispatch(id, command, requireActive);
+      if (command.op === "conversation") session = command.session;
+      if (Buffer.byteLength(JSON.stringify(result ?? null)) > 3 * 1024 * 1024) throw new LanError(413, "PAYLOAD_TOO_LARGE");
+      send({ id, result });
+    } catch (error) {
+      send({ id, error: error instanceof LanError ? error.code : "FAILED" });
+    }
+  }
+  const candidates: unknown[] = [];
+  function receive(frame: string, viaDirect = false) {
+    if (closed) return;
+    if (++pending > 64) return disconnect();
+    queue = queue.then(() => handle(frame, viaDirect)).catch(disconnect).finally(() => { pending--; });
+  }
+  return {
+    receive,
+    close() {
+      closed = true;
+      clearTimeout(handshake);
+      unsubscribe();
+      direct?.close();
+    },
+  };
+}
+
+export function openLiveLink(options: Options) {
+  const peers = new Map<string, ReturnType<typeof createPeer>>();
+  const socket = new WebSocket(options.url, {
+    headers: { Authorization: "Bearer " + options.secret },
+    maxPayload: 800 * 1024, perMessageDeflate: false, handshakeTimeout: 10000,
+  });
+  let heartbeat: ReturnType<typeof setTimeout>;
+  function renew() {
+    clearTimeout(heartbeat);
+    heartbeat = setTimeout(() => socket.terminate(), 30000);
+  }
+  function drop(id: string) {
+    peers.get(id)?.close();
+    peers.delete(id);
+  }
+  function send(id: string, frame: string) {
+    if (socket.readyState !== WebSocket.OPEN) return;
+    if (socket.bufferedAmount > 12 * 1024 * 1024) return socket.terminate();
+    socket.send(id + ":" + frame);
+  }
+  socket.on("open", renew);
+  socket.on("ping", renew);
+  socket.on("error", () => socket.terminate());
+  socket.on("message", raw => {
+    const frame = raw.toString();
+    if (frame.length === 37 && frame[0] === "-") return drop(frame.slice(1));
+    if (frame.length === 37 && frame[0] === "+") {
+      const id = frame.slice(1);
+      if (peers.size >= 8 || peers.has(id)) return socket.terminate();
+      peers.set(id, createPeer(options, data => send(id, data), () => { drop(id); send(id, ""); }));
+    } else if (frame[36] === ":") peers.get(frame.slice(0, 36))?.receive(frame.slice(37));
+  });
+  socket.on("close", () => {
+    clearTimeout(heartbeat);
+    for (const id of peers.keys()) drop(id);
+    options.onClose();
+  });
+  return () => {
+    for (const id of peers.keys()) drop(id);
+    socket.terminate();
+  };
+}

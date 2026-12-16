@@ -1,0 +1,4 @@
+provider: github
+owner: XSZ-xmy
+repo: MixAI-Desktop
+updaterCacheDirName: '@pi-desktopdesktop-updater'

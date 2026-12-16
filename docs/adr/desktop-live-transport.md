@@ -1,0 +1,43 @@
+# Authenticated remote desktop transport
+
+Accepted for the Windows candidate on 2026-12-16.
+
+## Decision
+
+The existing device grant authorizes a desktop WebSocket to the same
+MixAI origin. The dashboard exchanges its authenticated session for a
+15-second single-use ticket scoped to the live device and owner. Send
+the ticket in the first frame. Neither ticket nor secret belongs in a URL.
+The relay checks browser origin, validates sessions at admission, on
+forwarded browser messages and on heartbeats, and disconnects on revocation.
+At most eight clients share a host. A new host replaces the prior connection.
+
+A fresh P-256 exchange through the authenticated relay establishes a
+per-peer AES-GCM key. Frames use random 96-bit nonces, direction-specific
+authenticated data and replay windows. Trust in the signalling service
+is required for public key authenticity. It can observe metadata. There
+is no independent device fingerprint verification. Loss of the control
+socket closes its peers. A network partition can take up to the heartbeat
+deadline to detect.
+
+An isolated sandboxed WebContentsView handles SDP, ICE and ciphertext.
+Default STUN is stun:stun.cloudflare.com:3478. Set PI_DESKTOP_STUN_URL to
+an approved STUN address or off to disable external discovery. Peers may
+learn network addresses. Never expose Electron APIs or local paths through
+the renderer. Both routes use the same desktop operation allowlist and
+workspace admission checks. Legacy HTTPS command polling remains available
+and uses its original trust model. A sticky single worker is needed for
+the live path. No TURN service or inbound firewall rule is required.
+
+## Validation and references
+
+Test ticket replay, expiry, revocation, owner isolation, foreign origin,
+ordered video chunks, direct channel loss and reconnection without replay.
+Validate deployment-specific TLS termination and WebSocket forwarding
+separately. This decision does not certify the entire system against ASVS.
+
+- [OWASP ASVS 5.0.0](https://owasp.org/www-project-application-security-verification-standard/)
+- [Authentication](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)
+- [Session management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+- [CSRF prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
+- [WebSockets](https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html)

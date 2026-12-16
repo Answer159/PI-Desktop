@@ -4,11 +4,17 @@
 
 # PI-Desktop
 
+### [↓ Download for Windows x64 · 立即下载](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.8/PI-Desktop-Setup-0.24.8.exe)
+
+**v0.24.8** · EXE · 108 MiB · [SHA-256 checksum](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.8/PI-Desktop-Setup-0.24.8.exe.sha256) · [Release notes](https://github.com/Answer159/PI-Desktop/releases/tag/v0.24.8)
+
+This installer is unsigned. Windows may show an unknown publisher warning.
+
 </div>
 
 ## About this distribution
 
-[Answer159/PI-Desktop](https://github.com/Answer159/PI-Desktop) is an independent source distribution based on [XSZ-xmy/MixAI-Desktop at 732fa3d](https://github.com/XSZ-xmy/MixAI-Desktop/tree/732fa3d05cfa427616ac67a0c4468e70c6aa75ec), with modifications dated 2026-12-16. It retains the upstream [LGPL v3 license](LICENSE) and attributions. The badges and download links below refer to upstream releases, which do not include these changes.
+[Answer159/PI-Desktop](https://github.com/Answer159/PI-Desktop) is an independent source distribution based on [XSZ-xmy/MixAI-Desktop at 732fa3d](https://github.com/XSZ-xmy/MixAI-Desktop/tree/732fa3d05cfa427616ac67a0c4468e70c6aa75ec), with modifications dated 2026-12-16. It retains the upstream [LGPL v3 license](LICENSE) and attributions. For updates to this distribution, use the [PI-Desktop releases page](https://github.com/Answer159/PI-Desktop/releases).
 
 This version adds account-based remote workspaces, LAN pairing links, media transfer and local model configuration import. The WAN client requires a compatible New API gateway with the desktop relay enabled. The gateway is distributed separately.
 
@@ -25,15 +31,15 @@ Local-first · Model-agnostic · Plugin-powered · macOS / Windows / Linux
 
 <br />
 
-[![Release](https://img.shields.io/github/v/release/XSZ-xmy/MixAI-Desktop?label=release)](https://github.com/XSZ-xmy/MixAI-Desktop/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/XSZ-xmy/MixAI-Desktop/total?label=downloads)](https://github.com/XSZ-xmy/MixAI-Desktop/releases)
-[![Stars](https://img.shields.io/github/stars/XSZ-xmy/MixAI-Desktop?style=flat\&label=stars)](https://github.com/XSZ-xmy/MixAI-Desktop/stargazers)
-[![CI](https://github.com/XSZ-xmy/MixAI-Desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/XSZ-xmy/MixAI-Desktop/actions/workflows/ci.yml)
-[![License](https://img.shields.io/github/license/XSZ-xmy/MixAI-Desktop)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/Answer159/PI-Desktop?label=release)](https://github.com/Answer159/PI-Desktop/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Answer159/PI-Desktop/total?label=downloads)](https://github.com/Answer159/PI-Desktop/releases)
+[![Stars](https://img.shields.io/github/stars/Answer159/PI-Desktop?style=flat\&label=stars)](https://github.com/Answer159/PI-Desktop/stargazers)
+[![Upstream CI](https://github.com/XSZ-xmy/MixAI-Desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/XSZ-xmy/MixAI-Desktop/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/Answer159/PI-Desktop)](LICENSE)
 
 <br />
 
-**[Download](https://github.com/XSZ-xmy/MixAI-Desktop/releases/latest)** ·
+**[Download for Windows x64](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.8/PI-Desktop-Setup-0.24.8.exe)** ·
 [MixAI](https://imixai.xyz/) ·
 [Documentation](docs/index.md) ·
 [Build a Plugin](docs/plugin-development.md) ·
@@ -563,7 +569,7 @@ setting in Agent mode. See [account and catalog behavior](docs/spec/03-runtime/1
 
 ### 01
 
-**Download**
+**[Download for Windows x64](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.8/PI-Desktop-Setup-0.24.8.exe)**
 
 Install PI-Desktop
 
@@ -604,21 +610,15 @@ Agent / Plan / Goal
 
 <div align="center">
 
-### [Download MixAI Desktop →](https://github.com/XSZ-xmy/MixAI-Desktop/releases/latest)
-
-**macOS · Windows**
+### [Download for Windows x64 →](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.8/PI-Desktop-Setup-0.24.8.exe)
 
 </div>
 
 ### Packages
 
-| Platform | Architecture | Installer |
-| -------- | ------------ | --------- |
-| macOS | Apple Silicon (arm64) | `-arm64.dmg` |
-| macOS | Intel (x64) | `-x64.dmg` |
-| Windows | x86 and x64 | Universal NSIS installer |
+[PI-Desktop-Setup-0.24.8.exe](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.8/PI-Desktop-Setup-0.24.8.exe) · [SHA-256 checksum](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.8/PI-Desktop-Setup-0.24.8.exe.sha256)
 
-The Windows installer selects the correct architecture and supports in-app updates. On macOS, choose the DMG for your Mac. If upgrading from a Universal DMG, download the matching installer manually once. Subsequent macOS builds check for updates for that architecture. Windows v0.24.0 also needs one manual upgrade.
+This repository currently publishes Windows x64 installers. Check [Releases](https://github.com/Answer159/PI-Desktop/releases) for updates to this distribution.
 
 Linux desktop packages can be built locally using the [release runbook](docs/spec/06-delivery/06-release-runbook.md#6-native-runner-release-packages). SSH workspace bootstrap requires a separately supplied matching host bundle.
 
@@ -767,7 +767,7 @@ See [LICENSE](LICENSE) for details. MixAI Desktop builds on the [iAgent fork](ht
 
 <br />
 
-**[Download](https://github.com/XSZ-xmy/MixAI-Desktop/releases/latest)** ·
+**[Download for Windows x64](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.8/PI-Desktop-Setup-0.24.8.exe)** ·
 [Documentation](docs/index.md) ·
 [Build a Plugin](docs/plugin-development.md)
 

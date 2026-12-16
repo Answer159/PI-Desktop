@@ -4,6 +4,12 @@
 
 # PI-Desktop
 
+### [↓ 立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.8/PI-Desktop-Setup-0.24.8.exe)
+
+**v0.24.8** · EXE · 108 MiB · [SHA-256 校验文件](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.8/PI-Desktop-Setup-0.24.8.exe.sha256) · [版本说明](https://github.com/Answer159/PI-Desktop/releases/tag/v0.24.8)
+
+此安装包未签名，Windows 可能会提示未知发布者。
+
 ### 可拆卸的 AI Agent 桌面工作台
 
 **把项目、Agent、模型、插件和工作流，装进一个长期可用的桌面环境。**
@@ -12,16 +18,16 @@
 
 <br />
 
-[![Release](https://img.shields.io/github/v/release/XSZ-xmy/MixAI-Desktop?label=release)](https://github.com/XSZ-xmy/MixAI-Desktop/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/XSZ-xmy/MixAI-Desktop/total?label=downloads)](https://github.com/XSZ-xmy/MixAI-Desktop/releases)
-[![Stars](https://img.shields.io/github/stars/XSZ-xmy/MixAI-Desktop?style=flat\&label=stars)](https://github.com/XSZ-xmy/MixAI-Desktop/stargazers)
-[![CI](https://github.com/XSZ-xmy/MixAI-Desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/XSZ-xmy/MixAI-Desktop/actions/workflows/ci.yml)
-[![License](https://img.shields.io/github/license/XSZ-xmy/MixAI-Desktop)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/Answer159/PI-Desktop?label=release)](https://github.com/Answer159/PI-Desktop/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Answer159/PI-Desktop/total?label=downloads)](https://github.com/Answer159/PI-Desktop/releases)
+[![Stars](https://img.shields.io/github/stars/Answer159/PI-Desktop?style=flat\&label=stars)](https://github.com/Answer159/PI-Desktop/stargazers)
+[![Upstream CI](https://github.com/XSZ-xmy/MixAI-Desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/XSZ-xmy/MixAI-Desktop/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/Answer159/PI-Desktop)](LICENSE)
 QQ 交流群：116098473
 
 <br />
 
-**[立即下载](https://github.com/XSZ-xmy/MixAI-Desktop/releases/latest)** ·
+**[立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.8/PI-Desktop-Setup-0.24.8.exe)** ·
 [MixAI 官网](https://imixai.xyz/) ·
 [使用文档](docs/zh-CN/index.md) ·
 [插件开发](docs/plugin-development.md) ·
@@ -545,7 +551,7 @@ Execution
 
 ### 01
 
-**下载**
+**[立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.8/PI-Desktop-Setup-0.24.8.exe)**
 
 安装 PI-Desktop
 
@@ -586,21 +592,15 @@ Agent / Plan / Goal
 
 <div align="center">
 
-### [下载 MixAI Desktop →](https://github.com/XSZ-xmy/MixAI-Desktop/releases/latest)
-
-**macOS · Windows**
+### [立即下载 Windows x64 安装包 →](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.8/PI-Desktop-Setup-0.24.8.exe)
 
 </div>
 
 ### 安装包
 
-| 系统 | 支持架构 | 安装包 |
-| ---- | -------- | ------ |
-| macOS | Apple 芯片（arm64） | `-arm64.dmg` |
-| macOS | Intel（x64） | `-x64.dmg` |
-| Windows | x86 和 x64 | 通用 EXE |
+[PI-Desktop-Setup-0.24.8.exe](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.8/PI-Desktop-Setup-0.24.8.exe) · [SHA-256 校验文件](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.8/PI-Desktop-Setup-0.24.8.exe.sha256)
 
-Windows 安装包自动选择对应架构，支持应用内更新。macOS 请下载对应架构的 DMG。从通用版升级时，需手动下载一次对应的安装包，此后的 macOS 版本会按架构检查更新。Windows v0.24.0 也需要手动升级一次。
+本仓库当前提供 Windows x64 安装包。请在[发布页](https://github.com/Answer159/PI-Desktop/releases)获取本分支的更新。
 
 Linux 桌面包可按[发布手册](docs/spec/06-delivery/06-release-runbook.md#6-native-runner-release-packages)本地构建。自动部署 SSH 远程工作区需要另行提供匹配版本的主机包。
 
@@ -659,8 +659,8 @@ PI-Desktop 也可以作为开发者构建 Agent 产品的宿主平台。
 #### Start
 
 ```bash
-git clone https://github.com/XSZ-xmy/MixAI-Desktop.git
-cd MixAI-Desktop
+git clone https://github.com/Answer159/PI-Desktop.git
+cd PI-Desktop
 
 pnpm install
 
@@ -748,7 +748,7 @@ PI-Desktop 使用 **GNU Lesser General Public License v3.0**。
 
 <br />
 
-**[立即下载](https://github.com/XSZ-xmy/MixAI-Desktop/releases/latest)** ·
+**[立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.8/PI-Desktop-Setup-0.24.8.exe)** ·
 [Documentation](docs/index.md) ·
 [Build a Plugin](docs/plugin-development.md)
 

@@ -911,7 +911,7 @@ export const api = {
       IPC.invoke.modelConfigImportScan, source,
     ),
   runImportModelConfigs: (items: ModelConfigImportCandidate[]) =>
-    invoke<ImportRunResult>(IPC.invoke.modelConfigImportRun, items),
+    invoke<ImportRunResult & { discoveredCounts?: Record<string, number> }>(IPC.invoke.modelConfigImportRun, items),
   getSettings: () => invoke<AppSettings>(IPC.invoke.settingsGet).then(normalizeSettings),
   getStorageInfo: () => invoke<StorageInfo>(IPC.invoke.storageGet),
   chooseStorageDirectory: () => invoke<string | null>(IPC.invoke.storageChoose),

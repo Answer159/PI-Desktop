@@ -450,3 +450,8 @@ confirm a reply reaches the session, and verify that importing again skips
 duplicates and preserves the original default. Check that a sign-in-only
 profile produces guidance without creating a provider. No live credentials
 or paid requests are needed.
+
+For model discovery, publish two models for a single configured default.
+Check the import count and cached choices. Add a third model and repeat
+the import. Verify that the same provider now has three choices. Make
+discovery fail and verify that the cache and default still work.

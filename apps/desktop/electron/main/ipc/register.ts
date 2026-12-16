@@ -297,6 +297,8 @@ export function registerIpcHandlers(dependencies: RegisterIpcDependencies) {
     sendToRenderer,
   });
   registerSessionIpc({
+    refreshImportedModels: (providerId) =>
+      invokeInternal(IPC.invoke.providersListModels, [{ providerId, source: "refresh" }]),
     registrar,
     getHost,
     getSidecar,

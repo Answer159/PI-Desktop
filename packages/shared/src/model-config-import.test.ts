@@ -514,6 +514,7 @@ describe("parseCcSwitchProviders", () => {
       secretValue: "sk-cc",
     });
     expect(drafts.find((d) => d.externalId === "opencode:ink")?.secretValue).toBe("sk-ink");
+    expect(drafts.find((d) => d.externalId === "gemini:gemini-gw")?.apiStyle).toBe("google_generative_ai");
     expect(drafts.find((d) => d.externalId === "gemini:gemini-gw")?.modelIds).toEqual([
       "gemini-2.5-pro",
     ]);

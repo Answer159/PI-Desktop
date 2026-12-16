@@ -577,6 +577,10 @@ a usage tab.
   CLI and Gemini CLI setup buttons scan only the chosen source and import a single API-key profile
   in one action. Multiple matches require selection. The general scan only
   previews matches. Subscription sessions stay with their sign-in providers.
+  Importing a selected key refreshes the saved provider's model cache, even
+  when the same endpoint, protocol and key already exist. Show the merged
+  model count after successful discovery. Keep local bindings and defaults
+  when the service does not publish a list.
   Gemini CLI reads the user settings and dotenv file under ~/.gemini, honoring
   an absolute GEMINI_CLI_HOME. Antigravity CLI uses ~/.gemini/antigravity-cli
   and requires modelProvider set to gemini. Both accept GEMINI_API_KEY from

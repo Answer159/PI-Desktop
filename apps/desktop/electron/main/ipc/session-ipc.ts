@@ -99,6 +99,10 @@ function modelConfigSelectionKey(value: unknown): string | null {
 }
 
 export type SessionIpcDependencies = {
+  refreshImportedModels: (providerId: string) => Promise<{
+    source: string;
+    models: Array<{ modelId: string }>;
+  }>;
   registrar: IpcRegistrar;
   getHost: () => HostProcess | null;
   getSidecar: () => AgentSidecar | null;
@@ -122,6 +126,7 @@ export type SessionIpcDependencies = {
 };
 
 export function registerSessionIpc({
+  refreshImportedModels,
   registrar,
   getHost,
   getSidecar,
@@ -857,6 +862,7 @@ export function registerSessionIpc({
           return { ...provider, secretValue };
         }),
       );
+      const selectedProviders = new Map<string, string>();
       let firstImported:
         | { id: string; defaultModelId?: string; models?: Array<{ id: string }> }
         | undefined;
@@ -870,7 +876,9 @@ export function registerSessionIpc({
           });
           continue;
         }
-        if (draftMatchesExisting(draft, known)) {
+        const match = known.find((provider) => draftMatchesExisting(draft, [provider]));
+        if (match) {
+          if (draft.hasSecret && key) selectedProviders.set(key, match.id);
           skipped += 1;
           continue;
         }
@@ -885,6 +893,7 @@ export function registerSessionIpc({
             secretValue: draft.secretValue,
           });
           firstImported ??= created.provider;
+          if (draft.hasSecret && key) selectedProviders.set(key, created.provider.id);
         } catch {
           failed += 1;
           logger.app("provider", "warn", "model config import failed", {
@@ -913,10 +922,33 @@ export function registerSessionIpc({
           });
         }
       }
+      // Only probe explicitly selected, saved providers. The normal discovery
+      // path merges the remote cache without replacing configured bindings.
+      const refreshIds = new Set(selectedProviders.values());
+      const modelCounts = new Map<string, number>();
+      const pending = refreshIds.values();
+      await Promise.all(Array.from({ length: Math.min(3, refreshIds.size) }, async () => {
+        for (const providerId of pending) {
+          try {
+            const result = await refreshImportedModels(providerId);
+            if (result.source === "remote" && result.models.length) {
+              modelCounts.set(providerId, result.models.length);
+            }
+          } catch {
+            logger.app("provider", "warn", "imported model discovery unavailable", {
+              data: { providerId },
+            });
+          }
+        }
+      }));
       logger.app("provider", "info", "model config import finished", {
         data: { imported, skipped, failed },
       });
-      return { imported, skipped, failed };
+      const discoveredCounts = Object.fromEntries(
+        [...selectedProviders].filter(([, id]) => modelCounts.has(id))
+          .map(([key, id]) => [key, modelCounts.get(id)]),
+      );
+      return { imported, skipped, failed, discoveredCounts };
     },
   );
 

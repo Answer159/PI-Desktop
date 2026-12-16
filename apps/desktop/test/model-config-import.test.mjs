@@ -268,6 +268,32 @@ test("scanModelConfigs keeps same-endpoint CC Switch profiles with different key
   assert.equal(drafts.find((d) => d.externalId === "claude:other")?.secretValue, "sk-other");
 });
 
+test("CC Switch and the Gemini CLI share one native discovery endpoint", async () => {
+  const homeDir = await mkdtemp(join(tmpdir(), "pi-cc-gemini-"));
+  await mkdir(join(homeDir, ".cc-switch"));
+  await mkdir(join(homeDir, ".gemini"));
+  const env = {
+    GEMINI_API_KEY: "fixture-local",
+    GOOGLE_GEMINI_BASE_URL: "https://gateway.example/google",
+    GEMINI_MODEL: "gemini-primary",
+  };
+  await writeFile(join(homeDir, ".gemini", ".env"),
+    Object.entries(env).map(([key, value]) => key + "=" + value).join("\n"));
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(join(homeDir, ".cc-switch", "cc-switch.db"));
+  db.exec("CREATE TABLE providers (id TEXT, app_type TEXT, name TEXT, settings_config TEXT)");
+  db.prepare("INSERT INTO providers VALUES (?, ?, ?, ?)").run(
+    "gateway", "gemini", "Gateway", JSON.stringify({ env }),
+  );
+  db.close();
+  const drafts = await scanModelConfigs({ homeDir, env: {} });
+  assert.equal(drafts.length, 1);
+  assert.equal(drafts[0].source, "cc-switch");
+  assert.equal(drafts[0].baseUrl, "https://gateway.example/google/v1beta");
+  assert.equal(drafts[0].apiStyle, "google_generative_ai");
+  assert.deepEqual(drafts[0].modelIds, ["gemini-primary"]);
+});
+
 // Regression: issue #588. Reproduces the reporter's scenario — a stale
 // cc-switch v18 pi snapshot missing one model, plus a newer ~/.pi/agent/models.json
 // that lists all ten. The old code returned the snapshot under the "cc-switch"

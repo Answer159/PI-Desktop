@@ -37,6 +37,7 @@ export function ModelConfigImportPanel() {
   );
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const disclosure = useGroupDisclosure();
+  const [discoveredCounts, setDiscoveredCounts] = useState<Record<string, number>>({});
   const [scanning, setScanning] = useState(false);
   const [importing, setImporting] = useState(false);
 
@@ -48,6 +49,7 @@ export function ModelConfigImportPanel() {
     try {
       const res = await api.scanImportModelConfigs(source);
       setCandidates(res.providers);
+      setDiscoveredCounts({});
       const only = res.providers.length === 1 ? res.providers[0] : undefined;
       setSelected(new Set(only?.hasSecret ? [keyOf(only)] : []));
       disclosure.reset();
@@ -69,6 +71,7 @@ export function ModelConfigImportPanel() {
     setImporting(true);
     try {
       const res = await api.runImportModelConfigs(items);
+      setDiscoveredCounts((previous) => ({ ...previous, ...res.discoveredCounts }));
       await refreshProviders();
       if (res.imported) useAppStore.setState({ settings: await api.getSettings() });
       showToast(
@@ -197,7 +200,7 @@ export function ModelConfigImportPanel() {
                           key={key}
                           title={candidate.name}
                           meta={`${t("settings.importModelsCount", {
-                            count: candidate.modelIds.length,
+                            count: discoveredCounts[key] ?? candidate.modelIds.length,
                           })}${host ? ` · ${host}` : ""}`}
                           checked={selected.has(key)}
                           onChange={(on) => setSelected((previous) => toggleKey(previous, key, on))}

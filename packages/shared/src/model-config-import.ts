@@ -790,7 +790,7 @@ function parseCcSwitchGemini(
   const settings = asRecord(row.settingsConfig) ?? {};
   const envMap = stringMap(settings.env);
   const config = asRecord(settings.config) ?? {};
-  const baseUrl = firstString(
+  const configuredUrl = firstString(
     envMap.GOOGLE_GEMINI_BASE_URL,
     envMap.GEMINI_BASE_URL,
     envMap.GOOGLE_API_BASE,
@@ -802,14 +802,17 @@ function parseCcSwitchGemini(
   const modelIds = uniqueModelIds([
     firstString(config.model, settings.model, envMap.GEMINI_MODEL, envMap.GOOGLE_MODEL),
   ]);
-  const named = matchNamedPreset({ baseUrl: baseUrl ?? undefined, vendorKey: "google" });
-  if (!baseUrl && !secret) return [];
+  if (!configuredUrl && !secret) return [];
+  const google = matchNamedPreset({ vendorKey: "google" })!;
+  const baseUrl = geminiEndpoint(configuredUrl || google.baseUrl);
+  if (!baseUrl || (secret && baseUrl.includes(secret))) return [];
+  const named = matchNamedPreset({ baseUrl, vendorKey: "google" });
   const draft = finishDraft({
     source: "cc-switch",
     externalId: `${row.appType}:${row.id}`,
     name: row.name || row.id,
     baseUrl,
-    apiStyle: named?.apiStyle ?? (baseUrl ? "chat_completions" : "google_generative_ai"),
+    apiStyle: "google_generative_ai",
     vendorHint: baseUrl && !named ? "custom" : "google",
     modelIds: modelIds.length > 0 ? modelIds : ["default"],
     secretValue: secret,

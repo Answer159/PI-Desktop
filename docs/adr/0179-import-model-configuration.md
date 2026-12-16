@@ -59,3 +59,12 @@ written until the user imports, and secrets must never cross the renderer.
 - Auto-import on first launch: rejected by D007.
 - Merge keys into an existing same-URL provider: rejected because it would
   overwrite a working row; skipping is safer.
+
+## Gemini API key import
+
+Gemini CLI and Antigravity CLI share the Gemini wire protocol and may use
+the same API key. General scans deduplicate by endpoint, style and key.
+A targeted setup only reads the selected tool's user-level configuration.
+Never interpret a custom model label or a model URI as permission to send
+the key to another endpoint. Resolve the model only for the configured
+Gemini endpoint. The first valid model becomes the provider default.

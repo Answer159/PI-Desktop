@@ -1,3 +1,4 @@
+import { QUICK_MODEL_CONFIG_SOURCES, type QuickModelConfigSource } from "@pi-desktop/shared";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ModelConfigImportCandidate } from "../../../lib/api";
@@ -42,7 +43,7 @@ export function ModelConfigImportPanel() {
   const keyOf = (candidate: ModelConfigImportCandidate) =>
     `${candidate.source}:${candidate.externalId}`;
 
-  const scan = async (source?: "codex" | "claude-code") => {
+  const scan = async (source?: QuickModelConfigSource) => {
     setScanning(true);
     try {
       const res = await api.scanImportModelConfigs(source);
@@ -52,7 +53,9 @@ export function ModelConfigImportPanel() {
       disclosure.reset();
       if (source && only?.hasSecret) await runImport([only]);
       else if (source && !res.providers.some((item) => item.hasSecret)) {
-        showToast(t("settings.importKeyMissing"), { variant: "error" });
+        const hint = source === "antigravity" ? "settings.importAntigravityMissing"
+          : source === "gemini" ? "settings.importGeminiMissing" : "settings.importKeyMissing";
+        showToast(t(hint), { variant: "error" });
       }
     } catch (e) {
       showToast(e instanceof Error ? e.message : String(e), { variant: "error" });
@@ -88,6 +91,8 @@ export function ModelConfigImportPanel() {
       "claude-code": t("settings.importSourceClaudeCode"),
       opencode: t("settings.importSourceOpenCode"),
       codex: t("settings.importSourceCodex"),
+      antigravity: "Antigravity CLI",
+      gemini: "Gemini CLI",
       pi: t("settings.importSourcePi"),
       "cc-switch": t("settings.importSourceCcSwitch"),
     }),
@@ -128,8 +133,8 @@ export function ModelConfigImportPanel() {
 
   return (
     <div className="import-workbench">
-      <div className="import-toolbar-actions">
-        {(["codex", "claude-code"] as const).map((source) => (
+      <div className="import-toolbar-actions model-quick-import">
+        {QUICK_MODEL_CONFIG_SOURCES.map((source) => (
           <Button key={source} variant="secondary" disabled={scanning || importing} onClick={() => void scan(source)}>
             {t("settings.quickImportAgent", { agent: sourceLabels[source] })}
           </Button>

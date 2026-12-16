@@ -11,6 +11,7 @@ import {
   draftMatchesExisting,
   providerCreateInputFromDraft,
   isModelConfigImportSource,
+  isQuickModelConfigSource,
   isModeId,
   type ModelConfigImportDraft,
   type Mode,
@@ -810,7 +811,7 @@ export function registerSessionIpc({
   );
 
   handle(IPC.invoke.modelConfigImportScan, async (source?: unknown) => {
-    if (source !== undefined && source !== "codex" && source !== "claude-code") throw new Error("Unsupported configuration source");
+    if (source !== undefined && !isQuickModelConfigSource(source)) throw new Error("Unsupported configuration source");
     const drafts = await scanModelConfigs({ source });
     scannedModelConfigs = new Map(
       drafts.map((draft) => [modelConfigImportKey(draft.source, draft.externalId), draft]),

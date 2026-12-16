@@ -113,6 +113,73 @@ test("single-tool scan uses only the built-in Codex API key and never a subscrip
   assert.ok((await scanModelConfigs(opts)).every((item) => !item.hasSecret));
 });
 
+test("Gemini CLI uses the user dotenv file and API auth, never OAuth, workspace settings or a mixed endpoint", async () => {
+  const homeDir = await mkdtemp(join(tmpdir(), "pi-gemini-"));
+  const dir = join(homeDir, ".gemini");
+  await mkdir(dir);
+  const opts = { homeDir, source: "gemini", env: {} };
+  const settings = join(dir, "settings.json");
+  await writeFile(settings, JSON.stringify({ security: { auth: { selectedType: "gemini-api-key" } }, model: { name: "models/gemini-example" } }));
+  await writeFile(join(dir, ".env"), 'export GEMINI_API_KEY="fixture-local"\nGOOGLE_GEMINI_BASE_URL=https://gateway.example/google/\n');
+  const [draft] = await scanModelConfigs(opts);
+  assert.equal(draft.secretValue, "fixture-local");
+  assert.deepEqual(publicModelConfigCandidate(draft), {
+    source: "gemini", externalId: "default", name: "Gemini CLI", baseUrl: "https://gateway.example/google/v1beta",
+    apiStyle: "google_generative_ai", modelIds: ["gemini-example"], hasSecret: true,
+  });
+  assert.deepEqual(await scanModelConfigs({ ...opts, env: { GEMINI_API_KEY: "fixture-unrelated" } }), []);
+  assert.deepEqual(await scanModelConfigs({ ...opts, source: "antigravity" }), []);
+  await writeFile(settings, JSON.stringify({ security: { auth: { selectedType: "oauth-personal" } } }));
+  assert.deepEqual(await scanModelConfigs(opts), []);
+  await writeFile(settings, "{ invalid");
+  assert.deepEqual(await scanModelConfigs(opts), []);
+});
+
+test("Antigravity imports the selected CLI label only for its configured Gemini endpoint", async () => {
+  const homeDir = await mkdtemp(join(tmpdir(), "pi-agy-"));
+  const dir = join(homeDir, ".gemini", "antigravity-cli");
+  await mkdir(dir, { recursive: true });
+  const env = { GEMINI_API_KEY: "fixture-agy", GOOGLE_GEMINI_BASE_URL: "https://gateway.example/v1beta" };
+  const opts = { homeDir, env, source: "antigravity" };
+  const settings = join(dir, "settings.json");
+  await writeFile(settings, JSON.stringify({ model: "Gemini 3.5 Flash" }));
+  assert.deepEqual(await scanModelConfigs(opts), []);
+  const config = { modelProvider: "gemini", model: "Coding", customModelsConfig: { customModels: [
+    { label: "Fast", modelName: "gemini-api://gateway.example/models/flash" },
+    { label: "Coding", modelName: "gemini-api://https://gateway.example/v1beta/models/code" },
+    { label: "Other", modelName: "gemini-api://unrelated.example/models/other" },
+  ] } };
+  await writeFile(settings, JSON.stringify(config));
+  const [draft] = await scanModelConfigs(opts);
+  assert.equal(draft.source, "antigravity");
+  assert.equal(draft.secretValue, "fixture-agy");
+  assert.equal(draft.apiStyle, "google_generative_ai");
+  assert.deepEqual(draft.modelIds, ["code", "flash"]);
+  assert.ok(!JSON.stringify(publicModelConfigCandidate(draft)).includes("fixture-agy"));
+  assert.equal((await scanModelConfigs({ homeDir, env })).length, 1);
+  await writeFile(settings, JSON.stringify({ ...config, model: "Other" }));
+  assert.deepEqual(await scanModelConfigs(opts), []);
+  assert.deepEqual(await scanModelConfigs({ ...opts, env: {} }), []);
+});
+
+test("Google API key setup rejects unsafe values and resolves valid defaults", async () => {
+  const homeDir = await mkdtemp(join(tmpdir(), "pi-gemini-env-"));
+  const scan = (env) => scanModelConfigs({ homeDir, source: "gemini", env: { GEMINI_API_KEY: "fixture-gemini", ...env } });
+  const [defaultDraft] = await scan({});
+  assert.equal(defaultDraft.baseUrl, "https://generativelanguage.googleapis.com/v1beta");
+  assert.equal(defaultDraft.vendorKey, "google");
+  assert.deepEqual(defaultDraft.modelIds, ["gemini-flash-latest"]);
+  for (const env of [
+    { GEMINI_API_KEY: "$MISSING" }, { GEMINI_API_KEY: "!read-key" },
+    { GOOGLE_GENAI_USE_VERTEXAI: "true" }, { GOOGLE_GEMINI_BASE_URL: "https://user:pass@example.org" },
+    { GOOGLE_GEMINI_BASE_URL: "https://example.org?key=fixture" }, { GOOGLE_GEMINI_BASE_URL: "http://example.org" },
+    { GEMINI_MODEL: "fixture-gemini" }, { GEMINI_CLI_HOME: "./local" },
+  ]) assert.deepEqual(await scan(env), []);
+  const [local] = await scan({ GOOGLE_GEMINI_BASE_URL: "http://127.0.0.1:7777/v1beta/", GEMINI_MODEL: "gemini-demo" });
+  assert.equal(local.baseUrl, "http://127.0.0.1:7777/v1beta");
+  assert.deepEqual(local.modelIds, ["gemini-demo"]);
+});
+
 test("scanModelConfigs returns nothing when the home directory is empty", async () => {
   const home = await mkdtemp(join(tmpdir(), "pi-model-import-empty-"));
   const drafts = await scanModelConfigs({ homeDir: home, env: {} });

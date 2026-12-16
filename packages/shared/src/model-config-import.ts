@@ -19,10 +19,16 @@ import type {
   ThinkingLevel,
 } from "./types.js";
 
+export const QUICK_MODEL_CONFIG_SOURCES = ["codex", "claude-code", "antigravity", "gemini"] as const;
+export type QuickModelConfigSource = (typeof QUICK_MODEL_CONFIG_SOURCES)[number];
+
+export function isQuickModelConfigSource(value: unknown): value is QuickModelConfigSource {
+  return QUICK_MODEL_CONFIG_SOURCES.some((source) => source === value);
+}
+
 export const MODEL_CONFIG_IMPORT_SOURCES = [
-  "claude-code",
+  ...QUICK_MODEL_CONFIG_SOURCES,
   "opencode",
-  "codex",
   "pi",
   "cc-switch",
 ] as const;
@@ -699,6 +705,82 @@ function parseCcSwitchTomlApp(
     secretValue: secret,
   });
   return draft ? [draft] : [];
+}
+
+/** Only the configured Gemini endpoint may receive this key, never a URL inferred from a model label. */
+export function parseGeminiModelConfig(
+  source: "gemini" | "antigravity",
+  document: unknown,
+  env: ModelConfigImportEnv,
+): ModelConfigImportDraft[] {
+  const settings = asRecord(document);
+  if (!settings) return [];
+  const antigravity = source === "antigravity";
+  if (antigravity && settings.modelProvider !== "gemini") return [];
+  const auth = asRecord(asRecord(settings.security)?.auth);
+  const authType = auth?.selectedType ?? settings.selectedAuthType;
+  if (!antigravity && ((authType && authType !== "gemini-api-key") ||
+      env.GOOGLE_GENAI_USE_VERTEXAI?.toLowerCase() === "true")) return [];
+
+  const secret = sanitizeSecret(env.GEMINI_API_KEY);
+  if (!secret || /[\s$\x60!]/.test(secret)) return [];
+  const google = matchNamedPreset({ vendorKey: "google" })!;
+  const baseUrl = geminiEndpoint(env.GOOGLE_GEMINI_BASE_URL?.trim() || google.baseUrl);
+  if (!baseUrl || baseUrl.includes(secret)) return [];
+  const configured = firstString(asRecord(settings.model)?.name, settings.model);
+  let selected = antigravity ? configured : firstString(env.GEMINI_MODEL, configured);
+  const ids: string[] = [];
+  if (antigravity) {
+    const custom = asRecord(settings.customModelsConfig)?.customModels;
+    if (Array.isArray(custom)) {
+      for (const item of custom) {
+        const row = asRecord(item);
+        const name = firstString(row?.modelName);
+        const match = name?.match(/^gemini-api:\/\/(.+)\/models\/([a-zA-Z0-9._-]+)$/);
+        const active = selected && (selected === row?.label || selected === name);
+        if (!match || geminiEndpoint(match[1].includes("://") ? match[1] : "https://" + match[1]) !== baseUrl) {
+          if (active) return [];
+          continue;
+        }
+        if (active) selected = match[2];
+        ids.push(match[2]);
+      }
+    }
+    // The CLI can persist a display label instead of the wire ID.
+    if (selected && /^Gemini \d/i.test(selected)) {
+      selected = selected.replace(/\s+\([^)]*\)$/, "").toLowerCase().replace(/\s+/g, "-");
+    }
+  }
+  const model = selected?.replace(/^models\//, "");
+  if (model && !/^(auto|pro|flash|auto-gemini-[\d.]+)$/i.test(model)) {
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(model)) return [];
+    ids.unshift(model);
+  } else if (model || !ids.length) {
+    ids.unshift(model === "pro" ? "gemini-pro-latest" : "gemini-flash-latest");
+  }
+  if (ids.some(id => id.includes(secret))) return [];
+  const draft = finishDraft({
+    source, externalId: "default",
+    name: antigravity ? "Antigravity CLI" : "Gemini CLI",
+    baseUrl, apiStyle: "google_generative_ai",
+    vendorHint: baseUrl === google.baseUrl ? "google" : "custom",
+    modelIds: ids, secretValue: secret,
+  });
+  return draft ? [draft] : [];
+}
+
+function geminiEndpoint(raw: string): string | undefined {
+  if (/[\s?#$\\]/.test(raw)) return;
+  try {
+    const url = new URL(raw);
+    if (url.username || url.password) return;
+    if (url.protocol !== "https:" &&
+        !(url.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname))) return;
+    const endpoint = url.href.replace(/\/+$/, "");
+    return /\/v\d+(?:beta|alpha)?$/.test(endpoint) ? endpoint : endpoint + "/v1beta";
+  } catch {
+    return;
+  }
 }
 
 function parseCcSwitchGemini(

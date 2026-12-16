@@ -573,10 +573,16 @@ a usage tab.
 ### Model configuration (`agent` tab)
 - With no configured providers the import panel starts expanded. An explicit
   scan checks local agent stores including absolute CODEX_HOME and
-  CLAUDE_CONFIG_DIR overrides. The explicit Codex and Claude Code setup
-  buttons scan only the chosen source and import a single API-key profile
+  CLAUDE_CONFIG_DIR overrides. The explicit Codex, Claude Code, Antigravity
+  CLI and Gemini CLI setup buttons scan only the chosen source and import a single API-key profile
   in one action. Multiple matches require selection. The general scan only
   previews matches. Subscription sessions stay with their sign-in providers.
+  Gemini CLI reads the user settings and dotenv file under ~/.gemini, honoring
+  an absolute GEMINI_CLI_HOME. Antigravity CLI uses ~/.gemini/antigravity-cli
+  and requires modelProvider set to gemini. Both accept GEMINI_API_KEY from
+  the app environment or the tool's own dotenv file. A mismatched endpoint
+  must not inherit a key. No project dotenv files, Google sign-in tokens,
+  OS credential stores or Vertex AI identities are imported.
 - When the ChatGPT callback port is occupied and the Codex provider is
   available, the dialog offers Codex sign-in with a device-code option.
 - During a transient MixAI catalog failure keep the current account's last

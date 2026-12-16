@@ -59,6 +59,11 @@
   content: "· ";
 }
 
+.import-toolbar-actions.model-quick-import {
+  flex-wrap: wrap;
+  margin-inline: 0;
+}
+
 .import-toolbar-actions {
   display: flex;
   flex: 0 0 auto;

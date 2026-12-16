@@ -1,5 +1,6 @@
 import { promises as fs } from "node:fs";
 import os from "node:os";
+import { parseEnv } from "node:util";
 import path from "node:path";
 import {
   draftMatchesExisting,
@@ -7,6 +8,7 @@ import {
   parseCcSwitchProviders,
   parseClaudeCodeModelConfig,
   parseCodexModelConfig,
+  parseGeminiModelConfig,
   parseJsonDocument,
   parseOpenCodeModelConfig,
   parsePiAuthModelConfig,
@@ -14,11 +16,12 @@ import {
   type CcSwitchProviderRow,
   type ModelConfigImportDraft,
   type ModelConfigImportEnv,
+  type QuickModelConfigSource,
 } from "@pi-desktop/shared";
 
 export type ModelConfigScanOptions = {
   homeDir?: string;
-  source?: "codex" | "claude-code";
+  source?: QuickModelConfigSource;
   env?: ModelConfigImportEnv;
 };
 
@@ -51,17 +54,60 @@ export async function scanModelConfigs(
   const env = options.env ?? process.env;
   if (options.source === "claude-code") return scanClaude(home, env);
   if (options.source === "codex") return scanCodex(home, env);
-  const [ccSwitch, claude, opencode, codex, pi] = await Promise.all([
+  if (options.source === "gemini" || options.source === "antigravity") {
+    return scanGemini(home, env, options.source);
+  }
+  const [ccSwitch, claude, opencode, codex, pi, gemini, antigravity] = await Promise.all([
     scanCcSwitch(home, env),
     scanClaude(home, env),
     scanOpenCode(home, env),
     scanCodex(home, env),
     scanPi(home, env),
+    scanGemini(home, env, "gemini"),
+    scanGemini(home, env, "antigravity"),
   ]);
   const extra = [...claude, ...opencode, ...codex, ...pi].filter(
     (draft) => !ccSwitch.some((candidate) => draftMatchesExisting(draft, [candidate])),
   );
-  return [...ccSwitch, ...extra];
+  const drafts = [...ccSwitch, ...extra];
+  for (const candidate of [...antigravity, ...gemini]) {
+    if (!draftMatchesExisting(candidate, drafts)) drafts.push(candidate);
+  }
+  return drafts;
+}
+
+async function scanGemini(
+  home: string,
+  env: ModelConfigImportEnv,
+  source: "gemini" | "antigravity",
+): Promise<ModelConfigImportDraft[]> {
+  const root = source === "gemini" ? env.GEMINI_CLI_HOME?.trim() || home : home;
+  if (!path.isAbsolute(root)) return [];
+  const dir = source === "gemini"
+    ? path.join(root, ".gemini")
+    : path.join(root, ".gemini", "antigravity-cli");
+  const [config, dotenv] = await Promise.all([
+    readText(path.join(dir, "settings.json")),
+    readText(path.join(dir, ".env")),
+  ]);
+  // Treat a key and its endpoint as a pair. Never redirect a process key
+  // through a URL from a separate dotenv file, or vice versa.
+  let fileEnv: ModelConfigImportEnv;
+  try {
+    fileEnv = parseEnv(dotenv ?? "");
+  } catch {
+    return [];
+  }
+  const credentials = env.GEMINI_API_KEY?.trim() ? env : fileEnv;
+  const alternate = credentials === env ? fileEnv : env;
+  if (alternate.GOOGLE_GEMINI_BASE_URL?.trim() &&
+      alternate.GOOGLE_GEMINI_BASE_URL.trim() !== credentials.GOOGLE_GEMINI_BASE_URL?.trim()) return [];
+  return parseGeminiModelConfig(source, config === null ? {} : parseJsonDocument(config), {
+    GEMINI_API_KEY: credentials.GEMINI_API_KEY,
+    GOOGLE_GEMINI_BASE_URL: credentials.GOOGLE_GEMINI_BASE_URL,
+    GEMINI_MODEL: env.GEMINI_MODEL || fileEnv.GEMINI_MODEL,
+    GOOGLE_GENAI_USE_VERTEXAI: env.GOOGLE_GENAI_USE_VERTEXAI || fileEnv.GOOGLE_GENAI_USE_VERTEXAI,
+  });
 }
 
 async function scanClaude(home: string, env: ModelConfigImportEnv): Promise<ModelConfigImportDraft[]> {

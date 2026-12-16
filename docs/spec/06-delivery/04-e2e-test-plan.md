@@ -440,3 +440,13 @@ This test plan spec is accepted when:
 - [ ] AI update rules are documented and cross-linked to workflow spec.
 - [ ] Environment requirements match baseline (native macOS arm64/Intel x64,
   clean profile).
+
+## Gemini CLI and Antigravity CLI setup
+
+Use an isolated home directory and a loopback Gemini test service. Configure
+two profiles with different test API keys and model IDs. Open Models and
+use each setup action. Check the endpoint, model and key at the test server,
+confirm a reply reaches the session, and verify that importing again skips
+duplicates and preserves the original default. Check that a sign-in-only
+profile produces guidance without creating a provider. No live credentials
+or paid requests are needed.

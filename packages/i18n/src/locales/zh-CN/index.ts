@@ -1775,8 +1775,10 @@ sklm: {
     quickImportHint: "只有一份匹配配置时，点击即导入该工具的模型和 API 密钥。多份配置可手动选择，已有默认模型保持不变。",
     importKeyMissing: "未找到可用的 API 密钥。订阅账号请使用账号登录。",
     importModelsTitle: "模型配置",
+    importAntigravityMissing: "请在 Antigravity CLI 中将 modelProvider 设为 gemini，并配置匹配的 GEMINI_API_KEY。无法导入 Google 登录会话或反重力桌面应用保管的密钥。",
+    importGeminiMissing: "请在 Gemini CLI 中选择 API 密钥认证，检查环境变量或 ~/.gemini/.env 中的 GEMINI_API_KEY。无法复用 Google 登录会话或 Vertex AI 凭据。",
     importModelsScanDesc:
-      "扫描本机的 Codex、Claude Code、OpenCode、Pi 和 CC Switch 模型配置。确认导入后才会复制已保存的 API 密钥，不会复制订阅登录。",
+      "扫描本机的 Codex、Claude Code、Antigravity CLI（反重力）、Gemini CLI、OpenCode、Pi 和 CC Switch 模型配置。仅导入已配置的 API 密钥，不复制账号登录会话。",
     importModelsFound: "发现 {{count}} 个提供商",
     importModelsFound_one: "发现 1 个提供商",
     importModelsFound_other: "发现 {{count}} 个提供商",

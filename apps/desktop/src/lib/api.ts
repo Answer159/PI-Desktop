@@ -197,6 +197,7 @@ export type ImportSource = "claude-code" | "opencode" | "codex" | "pi";
 import type {
   ModelConfigImportCandidate,
   ModelConfigImportSource,
+  QuickModelConfigSource,
 } from "@pi-desktop/shared";
 export type { ModelConfigImportCandidate, ModelConfigImportSource };
 
@@ -905,7 +906,7 @@ export const api = {
 
   runImportSessions: (items: ImportCandidate[]) =>
     invoke<ImportRunResult>(IPC.invoke.sessionImportRun, items),
-  scanImportModelConfigs: (source?: "codex" | "claude-code") =>
+  scanImportModelConfigs: (source?: QuickModelConfigSource) =>
     invoke<{ providers: ModelConfigImportCandidate[] }>(
       IPC.invoke.modelConfigImportScan, source,
     ),

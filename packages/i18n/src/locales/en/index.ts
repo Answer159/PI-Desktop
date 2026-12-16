@@ -1795,8 +1795,10 @@ sklm: {
     quickImportHint: "One matching configuration imports its saved API key immediately. Choose a profile if several exist. Existing defaults are preserved.",
     importKeyMissing: "No compatible API key found. Subscription accounts require sign-in.",
     importModelsTitle: "Model configuration",
+    importAntigravityMissing: "Antigravity CLI needs modelProvider set to \"gemini\" and a matching GEMINI_API_KEY. Google sign-ins and keys saved in the Antigravity app are not imported.",
+    importGeminiMissing: "Check GEMINI_API_KEY in your environment or ~/.gemini/.env and select API key authentication in Gemini CLI. PI cannot reuse Google sign-ins or Vertex AI credentials.",
     importModelsScanDesc:
-      "Scan this computer for Codex, Claude Code, OpenCode, Pi and CC Switch models. Import copies saved API keys and excludes subscription logins.",
+      "Scan this computer for Codex, Claude Code, Antigravity CLI, Gemini CLI, OpenCode, Pi and CC Switch models. Import copies saved API keys and excludes subscription logins.",
     importModelsFound: "Providers found: {{count}}",
     importModelsFound_one: "1 provider found",
     importModelsFound_other: "{{count}} providers found",

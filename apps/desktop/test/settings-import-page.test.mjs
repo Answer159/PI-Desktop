@@ -32,7 +32,8 @@ test("settings no longer exposes a standalone import or session-import destinati
 test("model, skills, and MCP imports are available from their own settings pages", () => {
   assert.match(modelPage, /ImportToggleButton/);
   assert.match(modelPage, /<ModelConfigImportPanel \/>/);
-  assert.match(modelImport, /api\.scanImportModelConfigs\(\)/);
+  assert.match(modelImport, /api\.scanImportModelConfigs\(source\)/);
+  assert.match(modelImport, /onScan=\{\(\) => void scan\(\)\}/);
   assert.match(modelImport, /description=\{t\("settings\.importModelsScanDesc"\)\}/);
 
   assert.match(skillsPage, /ImportToggleButton/);

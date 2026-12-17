@@ -282,11 +282,12 @@ try {
     await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
     await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
     await waitFor(() => evaluate(`document.body.innerText.includes("MixAI fixture reply ${turn}")
+      && !!document.querySelector(".send-btn")
       && !document.querySelector(".composer-model-thinking-chip")?.disabled`), 25_000, "complete streaming reply");
   }
   assert.equal(tokens.size, groupOrder.length);
   assert.deepEqual(routedGroups, groupOrder);
-  await evaluate('window.__PI_DESKTOP__.setSettingsTab("agent")');
+  await evaluate(`document.querySelector('[data-nav="settings"]').click()`);
   await waitFor(() => evaluate(`Boolean(${button("退出登录")})`), 10_000, "disconnect action");
   tokens.set(94, { ...legacyToken, id: 94, name: "Artwork", group: "oai" });
   await evaluate(`${button("立即同步")}.click()`);

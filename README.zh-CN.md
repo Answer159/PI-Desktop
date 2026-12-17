@@ -6,7 +6,7 @@
 
 ### [↓ 立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.14/PI-Desktop-Setup-0.24.14.exe)
 
-**v0.24.14** · EXE · 108 MiB · [SHA-256 校验文件](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.14/PI-Desktop-Setup-0.24.14.exe.sha256) · [版本说明](https://github.com/Answer159/PI-Desktop/releases/tag/v0.24.14)
+**v0.24.14** · EXE · 115 MiB · [SHA-256 校验文件](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.14/PI-Desktop-Setup-0.24.14.exe.sha256) · [版本说明](https://github.com/Answer159/PI-Desktop/releases/tag/v0.24.14)
 
 此安装包未签名，Windows 可能会提示未知发布者。
 

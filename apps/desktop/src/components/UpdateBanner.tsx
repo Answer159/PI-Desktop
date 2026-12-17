@@ -1,10 +1,43 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { UpdateState } from "@pi-desktop/shared";
 import { api } from "../lib/api";
 import { useUpdateState } from "../hooks/use-update-state";
-import { Button, TooltipButton } from "./ui";
+import { Button, OverlayBackdrop, portalOverlay, TooltipButton } from "./ui";
+import { useModalDialog } from "../lib/use-modal-dialog";
 import { IconClose, IconCloudDown, IconExternal } from "./icons";
+
+function StartupUpdateDialog({ update, onLater }: { update: UpdateState; onLater: () => void }) {
+  const { t } = useTranslation();
+  const dialog = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState(false);
+  useModalDialog(dialog, { onClose: onLater });
+  const manual = update.mode === "manual";
+  return portalOverlay(
+    <OverlayBackdrop className="overlay" onClick={onLater}>
+      <div ref={dialog} className="dialog oauth-dialog" role="dialog" aria-modal="true"
+        aria-labelledby="startup-update-title" tabIndex={-1}>
+        <h3 id="startup-update-title" className="provider-dialog-title">
+          <IconCloudDown size={18} aria-hidden /> {t("updates.available", { version: update.availableVersion })}
+        </h3>
+        <p className="oauth-status">{t("updates.versionLabel", { version: update.currentVersion })} → v{update.availableVersion}</p>
+        {update.releaseNotes && <pre className="update-notice-notes-body">{update.releaseNotes}</pre>}
+        {error && <p role="alert">{t("updates.retry")}</p>}
+        <div className="provider-dialog-actions">
+          <Button variant="ghost" onClick={() => {
+            void api.updatesDismiss().catch(() => undefined);
+            onLater();
+          }}>{t("updates.skipVersion")}</Button>
+          <Button onClick={onLater}>{t("updates.later")}</Button>
+          <Button variant="primary" onClick={() => {
+            const action = manual ? api.updatesOpenReleases() : api.updatesDownload();
+            void action.then(onLater).catch(() => setError(true));
+          }}>{t(manual ? "updates.viewRelease" : "updates.downloadNow")}</Button>
+        </div>
+      </div>
+    </OverlayBackdrop>
+  );
+}
 
 const shownManualReminderVersions = new Set<string>();
 
@@ -44,6 +77,10 @@ export function UpdateBanner() {
   if (!update?.availableVersion) return null;
   const stateKey = `${update.availableVersion}:${update.status}`;
   if (stateKey === dismissedState || update.dismissed === true) return null;
+
+  if (update.status === "available" && update.startupPrompt) {
+    return <StartupUpdateDialog update={update} onLater={() => setDismissedState(stateKey)} />;
+  }
 
   const visible =
     update.status === "downloaded" ||

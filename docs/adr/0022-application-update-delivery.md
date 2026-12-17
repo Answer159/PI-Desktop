@@ -36,6 +36,14 @@ qualifies the signed macOS in-app channel on that same feed.
 
 ### Amendments
 
+PI-Desktop 0.24.15 starts one background check after the first window and
+cache migration. When that check finds a newer stable release, a modal
+offers Later, Skip this version, and either Download update or View release.
+Later defers the prompt to the next launch. Skip persists the version.
+A prompted installer requires an explicit download and restart. The six-hour
+poll must not override this decision. Windows release notes carry the
+installer SHA-512 in the pi-desktop-installers metadata consumed by Main.
+
 D450 / ADR 0289 makes official GitHub tag macOS artifacts Developer ID-signed,
 notarized, and stapled, so packaged macOS joins the in-app lane; unsigned local
 packaging without a certificate stays available (D078). D603 replaces the

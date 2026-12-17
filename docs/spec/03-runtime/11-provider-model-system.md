@@ -681,7 +681,7 @@ UI may show tier hints, but must not hard-block unknown models by default.
 
 ### MixAI accounts
 
-Settings → Models offers optional sign-in to `https://imixai.xyz`. Users may
+The home sidebar offers optional sign-in to `https://imixai.xyz`. Users may
 continue as guests or open the MixAI website in the system browser to create an
 account. The sign-in form accepts a username or email and password and submits
 either identifier as `username`. Accounts with two-factor authentication

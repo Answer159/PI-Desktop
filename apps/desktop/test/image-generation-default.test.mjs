@@ -4,8 +4,7 @@
  * `settings.imageGeneration` is the app default the Composer reads, while
  * `settings.imageGenerationModels` is only the candidate list the picker
  * offers. Adding a provider extends that list, so these tests pin that the
- * user's default survives an added provider and moves only when the stored
- * choice stops being *runnable*.
+ * user's default survives an added provider without switching accounts.
  *
  * "Runnable" is the strict rule the picker row and the runtime apply: enabled
  * provider, base URL, a usable credential and a model the provider serves —
@@ -57,7 +56,8 @@ test("image bindings distinguish full routes and providers while ignoring case",
   assert.equal(imageGenerationBindingAvailable(provider("x", ["generic/model"]), "GENERIC/MODEL"), false);
   const plan = planImageGenerationDefaults({ imageGeneration: prefixed }, "x", ["model"],
     [provider("x", ["generic/model", "model"])]);
-  assert.deepEqual(plan.imageGeneration, plain);
+  assert.equal(plan.imageGeneration, null);
+  assert.deepEqual(plan.imageGenerationModels, [plain]);
 });
 
 test("a saved image selection extends the candidates without taking the default", () => {
@@ -87,11 +87,7 @@ test("a legacy default stored without a candidate list is kept too", () => {
   assert.deepEqual(plan.imageGeneration, binding("x", "img-x"));
 });
 
-test("a default that no longer resolves gives way to a provider that does", () => {
-  // The image provider was deleted while its binding stayed in settings: a
-  // newly added provider with image models is what should fill that default.
-  // The dead binding is dropped from the candidates as well — nothing can pick
-  // a provider row that is gone, and the host would keep it forever.
+test("a removed account returns to automatic without pinning the new provider", () => {
   const plan = planImageGenerationDefaults(
     {
       imageGenerationModels: [binding("gone", "img-gone")],
@@ -102,10 +98,10 @@ test("a default that no longer resolves gives way to a provider that does", () =
     [provider("y", ["img-y"])],
   );
   assert.deepEqual(plan.imageGenerationModels, [binding("y", "img-y")]);
-  assert.deepEqual(plan.imageGeneration, binding("y", "img-y"));
+  assert.equal(plan.imageGeneration, null);
 });
 
-test("an unconfigured default is filled by the saved selection", () => {
+test("saving image candidates preserves automatic selection", () => {
   const plan = planImageGenerationDefaults(
     { imageGenerationModels: [], imageGeneration: null },
     "y",
@@ -117,7 +113,7 @@ test("an unconfigured default is filled by the saved selection", () => {
     binding("y", "img-y"),
     binding("y", "img-y-alt"),
   ]);
-  assert.deepEqual(plan.imageGeneration, binding("y", "img-y"));
+  assert.equal(plan.imageGeneration, null);
 });
 
 test("editing a provider replaces its own candidates only", () => {
@@ -214,7 +210,7 @@ test("resolving requires a runnable provider row", () => {
   );
 });
 
-test("the fallback is the first runnable candidate, never just the first one", () => {
+test("a missing credential on a pinned provider never switches accounts", () => {
   const plan = planImageGenerationDefaults(
     {
       imageGenerationModels: [binding("x", "img-x"), binding("y", "img-y")],
@@ -233,12 +229,10 @@ test("the fallback is the first runnable candidate, never just the first one", (
     binding("y", "img-y"),
     binding("z", "img-z"),
   ]);
-  // The old behaviour kept x/img-x: the row existed, so the picker showed a
-  // pairing the runtime then refused to run.
-  assert.deepEqual(plan.imageGeneration, binding("y", "img-y"));
+  assert.deepEqual(plan.imageGeneration, binding("x", "img-x"));
 });
 
-test("nothing runnable leaves the default empty instead of a dead binding", () => {
+test("a disabled provider keeps its explicit selection until repaired or cleared", () => {
   const plan = planImageGenerationDefaults(
     {
       imageGenerationModels: [binding("x", "img-x")],
@@ -251,7 +245,7 @@ test("nothing runnable leaves the default empty instead of a dead binding", () =
       provider("y", ["img-y"], { authKind: "oauth", hasOauth: true }),
     ],
   );
-  assert.equal(plan.imageGeneration, null);
+  assert.deepEqual(plan.imageGeneration, binding("x", "img-x"));
 });
 
 test("candidates of a removed provider are dropped, the runnable ones stay", () => {
@@ -289,9 +283,8 @@ test("a long candidate list is capped like the host and keeps the active binding
     providers,
   );
   assert.equal(capped.imageGenerationModels.length, MAX_IMAGE_GENERATION_MODELS);
-  // The saved provider's rows move to the tail, so the first runnable
-  // candidate is the one the cap kept at the head.
-  assert.deepEqual(capped.imageGeneration, capped.imageGenerationModels[0]);
+  // Capping a list must never turn automatic selection into a pin.
+  assert.equal(capped.imageGeneration, null);
 
   // An active binding that sits past the cut must survive the trim, otherwise
   // the default points at a candidate the picker can no longer show.
@@ -330,13 +323,13 @@ for (const candidates of [undefined, [], [binding("x", "chat-model")]]) {
   });
 }
 
-test("unchecking the active model selects a remaining runnable candidate", () => {
+test("unchecking the active model returns to automatic", () => {
   const plan = planImageGenerationDefaults(
     { imageGenerationModels: [binding("x", "old"), binding("y", "other")],
       imageGeneration: binding("x", "old") },
     "x", ["next"], [provider("x", ["old", "next"]), provider("y", ["other"], { enabled: false })],
   );
-  assert.deepEqual(plan.imageGeneration, binding("x", "next"));
+  assert.equal(plan.imageGeneration, null);
   assert.deepEqual(plan.imageGenerationModels, [binding("y", "other"), binding("x", "next")]);
 });
 
@@ -473,4 +466,26 @@ test("the settings row and the settings page compose one candidate list", async 
   assert.match(row, /imageGenerationPickerCandidates\(/);
   assert.match(page, /imageGenerationPickerCandidates\(/);
   assert.match(page, /isImageGenerationPickerCandidate\(/);
+});
+
+test("known local image models, live capabilities and subscriptions share one deduplicated list", () => {
+  const providers = [
+    provider("a", ["gpt-image-1", "chat", "vision-chat"]),
+    provider("b", ["gpt-image-1", "gemini-3-pro-image-preview"]),
+    codexAccount(),
+    provider("mixai", ["gpt-image-1"], { managedBy: "iagent" }),
+  ];
+  const rows = imageGenerationPickerCandidates([binding("a", "gpt-image-1")], null, providers,
+    [binding("a", "art"), binding("a", "gpt-image-1")]);
+  assert.deepEqual(rows.map(row => row.providerId + "/" + row.modelId).sort(), [
+    "a/art", "a/gpt-image-1", "b/gemini-3-pro-image-preview", "b/gpt-image-1",
+    "codex/gpt-image-2", "codex/gpt-image-2.5",
+  ]);
+});
+
+test("saving a chat provider preserves a discovered image model absent from the chat list", () => {
+  const pin = binding("x", "remote-art");
+  const plan = planImageGenerationDefaults({ imageGenerationModels: [], imageGeneration: pin },
+    "x", ["manual"], [provider("x", ["chat", "manual"])]);
+  assert.deepEqual(plan.imageGeneration, pin);
 });

@@ -45,7 +45,7 @@ const other = {
   models: [{ id: "img-two" }],
 };
 function Fixture({ settings, providers }) {
-  return <ImageGenerationModelRow settings={settings} providers={providers} onChange={() => {}} />;
+  return <ImageGenerationModelRow settings={settings} providers={providers} busy={false} discovered={[]} onChange={() => {}} />;
 }
 window.imageRowProbe = async () => {
   const i18n = createInstance();
@@ -63,11 +63,12 @@ window.imageRowProbe = async () => {
       "The row must keep its settings label: " + key);
     check(row()?.querySelector('[role="status"]')?.textContent === i18n.t(key),
       "Expected image model status: " + key);
-    check(!picker(), "Picker must be absent with no runnable candidates");
+    check(picker(), "The user must be able to return to automatic selection");
   };
 
   render({ imageGenerationModels: [], imageGeneration: null }, [provider, other]);
-  checkStatus("settings.imageModelNoneAvailable");
+  checkStatus("settings.iagent.imageEmpty");
+  check(picker().textContent.includes(i18n.t("settings.iagent.imageAuto")), "Automatic by default");
 
   const configured = {
     imageGenerationModels: [{ providerId: "prov", modelId: "img-model" }, { providerId: "other", modelId: "img-two" }],
@@ -77,11 +78,10 @@ window.imageRowProbe = async () => {
   render(configured, unavailable);
   checkStatus("settings.imageModelUnavailable");
   render({ ...configured, imageGeneration: null }, unavailable);
-  checkStatus("settings.imageModelUnavailable");
+  checkStatus("settings.iagent.imageEmpty");
 
   render(configured, [provider, other]);
-  check(row()?.querySelector(".model-default-provider")?.textContent === "Prov" &&
-    row()?.querySelector(".model-default-model")?.textContent === "img-model",
+  check(picker()?.textContent.includes("Prov · img-model"),
     "Row must show the configured provider and model");
   check(picker(), "Picker must appear when multiple candidates are runnable");
   return { ok: true };

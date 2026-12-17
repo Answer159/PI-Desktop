@@ -4,9 +4,9 @@
 
 # PI-Desktop
 
-### [↓ 立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.14/PI-Desktop-Setup-0.24.14.exe)
+### [↓ 立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.15/PI-Desktop-Setup-0.24.15.exe)
 
-**v0.24.14** · EXE · 115 MiB · [SHA-256 校验文件](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.14/PI-Desktop-Setup-0.24.14.exe.sha256) · [版本说明](https://github.com/Answer159/PI-Desktop/releases/tag/v0.24.14)
+**v0.24.15** · EXE · 115 MiB · [SHA-256 校验文件](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.15/PI-Desktop-Setup-0.24.15.exe.sha256) · [版本说明](https://github.com/Answer159/PI-Desktop/releases/tag/v0.24.15)
 
 此安装包未签名，Windows 可能会提示未知发布者。
 
@@ -27,7 +27,7 @@ QQ 交流群：116098473
 
 <br />
 
-**[立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.14/PI-Desktop-Setup-0.24.14.exe)** ·
+**[立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.15/PI-Desktop-Setup-0.24.15.exe)** ·
 [MixAI 官网](https://imixai.xyz/) ·
 [使用文档](docs/zh-CN/index.md) ·
 [插件开发](docs/plugin-development.md) ·
@@ -540,9 +540,9 @@ Execution
 
 ## 开始使用
 
-在 **设置 → 模型** 中，用用户名或邮箱及密码登录 [MixAI](https://imixai.xyz/)。如果账号启用了双重验证，请在应用内输入身份验证器生成的验证码。同步完成后，在输入区的模型选择器中选择可用的 MixAI 聊天模型。继续使用绑定了旧版 iAgent 模型的会话时，需先重新选择模型。
+本地配置无需登录即可使用。点击首页左侧栏的 **登录 MixAI**，用用户名或邮箱及密码登录 [MixAI](https://imixai.xyz/)。如果账号启用了双重验证，请在应用内输入身份验证器生成的验证码。同步完成后，在输入区的模型选择器中选择可用的 MixAI 聊天模型。继续使用绑定了旧版 iAgent 模型的会话时，需先重新选择模型。
 
-首版不显示 MixAI 价格，也不提供 MixAI 托管生图。在 Agent 模式中，内置的 **imagegen** 技能仍使用现有的 **生图模型** 设置。详见[账号和模型目录说明](docs/spec/03-runtime/11-provider-model-system.md#mixai-accounts)。
+在 **设置 → 模型 → 生图模型** 中，MixAI 密钥、支持生图的官方订阅和自定义服务商共用一个列表。默认自动选择，优先使用当前对话服务，找不到生图模型时会尝试其他已连接的服务。要限定使用某个账号，请手动指定。若服务没有声明生图能力，可在模型的 **高级** 选项中勾选 **设为生图模型**。详见[账号和模型目录说明](docs/spec/03-runtime/11-provider-model-system.md#mixai-accounts)。
 
 <table>
 <tr>
@@ -551,7 +551,7 @@ Execution
 
 ### 01
 
-**[立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.14/PI-Desktop-Setup-0.24.14.exe)**
+**[立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.15/PI-Desktop-Setup-0.24.15.exe)**
 
 安装 PI-Desktop
 
@@ -592,13 +592,13 @@ Agent / Plan / Goal
 
 <div align="center">
 
-### [立即下载 Windows x64 安装包 →](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.14/PI-Desktop-Setup-0.24.14.exe)
+### [立即下载 Windows x64 安装包 →](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.15/PI-Desktop-Setup-0.24.15.exe)
 
 </div>
 
 ### 安装包
 
-[PI-Desktop-Setup-0.24.14.exe](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.14/PI-Desktop-Setup-0.24.14.exe) · [SHA-256 校验文件](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.14/PI-Desktop-Setup-0.24.14.exe.sha256)
+[PI-Desktop-Setup-0.24.15.exe](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.15/PI-Desktop-Setup-0.24.15.exe) · [SHA-256 校验文件](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.15/PI-Desktop-Setup-0.24.15.exe.sha256)
 
 本仓库当前提供 Windows x64 安装包。请在[发布页](https://github.com/Answer159/PI-Desktop/releases)获取本分支的更新。
 
@@ -748,7 +748,7 @@ PI-Desktop 使用 **GNU Lesser General Public License v3.0**。
 
 <br />
 
-**[立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.14/PI-Desktop-Setup-0.24.14.exe)** ·
+**[立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.15/PI-Desktop-Setup-0.24.15.exe)** ·
 [Documentation](docs/index.md) ·
 [Build a Plugin](docs/plugin-development.md)
 

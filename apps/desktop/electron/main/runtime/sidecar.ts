@@ -1,4 +1,4 @@
-import { IPC, type AgentEventEnvelope, type ComputerGrantView, type UiMessage } from "@pi-desktop/shared";
+import { IPC, type ProviderPublic, type AgentEventEnvelope, type ComputerGrantView, type UiMessage } from "@pi-desktop/shared";
 import {
   findSubagentProviderSource,
   modelConfigWithBinding,
@@ -608,6 +608,12 @@ export function createSidecarRuntime({
   s.setLocalTool("GenerateImages", createImageGenerationTool({
     ...mediaOptions,
     resolveDefault: iagent?.imageEndpoint,
+    listImageProviders: async () => {
+      const result = await runtimeState.host?.call<{ providers: ProviderPublic[] }>(
+        "providers.list", { includeDisabled: false },
+      );
+      return result?.providers ?? [];
+    },
     preview(session, call, bytes) {
       const source = nativeImage.createFromBuffer(Buffer.from(bytes));
       if (source.isEmpty()) return;

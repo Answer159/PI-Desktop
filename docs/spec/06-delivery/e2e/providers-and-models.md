@@ -14,8 +14,10 @@ Render the normal Composer toolbar for an active remote session that denies Stop
 - **Environment** — Use an isolated Desktop profile with the real Host and
   Agent Runtime against a loopback MixAI account and gateway fixture. Use
   synthetic accounts and keys.
-- **Sequence** — Open Settings → Models from a guest profile and click the
-  registration link. Sign in to the fixture account and wait for the catalog
+- **Sequence** — Open Settings → Models as a guest. Confirm the automatic
+  default, choose the local service's published image model, and dismiss a
+  simulated startup update with Later. Open MixAI in the home sidebar and
+  test registration. Sign in to the fixture account and wait for the catalog
   to sync. Select the fixture model under `oai`, submit one turn, then select
   the same model under `ccmax` and submit another turn. Add a website key
   to the fixture, sync, select its image model and sign out. Verify the
@@ -28,8 +30,9 @@ Render the normal Composer toolbar for an active remote session that denies Stop
   shows each group separately, omits the image-only entry, and renders both
   streamed responses. Each request uses the key for the selected group.
   The new key in an existing group has its own image menu entry. Selecting
-  it persists the model without creating another key. Sign-out reaches
-  the fixture and removes the MixAI catalog.
+  it clears the local pin. Switching back clears the MixAI pin. Automatic
+  clears both. Sign-out removes the MixAI catalog and leaves the local
+  provider usable.
 - **Additional coverage** — `mixai-integration.test.mjs` covers two-factor
   authentication, expired sessions, uncertain key creation, and failed
   model discovery.

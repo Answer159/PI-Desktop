@@ -8,6 +8,7 @@ import {
   CODEX_IMAGE_VENDOR_KEY,
   imageGenerationItems,
   vendorAccountImageModelIds,
+  usesResponsesImages,
   isMixaiProvider,
   imageModelOfferedByProvider,
   parseImageGenerationBinding,
@@ -19,7 +20,7 @@ import type { HostProcess } from "../host-process";
 import type { LocalToolHandler } from "../agent-sidecar";
 import type { IagentIntegration } from "../iagent/integration";
 import { isManagedRelayProvider } from "../iagent/catalog.ts";
-import { mediaModel } from "./media-model.ts";
+import { mediaModel, publishedMediaModels } from "./media-model.ts";
 import { imageInputLoader } from "./image-inputs";
 
 function failure(errorCode: string, content: string) {
@@ -39,6 +40,7 @@ export function createImageGenerationTool(options: {
   preview?: (sessionId: string, call: string, bytes: Uint8Array) => void;
   resolveAuth?: VendorOAuth["resolveAuth"];
   resolveImageModel?: (provider: ProviderPublic, modelId: string) => Promise<ImageModel<ImageApi> | undefined>;
+  listImageProviders?: () => Promise<ProviderPublic[]>;
   defaultProvider?: () => string | undefined;
   resolveMedia?: IagentIntegration["resolveMedia"];
   resolveDefault?: (
@@ -54,35 +56,45 @@ export function createImageGenerationTool(options: {
     let binding = parseImageGenerationBinding(settings.imageGeneration);
     let session: { providerId?: string; modelId?: string; projectPath?: string } | undefined;
     let automatic: ProviderPublic | undefined;
-    let responsesImageTool = false;
     let automaticKey: string | undefined;
-    let currentProviderId: string | undefined;
-    const mixaiSelection = settings.iagentImageGeneration && settings.iagentImageGeneration.groupId < 0
-      ? settings.iagentImageGeneration : undefined;
-    if (!binding && !mixaiSelection && (!settings.iagentImageGeneration || options.resolveMedia)) {
+    let selected: Awaited<ReturnType<NonNullable<typeof options.resolveDefault>>>;
+    const pin = settings.iagentImageGeneration;
+    const explicit = pin && (!options.resolveMedia || pin.groupId < 0) ? pin : undefined;
+    if (!binding && !explicit) {
       ({ session } = await host.call<{ session?: typeof session }>("session.get", { id: sessionId, messageLimit: 1 }));
       if (!session) return failure("SESSION_NOT_FOUND", "The image session no longer exists.");
-      const providerId = session.providerId || settings.defaultProviderId || options.defaultProvider?.();
-      currentProviderId = providerId;
-      if (providerId && !isManagedRelayProvider(providerId)) {
-        const { provider } = await host.call<{ provider?: ProviderPublic }>("providers.get", { id: providerId });
-        if (provider?.enabled && provider.id === providerId && provider.baseUrl) {
-          const chat = session.modelId || (providerId === settings.defaultProviderId && settings.defaultModelId)
-            || provider.models?.[0]?.id || provider.defaultModelId;
-          responsesImageTool = provider.authKind === "oauth" && provider.hasOauth === true &&
-            provider.vendorKey === "openai" && provider.baseUrl.replace(/\/+$/, "") === "https://api.openai.com/v1";
-          if (provider.authKind !== "oauth" && provider.authKind !== "none") {
-            automaticKey = (await host.call<{ value?: string }>("providers.getSecret", { id: provider.id })).value;
-          }
-          const image = provider.authKind === "oauth"
-            ? vendorAccountImageModelIds(provider)[0]
-            : await mediaModel(provider, "image", automaticKey, signal);
-          const modelId = responsesImageTool ? chat : image;
-          if (modelId) {
-            automatic = provider;
-            binding = { providerId, modelId };
-          }
-        }
+      const id = session.providerId || settings.defaultProviderId || options.defaultProvider?.();
+      if (id && isMixaiProvider(id)) {
+        selected = await options.resolveMedia?.(id, "image");
+      }
+      const current = id && !isManagedRelayProvider(id)
+        ? (await host.call<{ provider?: ProviderPublic }>("providers.get", { id })).provider : undefined;
+      const providers = selected ? [] : [
+        ...(current && current.id === id ? [current] : []),
+        ...((await options.listImageProviders?.()) ?? []).filter(row => row.id !== id && !isManagedRelayProvider(row.id)),
+      ];
+      // Only discover routes here. Never retry generation against another account.
+      for (const provider of providers) {
+        signal.throwIfAborted();
+        if (!provider.enabled || !provider.baseUrl) continue;
+        const key = provider.authKind === "oauth" || provider.authKind === "none" ? undefined
+          : (await host.call<{ value?: string }>("providers.getSecret", { id: provider.id })).value;
+        if (!key && provider.authKind !== "oauth" && provider.authKind !== "none") continue;
+        const marked = settings.imageGenerationModels?.find(row =>
+          row.providerId === provider.id && imageModelOfferedByProvider(provider, row.modelId));
+        const modelId = usesResponsesImages(provider)
+          ? (provider.id === id && session.modelId) || (provider.id === settings.defaultProviderId && settings.defaultModelId)
+            || vendorAccountImageModelIds(provider)[0]
+          : provider.authKind === "oauth" ? vendorAccountImageModelIds(provider)[0]
+          : marked?.modelId ?? await mediaModel(provider, "image", key, signal);
+        if (!modelId) continue;
+        automatic = provider;
+        automaticKey = key;
+        binding = { providerId: provider.id, modelId };
+        break;
+      }
+      if (!binding && !selected && options.resolveMedia && !(id && isMixaiProvider(id))) {
+        selected = await options.resolveMedia(undefined, "image");
       }
     }
     const downloadOptions = { allowFakeIp: options.allowFakeIp?.() === true };
@@ -90,7 +102,7 @@ export function createImageGenerationTool(options: {
     let assertCurrent: (() => void) | undefined;
     if (binding) {
       const provider = automatic ?? (await host.call<{ provider?: ProviderPublic }>("providers.get", { id: binding.providerId })).provider;
-      if (!provider?.enabled || !provider.baseUrl || (!automatic && !imageModelOfferedByProvider(provider, binding.modelId))) {
+      if (!provider?.enabled || provider.id !== binding.providerId || !provider.baseUrl) {
         return failure("IMAGE_MODEL_UNAVAILABLE", "The configured image model is unavailable. Update Settings > Models > Image generation model.");
       }
       const { value } = automatic ? { value: automaticKey } : provider.authKind === "oauth" || provider.authKind === "none"
@@ -98,6 +110,13 @@ export function createImageGenerationTool(options: {
         : await host.call<{ value?: string }>("providers.getSecret", { id: provider.id });
       if (provider.authKind !== "none" && provider.authKind !== "oauth" && !value)
         return failure("IMAGE_AUTH_FAILED", "The image provider needs an API key.");
+      if (!automatic && !imageModelOfferedByProvider(provider, binding.modelId)) {
+        const published = await publishedMediaModels(provider, "image", value, signal);
+        if (!published.includes(binding.modelId)) {
+          return failure("IMAGE_MODEL_UNAVAILABLE", "The configured image model is unavailable. Update Settings > Models > Image generation model.");
+        }
+      }
+      const responsesImageTool = usesResponsesImages(provider);
       const codexImages = provider.authKind === "oauth" && provider.vendorKey === CODEX_IMAGE_VENDOR_KEY;
       endpoint = {
         responsesImageTool,
@@ -110,13 +129,11 @@ export function createImageGenerationTool(options: {
       };
     } else {
       signal.throwIfAborted();
-      const providerId = currentProviderId;
-      const selected = options.resolveMedia && providerId && isMixaiProvider(providerId)
-        ? await options.resolveMedia(providerId, "image")
-        : await options.resolveDefault?.(
-            items.some((item) => Boolean(item.images?.length)),
-            settings.iagentImageGeneration,
-          );
+      if (explicit || !options.resolveMedia) {
+        selected = await options.resolveDefault?.(
+          items.some(item => Boolean(item.images?.length)), explicit,
+        );
+      }
       if (!selected) {
         return failure("IMAGE_NOT_CONFIGURED", "Select a model in Settings > Models > Image generation model, or call an MCP image tool directly.");
       }

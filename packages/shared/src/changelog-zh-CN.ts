@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhCNEntries: ChangelogEntry[] = [
   {
+    version: "0.24.15",
+    date: "2026-12-18",
+    highlights: [
+      "首页侧栏可登录 MixAI、刷新模型或退出登录。未登录也能使用本地配置。",
+      "生图模型统一到一个列表，可自动选择，也可指定 MixAI 密钥、官方订阅或自定义服务商的模型。",
+      "启动时自动检查更新，发现新版本后弹窗提醒，可下载更新、稍后提醒或忽略此版本。",
+    ],
+  },
+  {
     version: "0.24.14",
     date: "2026-12-17",
     highlights: [

@@ -170,6 +170,7 @@ export function createMixaiIntegration(options: {
       if (!user || expired || (choice && choice.accountId !== user.id)) return;
       await restorePreview(user.id);
       if (source && !snapshots.has(source)) return;
+      if (!source && !choice && !catalog().some(entry => entry.images.length)) return;
       const inventory = await authorizedTargets(user.id);
       if (!inventory || (source && !snapshots.has(source))) return;
       const { targets, available, hasPersonal } = inventory;
@@ -339,7 +340,7 @@ export function createMixaiIntegration(options: {
         // Negative IDs distinguish MixAI keys from legacy positive iAgent group IDs.
         selection = { accountId: current.account.id, groupId: image.groupId, model: image.model };
       }
-      await options.call("settings.set", { iagentImageGeneration: selection });
+      await options.call("settings.set", { imageGeneration: null, iagentImageGeneration: selection });
       return selection;
     }),
   };

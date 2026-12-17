@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.24.15",
+    date: "2026-12-18",
+    highlights: [
+      "Melde dich in der Seitenleiste bei MixAI an oder ab und synchronisiere Modelle. Lokale Dienste funktionieren ohne Anmeldung.",
+      "Die gemeinsame Bildmodellliste bietet automatische Auswahl sowie Modelle von MixAI, unterstützten Abos und eigenen Anbietern.",
+      "PI prüft beim Start auf Updates und fragt vor dem Herunterladen nach.",
+    ],
+  },
+  {
     version: "0.24.14",
     date: "2026-12-17",
     highlights: [

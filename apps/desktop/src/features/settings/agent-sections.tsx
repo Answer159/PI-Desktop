@@ -137,6 +137,12 @@ export function UpdatesRow({
         {t("updates.restart")}
       </Button>
     );
+  } else if (update?.status === "available" && update.mode === "in-app" && !update.dismissed) {
+    action = (
+      <Button variant="primary" onClick={() => void api.updatesDownload().catch(() => undefined)}>
+        {t("updates.downloadNow")}
+      </Button>
+    );
   } else if (update?.status === "available" && update.mode === "manual") {
     action = (
       <Button

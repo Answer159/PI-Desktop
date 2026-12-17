@@ -38,7 +38,7 @@ const apiSource = await read("../src/lib/api.ts");
 const catalogContractSource = await read("../../../packages/shared/src/model-catalog.ts");
 const styles = await loadStyles();
 
-test("model configuration places AI services before Jev and image generation", () => {
+test("model configuration shows the unified image choice above AI services and Jev", () => {
   const services = pageSource.indexOf('className="model-config-section-head"');
   const catalogStatus = pageSource.indexOf('className="model-catalog-status"');
   const jev = pageSource.indexOf("<JevSettingsCard");
@@ -47,7 +47,7 @@ test("model configuration places AI services before Jev and image generation", (
   assert.ok(services >= 0, "the AI services section is present");
   assert.ok(catalogStatus > services, "catalog actions stay with AI services");
   assert.ok(jev > catalogStatus, "Jev follows AI services");
-  assert.ok(image > jev, "image generation follows Jev");
+  assert.ok(image >= 0 && image < services, "the unified image choice is visible before service setup");
 });
 
 test("the model list comes from the AI service, not from a browsable catalog", () => {

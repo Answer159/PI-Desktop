@@ -27,8 +27,6 @@ await host.call("settings.set", {
   onboardingDismissed: true,
   startupAnimation: { enabled: false },
 });
-await host.stop();
-
 const model = "mixai-chat-fixture";
 const groupOrder = ["oai", "ccmax"];
 const user = { id: 71, username: "chat-fixture" };
@@ -58,6 +56,24 @@ const server = createServer(async (req, res) => {
     if (pathname === "/os/open-external") {
       externalUrls.push(await readBody(req));
       return reply(res, {});
+    }
+    if (pathname === "/local/v1/chat/completions") {
+      assert.equal(req.headers.authorization, undefined);
+      assert.equal(req.headers.cookie, undefined);
+      const payload = JSON.parse(await readBody(req));
+      assert.equal(payload.model, "local-chat");
+      if (!payload.stream) return reply(res, { choices: [{ message: { role: "assistant", content: "Local title" }, finish_reason: "stop" }] });
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      const base = { id: "local-test", object: "chat.completion.chunk", model: payload.model, created: 1800000000 };
+      res.write(`data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: { content: "Local fixture reply" }, finish_reason: "stop" }] })}\n\n`);
+      return res.end("data: [DONE]\n\n");
+    }
+    if (pathname === "/local/v1/models") {
+      assert.equal(req.headers.authorization, undefined);
+      return reply(res, { data: [
+        { id: "local-chat", supported_endpoint_types: ["openai"] },
+        { id: "studio-art", supported_endpoint_types: ["image-generation"] },
+      ] });
     }
     if (pathname === "/api.json") return reply(res, {});
     if (pathname === "/api/user/login") {
@@ -124,15 +140,32 @@ const server = createServer(async (req, res) => {
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 
+const { provider: local } = await host.call("providers.create", {
+  name: "Local Studio", vendorKey: "custom", type: "openai_compatible",
+  protocol: "openai_compatible", baseUrl: `http://127.0.0.1:${server.address().port}/local/v1`,
+  authKind: "none", defaultModelId: "local-chat", apiStyle: "chat_completions",
+  models: [{ id: "local-chat" }],
+});
+await host.stop();
+
 const fetchHook = join(root, "fetch-fixture.mjs");
 writeFileSync(fetchHook, `import { createRequire } from "node:module";
 const target = "http://127.0.0.1:${server.address().port}";
 let inner = globalThis.fetch;
 if (process.type === "browser") {
-  const { shell } = createRequire(import.meta.url)("electron");
+  const { shell, BrowserWindow } = createRequire(import.meta.url)("electron");
   shell.openExternal = async (url) => {
     const response = await inner(target + "/os/open-external", { method: "POST", body: url });
     if (!response.ok) throw new Error("External URL fixture failed");
+    // Replay a startup discovery after the renderer has mounted. No real download.
+    if (url === "https://aistudio.google.com/apikey") {
+      for (const window of BrowserWindow.getAllWindows()) {
+        window.webContents.send("pi-desktop/updates/event/state", {
+          mode: "in-app", status: "available", startupPrompt: true,
+          currentVersion: "0.24.15", availableVersion: "0.24.16",
+        });
+      }
+    }
   };
   console.log("External URL fixture installed");
 }
@@ -228,26 +261,48 @@ try {
     30_000, "desktop usable as guest");
   assert.equal((await invoke("iagentStatus")).account, undefined);
   await evaluate('window.__PI_DESKTOP__.skipStartupOverlays(); window.__PI_DESKTOP__.setSettingsTab("agent");');
-  const usernameInput = '.settings-dialog input[autocomplete="username"]';
-  const passwordInput = '.settings-dialog input[autocomplete="current-password"]';
-  await waitFor(() => evaluate(`document.querySelector(${JSON.stringify(usernameInput)})
-    ?.closest(".settings-card-block")?.querySelector(".settings-card-heading")?.textContent.includes("MixAI")`),
-  10_000, "MixAI sign-in card");
-  assert.match(output, /External URL fixture installed/);
-  const button = (label) => `[...document.querySelectorAll(".settings-dialog button")].find((item) => item.textContent.trim() === ${JSON.stringify(label)})`;
-  await evaluate(`${button("注册账号")}.click()`);
-  await waitFor(() => externalUrls.length === 1, 5_000, "registration opens MixAI");
-  assert.deepEqual(externalUrls, ["https://imixai.xyz/register"]);
+  const button = (label) => `[...document.querySelectorAll('[role="dialog"] button')].find((item) => item.textContent.trim() === ${JSON.stringify(label)})`;
+  const selector = '.settings-dialog [aria-label="生图模型"]';
+  const pickImage = async label => {
+    await waitFor(() => evaluate(`!!document.querySelector('${selector}:enabled')`), 5000, 'image menu ready');
+    await evaluate(`document.querySelector('${selector}').click()`);
+    const option = `[...document.querySelectorAll('[role="option"]')].find(item => item.textContent.includes(${JSON.stringify(label)}))`;
+    await waitFor(() => evaluate(`Boolean(${option})`), 10000, "image option " + label);
+    await evaluate(`${option}.click()`);
+    await waitFor(() => evaluate(`document.querySelector('${selector}')?.textContent.includes(${JSON.stringify(label)})`), 8000, "saved image " + label);
+  };
+  const homeAccount = async () => {
+    await evaluate('window.__PI_DESKTOP__.setPage("chat")');
+    await waitFor(() => evaluate(`!!document.querySelector('[data-nav="mixai"]') && !document.querySelector(".settings-dialog")`), 5000, "home");
+    await evaluate(`document.querySelector('[data-nav="mixai"]').click()`);
+  };
+  await waitFor(() => evaluate(`document.querySelector('${selector}')?.textContent.includes("自动选择")`), 10000, "automatic by default");
+  assert.equal(await evaluate(`!!document.querySelector('input[autocomplete="username"]')`), false);
+  await pickImage("studio-art");
+  assert.equal((await invoke("settingsGet")).imageGeneration.providerId, local.id);
+  assert.equal((await invoke("providersList")).providers[0].id, local.id);
   await waitFor(() => evaluate(`Boolean(${button("登录 ChatGPT")})`), 10000, "Codex login shortcut");
   assert.ok(await evaluate(`Boolean(${button("一键配置 Codex")})`));
+  assert.match(output, /External URL fixture installed/);
   for (const [label, url] of [
-    ["管理 API 密钥", "https://imixai.xyz/keys"],
     ["Claude", "https://platform.claude.com/settings/keys"],
     ["Gemini", "https://aistudio.google.com/apikey"],
   ]) {
     await evaluate(`${button(label)}.click()`);
     await waitFor(() => externalUrls.at(-1) === url, 5000, label);
   }
+  await waitFor(() => evaluate(`Boolean(${button("下载更新")}) && document.querySelector("#startup-update-title")?.textContent.includes("0.24.16")`),
+    5000, "startup update prompt");
+  await evaluate(`${button("稍后提醒")}.click()`);
+  await waitFor(() => evaluate('!document.querySelector("#startup-update-title")'), 5000, "postpone update");
+  await homeAccount();
+  const usernameInput = 'input[autocomplete="username"]';
+  const passwordInput = 'input[autocomplete="current-password"]';
+  await waitFor(() => evaluate(`!!document.querySelector('${usernameInput}')`), 10000, "home sign-in");
+  await evaluate(`${button("注册账号")}.click()`);
+  await waitFor(() => externalUrls.at(-1) === "https://imixai.xyz/register", 5000, "registration opens MixAI");
+  await evaluate(`${button("管理 API 密钥")}.click()`);
+  await waitFor(() => externalUrls.at(-1) === "https://imixai.xyz/keys", 5000, "website opens");
   const typeInto = async (selector, text) => {
     await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
     await send("Input.insertText", { text });
@@ -258,7 +313,9 @@ try {
   await waitFor(async () => (await invoke("iagentStatus")).sync === "ready", 10_000, "MixAI account verified and synced");
   assert.equal((await invoke("iagentStatus")).account.email, user.username);
   const { providers } = await invoke("providersList");
-  assert.deepEqual(providers.map(({ name, models }) => [name, models.map(({ id }) => id)]),
+  await waitFor(() => evaluate(`document.querySelector('[data-nav="mixai"]')?.textContent.includes("${user.username}") && !!${button("退出登录")}`), 5000, "home account name");
+  await evaluate(`${button("关闭")}.click()`);
+  assert.deepEqual(providers.filter(row => row.id !== local.id).map(({ name, models }) => [name, models.map(({ id }) => id)]),
     groupOrder.map((group) => [`MixAI · ${group}`, [model]]));
   await evaluate('window.__PI_DESKTOP__.setPage("chat")');
   const composer = '.composer-input[contenteditable="true"]';
@@ -287,25 +344,32 @@ try {
   }
   assert.equal(tokens.size, groupOrder.length);
   assert.deepEqual(routedGroups, groupOrder);
-  await evaluate(`document.querySelector('[data-nav="settings"]').click()`);
-  await waitFor(() => evaluate(`Boolean(${button("退出登录")})`), 10_000, "disconnect action");
+  await homeAccount();
+  await waitFor(() => evaluate(`Boolean(${button("退出登录")})`), 10000, "disconnect action");
   tokens.set(94, { ...legacyToken, id: 94, name: "Artwork", group: "oai" });
   await evaluate(`${button("立即同步")}.click()`);
   await waitFor(async () => (await invoke("iagentStatus")).groups.length === 3, 10000, "new website key");
-  const selector = '.settings-dialog [aria-label="MixAI 生图模型"]';
-  await evaluate(`document.querySelector('${selector}').click()`);
-  const art = `[...document.querySelectorAll('[role="option"]')].find(item => item.textContent.includes("Artwork"))`;
-  await waitFor(() => evaluate(`Boolean(${art})`), 5000, "image model for website key");
-  await evaluate(`${art}.click()`);
-  await waitFor(() => evaluate(`document.querySelector('${selector}')?.textContent.includes("Artwork")`),
-    5000, "selected image key persisted");
+  await evaluate(`${button("关闭")}.click()`);
+  await evaluate('window.__PI_DESKTOP__.setSettingsTab("agent")');
+  await waitFor(() => evaluate(`document.querySelectorAll('${selector}').length === 1`), 5000, "one image picker");
+  await pickImage("Artwork");
+  const pinned = await invoke("settingsGet");
+  assert.equal(pinned.imageGeneration, null);
+  assert.equal(pinned.iagentImageGeneration.groupId, -94);
+  await pickImage("studio-art");
+  assert.equal((await invoke("settingsGet")).iagentImageGeneration, null);
+  await pickImage("自动选择");
+  assert.equal((await invoke("settingsGet")).imageGeneration, null);
+  await pickImage("Artwork");
   assert.equal(tokens.size, 3);
+  await homeAccount();
   await evaluate(`${button("退出登录")}.click()`);
   await waitFor(() => loggedOut, 5_000, "server-side logout");
   assert.equal((await invoke("iagentStatus")).account, undefined);
-  assert.deepEqual((await invoke("providersList")).providers, []);
+  assert.deepEqual((await invoke("providersList")).providers.map(row => row.id), [local.id]);
+  assert.equal((await invoke("settingsGet")).iagentImageGeneration, null);
   assert.deepEqual(faults, []);
-  console.log("PASS: account shortcuts, sign-in, streaming chat, website key sync, image selection and logout");
+  console.log("PASS: startup update prompt, guest discovery, account shortcuts, home sign-in, streaming chat, image routing and logout");
 } catch (error) {
   console.error("Fixture requests", requests, faults);
   if (ws?.readyState === WebSocket.OPEN) console.error(await screen().catch(() => ""));

@@ -13,6 +13,7 @@ import {
   isImageOnlyChatModel,
   vendorAccountImageCandidates,
   type ImageGenerationBinding,
+  type IagentImageSelection,
   type ModelBinding,
   type ModelInfo,
   type ProviderPublic,
@@ -33,9 +34,10 @@ import {
   planImageGenerationDefaults,
 } from "./image-generation-default";
 import { copyProviderConfiguration, type ProviderCopyDraft } from "./provider-copy";
+import { useMixaiStatus } from "./useMixaiStatus";
+import { useImageDiscovery } from "./useImageDiscovery";
 import { ImageGenerationModelRow } from "./ImageGenerationModelRow";
 import { AccountShortcuts } from "./AccountShortcuts";
-import { IagentAccountCard } from "./IagentAccountCard";
 import { OAuthLoginDialog } from "./OAuthLoginDialog";
 import { ProviderSetupDialog } from "./ProviderSetupDialog";
 import { ServiceList } from "./ServiceList";
@@ -127,6 +129,8 @@ export function ModelConfigPage() {
   // not lock the others (the same contract the capability pages pin).
   const rowBusy = useRowBusy();
   const testingRows = useRowBusy();
+  const { status: mixai } = useMixaiStatus();
+  const discoveredImages = useImageDiscovery(providers, providerModels);
   const [changingImageModel, setChangingImageModel] = useState(false);
   const [refreshingCatalog, setRefreshingCatalog] = useState(false);
   const [catalogStatus, setCatalogStatus] = useState<CatalogStatus | null>(null);
@@ -226,6 +230,8 @@ export function ModelConfigPage() {
           imageModelIds,
           [...providers.filter((provider) => provider.id !== saved.id), saved],
           current.imageGeneration?.providerId === saved.id &&
+            current.imageGenerationModels?.some(row => row.providerId === saved.id &&
+              sameWireId(row.modelId, current.imageGeneration?.modelId ?? "")) &&
             (!imageModelIds.some((id) => sameWireId(id, current.imageGeneration?.modelId ?? "")) ||
               !models.some((model) => sameWireId(model.id, current.imageGeneration?.modelId ?? ""))),
         );
@@ -298,36 +304,29 @@ export function ModelConfigPage() {
     }
   };
 
-  const setImageGenerationDefault = async (binding: ImageGenerationBinding) => {
+  const setImageGenerationDefault = async (binding: ImageGenerationBinding | IagentImageSelection | null) => {
     setChangingImageModel(true);
     try {
-      const current = await api.getSettings();
-      // Exactly the list the picker row offered, so a choice the user could
-      // make is always one this page accepts — including the image model of a
-      // signed-in vendor account, which is never stored as a chat model.
-      const candidates = imageGenerationPickerCandidates(
-        current.imageGenerationModels,
-        current.imageGeneration,
-        providers,
-      );
-      if (!isImageGenerationPickerCandidate(candidates, binding.providerId, binding.modelId)) {
-        // The row offered this binding when it rendered, but the settings read
-        // above no longer lists it: another window, another agent or a
-        // concurrent provider edit changed the candidates in between. Report
-        // the refusal instead of returning silently — a pick that keeps the
-        // previous default with no message reads as a broken menu, and the
-        // runtime would reject the binding on the next request anyway.
-        showToast(t("settings.imageModelSaveFailed"), { variant: "error" });
-        return;
+      if (binding && "groupId" in binding) {
+        await api.iagentSetImageModel(binding.accountId, { groupId: binding.groupId, model: binding.model });
+      } else {
+        const current = await api.getSettings();
+        const candidates = imageGenerationPickerCandidates(
+          current.imageGenerationModels, current.imageGeneration, providers, discoveredImages,
+        );
+        if (binding && !isImageGenerationPickerCandidate(candidates, binding.providerId, binding.modelId)) {
+          showToast(t("settings.imageModelSaveFailed"), { variant: "error" });
+          return;
+        }
+        await api.setSettings({
+          ...current, imageGeneration: binding, iagentImageGeneration: null,
+          imageGenerationModels: current.imageGenerationModels ?? (current.imageGeneration ? [current.imageGeneration] : []),
+        });
       }
-      const nextSettings = { ...current, imageGeneration: binding };
-      await api.setSettings(nextSettings);
-      useAppStore.setState({ settings: nextSettings });
-      showToast(t("settings.imageModelSelected"), { variant: "success" });
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : String(error), {
-        variant: "error",
-      });
+      useAppStore.setState({ settings: await api.getSettings() });
+      showToast(t(binding ? "settings.imageModelSelected" : "settings.iagent.imageAuto"), { variant: "success" });
+    } catch {
+      showToast(t("settings.imageModelSaveFailed"), { variant: "error" });
     } finally {
       setChangingImageModel(false);
     }
@@ -455,7 +454,19 @@ export function ModelConfigPage() {
 
   return (
     <div className="settings-stack model-config-page">
-      <IagentAccountCard />
+      <section className="settings-card-block">
+        <div className="settings-panel model-default-panel">
+          <ImageGenerationModelRow
+            settings={settings}
+            providers={providers}
+            status={mixai}
+            discovered={discoveredImages}
+            busy={changingImageModel}
+            onChange={setImageGenerationDefault}
+          />
+        </div>
+      </section>
+
       <AccountShortcuts vendors={vendors} onLogin={startLogin} busy={!!login} />
       <section className="settings-card-block">
         <div className="model-config-section-head">
@@ -588,20 +599,6 @@ export function ModelConfigPage() {
         statusRevision={jevStatusRevision}
       />
 
-      {/* Rendered unconditionally: an empty candidate list must still show
-          the image model row so the GenerateImages error pointer (#2563)
-          always lands on a visible setting. */}
-      <section className="settings-card-block">
-        <div className="settings-panel model-default-panel">
-          <ImageGenerationModelRow
-            settings={settings}
-            providers={providers}
-            busy={changingImageModel}
-            onChange={setImageGenerationDefault}
-          />
-        </div>
-      </section>
-
       {setupFor !== null ? (
         <ProviderSetupDialog
           key={setupFor}
@@ -620,7 +617,7 @@ export function ModelConfigPage() {
             setJevSetup(false);
           }}
           imageModelIds={editingProvider
-            ? imageGenerationCandidates
+            ? (settings.imageGenerationModels ?? imageGenerationCandidates)
                 .filter((binding) => binding.providerId === editingProvider.id)
                 .map((binding) => binding.modelId)
             : undefined}

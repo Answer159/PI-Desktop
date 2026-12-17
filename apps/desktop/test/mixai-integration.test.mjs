@@ -478,7 +478,9 @@ test("website keys sharing a group sync independently, including an image-only k
   const choice = status.imageModels[1];
   await assert.rejects(service.setImageModel({ accountId: 2, choice }));
   await assert.rejects(service.setImageModel({ accountId: 1, choice: { ...choice, model: "other" } }));
+  f.settings.imageGeneration = { providerId: "old", modelId: "image" };
   await service.setImageModel({ accountId: 1, choice });
+  assert.equal(f.settings.imageGeneration, null);
   const selected = f.settings.iagentImageGeneration;
   const route = await service.imageEndpoint(false, selected);
   assert.equal(route.endpoint.apiKey, "sk-fixture-43");

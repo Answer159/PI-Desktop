@@ -419,10 +419,10 @@ export function registerApplicationStartup(deps: StartupDependencies): void {
         state.mcpControl = null;
       }
     }
-    // GitHub discovery is delayed and time-bounded. Never start it before the
+    // GitHub discovery is asynchronous and time-bounded. Never start it before the
     // first window exists: a hung feed used to sit in "checking" for ~60s and
     // compete with boot for the net stack.
-    // Adopt legacy NSIS baselines before the delayed feed check can start. The
+    // Adopt legacy NSIS baselines before the startup feed check can start. The
     // filesystem work runs after the first window exists and never blocks boot.
     void updater
       .reclaimRelocatedUpdateCache()

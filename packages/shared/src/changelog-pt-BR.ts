@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.24.14",
+    date: "2026-12-17",
+    highlights: [
+      "Entre no MixAI para sincronizar os modelos de chat e imagem de cada chave ativa. Escolha o modelo de imagem separadamente.",
+      "Em Modelos, entre no Codex, abra os consoles de API do Claude e Gemini ou importe configurações de agentes locais.",
+    ],
+  },
+  {
     version: "0.24.13",
     date: "2026-12-17",
     highlights: [

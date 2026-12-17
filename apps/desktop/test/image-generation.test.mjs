@@ -102,6 +102,16 @@ test("configure, batch generate, edit a result, replace binding, clear; files su
   assert.equal(automatic.ok, true);
   assert.equal(JSON.parse(requests.at(-1).body).model, "gpt-image-2");
   assert.equal(requests.length, 7);
+  settings.iagentImageGeneration = { accountId: 1, groupId: -43, model: "photo" };
+  options.resolveMedia = async () => assert.fail("the automatic route must not replace a pinned key");
+  options.resolveDefault = async (_, choice) => ({
+    endpoint: { providerId: "mixai:imixai.xyz:1:key:43", apiKey: "art-key", authKind: "api_key",
+      modelId: choice.model, baseUrl: `http://127.0.0.1:${server.address().port}` },
+    assertCurrent() {},
+  });
+  assert.equal((await call({ items: [{ prompt: "pinned" }] })).ok, true);
+  assert.equal(JSON.parse(requests.at(-1).body).model, "photo");
+  assert.equal(requests.at(-1).authorization, "Bearer art-key");
 });
 
 test("edit inputs reject outside paths, traversal and non-image files", async (t) => {

@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { MIXAI_REGISTRATION_URL, type IagentStatus, type MixaiLoginError } from "@pi-desktop/shared";
 import { SettingsCard, SettingsRow } from "../../features/settings/primitives";
 import { api } from "../../lib/api";
+import { useAppStore } from "../../stores/app-store";
+import { IagentImageModelRow } from "./IagentImageModelRow";
 import { NewApiWebsite } from "./NewApiWebsite";
 import { Button, Field, Input, PasswordInput } from "../ui";
 
@@ -13,6 +15,7 @@ const loginErrorLabel: Record<MixaiLoginError, string> = {
 
 export function IagentAccountCard() {
   const { t, i18n } = useTranslation();
+  const settings = useAppStore(state => state.settings);
   const [status, setStatus] = useState<IagentStatus>();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -84,7 +87,10 @@ export function IagentAccountCard() {
             <Button disabled={busy} onClick={() => void run(async () => setStatus(await api.iagentRefresh()), "accountError")}>
               {t("settings.iagent.refresh")}
             </Button>
-            <Button disabled={busy} onClick={() => void run(async () => setStatus(await api.iagentLogout()), "accountError")}>
+            <Button disabled={busy} onClick={() => void run(async () => {
+              setStatus(await api.iagentLogout());
+              useAppStore.setState({ settings: await api.getSettings() });
+            }, "accountError")}>
               {t("settings.iagent.disconnect")}
             </Button>
           </SettingsRow>
@@ -96,6 +102,17 @@ export function IagentAccountCard() {
               </details>
             ) : null}
           </SettingsRow>
+          <IagentImageModelRow
+            status={status}
+            selection={settings?.iagentImageGeneration && settings.iagentImageGeneration.groupId < 0
+              ? settings.iagentImageGeneration : null}
+            customImage={!!settings?.imageGeneration}
+            busy={busy}
+            onSelect={option => void run(async () => {
+              await api.iagentSetImageModel(connected.id, option && { groupId: option.groupId, model: option.model });
+              useAppStore.setState({ settings: await api.getSettings() });
+            }, "imageSaveError")}
+          />
         </>
       ) : (
         <form className="settings-stack p-4" onSubmit={submit}>

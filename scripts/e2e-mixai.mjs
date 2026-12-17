@@ -238,6 +238,16 @@ try {
   await evaluate(`${button("注册账号")}.click()`);
   await waitFor(() => externalUrls.length === 1, 5_000, "registration opens MixAI");
   assert.deepEqual(externalUrls, ["https://imixai.xyz/register"]);
+  await waitFor(() => evaluate(`Boolean(${button("登录 ChatGPT")})`), 10000, "Codex login shortcut");
+  assert.ok(await evaluate(`Boolean(${button("一键配置 Codex")})`));
+  for (const [label, url] of [
+    ["管理 API 密钥", "https://imixai.xyz/keys"],
+    ["Claude", "https://platform.claude.com/settings/keys"],
+    ["Gemini", "https://aistudio.google.com/apikey"],
+  ]) {
+    await evaluate(`${button(label)}.click()`);
+    await waitFor(() => externalUrls.at(-1) === url, 5000, label);
+  }
   const typeInto = async (selector, text) => {
     await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
     await send("Input.insertText", { text });
@@ -272,18 +282,30 @@ try {
     await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
     await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
     await waitFor(() => evaluate(`document.body.innerText.includes("MixAI fixture reply ${turn}")
+      && !!document.querySelector(".send-btn")
       && !document.querySelector(".composer-model-thinking-chip")?.disabled`), 25_000, "complete streaming reply");
   }
   assert.equal(tokens.size, groupOrder.length);
   assert.deepEqual(routedGroups, groupOrder);
-  await evaluate('window.__PI_DESKTOP__.setSettingsTab("agent")');
+  await evaluate(`document.querySelector('[data-nav="settings"]').click()`);
   await waitFor(() => evaluate(`Boolean(${button("退出登录")})`), 10_000, "disconnect action");
+  tokens.set(94, { ...legacyToken, id: 94, name: "Artwork", group: "oai" });
+  await evaluate(`${button("立即同步")}.click()`);
+  await waitFor(async () => (await invoke("iagentStatus")).groups.length === 3, 10000, "new website key");
+  const selector = '.settings-dialog [aria-label="MixAI 生图模型"]';
+  await evaluate(`document.querySelector('${selector}').click()`);
+  const art = `[...document.querySelectorAll('[role="option"]')].find(item => item.textContent.includes("Artwork"))`;
+  await waitFor(() => evaluate(`Boolean(${art})`), 5000, "image model for website key");
+  await evaluate(`${art}.click()`);
+  await waitFor(() => evaluate(`document.querySelector('${selector}')?.textContent.includes("Artwork")`),
+    5000, "selected image key persisted");
+  assert.equal(tokens.size, 3);
   await evaluate(`${button("退出登录")}.click()`);
   await waitFor(() => loggedOut, 5_000, "server-side logout");
   assert.equal((await invoke("iagentStatus")).account, undefined);
   assert.deepEqual((await invoke("providersList")).providers, []);
   assert.deepEqual(faults, []);
-  console.log("PASS: MixAI registration, account login, model sync, streaming chat, token reuse and logout");
+  console.log("PASS: account shortcuts, sign-in, streaming chat, website key sync, image selection and logout");
 } catch (error) {
   console.error("Fixture requests", requests, faults);
   if (ws?.readyState === WebSocket.OPEN) console.error(await screen().catch(() => ""));

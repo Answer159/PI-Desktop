@@ -34,6 +34,7 @@ import {
 } from "./image-generation-default";
 import { copyProviderConfiguration, type ProviderCopyDraft } from "./provider-copy";
 import { ImageGenerationModelRow } from "./ImageGenerationModelRow";
+import { AccountShortcuts } from "./AccountShortcuts";
 import { IagentAccountCard } from "./IagentAccountCard";
 import { OAuthLoginDialog } from "./OAuthLoginDialog";
 import { ProviderSetupDialog } from "./ProviderSetupDialog";
@@ -129,7 +130,7 @@ export function ModelConfigPage() {
   const [changingImageModel, setChangingImageModel] = useState(false);
   const [refreshingCatalog, setRefreshingCatalog] = useState(false);
   const [catalogStatus, setCatalogStatus] = useState<CatalogStatus | null>(null);
-  const [importOpen, setImportOpen] = useState(() => editableProviders.length === 0);
+  const [importOpen, setImportOpen] = useState(true);
   const {
     vendors,
     accountFor,
@@ -455,6 +456,7 @@ export function ModelConfigPage() {
   return (
     <div className="settings-stack model-config-page">
       <IagentAccountCard />
+      <AccountShortcuts vendors={vendors} onLogin={startLogin} busy={!!login} />
       <section className="settings-card-block">
         <div className="model-config-section-head">
           <div className="settings-card-heading-line">

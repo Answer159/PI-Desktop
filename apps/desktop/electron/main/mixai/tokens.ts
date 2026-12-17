@@ -3,6 +3,8 @@ import { headerToken, type HostCall, type JsonObject, MixaiError, mixaiScope, ob
 
 export type SessionKey = { tokenId: number; key: string };
 
+export type TokenTarget = { group: string; id?: number; label?: string };
+
 const name = "PI-Desktop MixAI";
 const pageSize = 50;
 const maxPages = 200;
@@ -17,7 +19,7 @@ function usable(token: JsonObject, now: number) {
 }
 
 export function createMixaiTokens(account: MixaiAccount, call: HostCall, now: () => number) {
-  async function find(group: string) {
+  async function list(userId: number) {
     const matches = new Map<number, JsonObject>();
     const ids = new Set<number>();
     let expectedTotal: number | undefined;
@@ -34,7 +36,9 @@ export function createMixaiTokens(account: MixaiAccount, call: HostCall, now: ()
         const row = object(entry);
         if (!positiveId(row.id) || ids.has(row.id)) throw new MixaiError("protocol");
         ids.add(row.id);
-        if (belongs(row, group)) matches.set(row.id, row);
+        if (row.user_id !== undefined && row.user_id !== userId) continue;
+        if (typeof row.group !== "string" || typeof row.name !== "string") throw new MixaiError("protocol");
+        matches.set(row.id, row);
       }
       read += entries.length;
       if (read === total) return [...matches.entries()].sort(([left], [right]) => left - right);
@@ -43,9 +47,57 @@ export function createMixaiTokens(account: MixaiAccount, call: HostCall, now: ()
     throw new MixaiError("protocol");
   }
 
-  async function readKey(id: number, group: string, previous?: SessionKey) {
+  async function find(userId: number, group: string) {
+    return (await list(userId)).filter(([, row]) => belongs(row, group));
+  }
+
+  async function inventory(userId: number, available: JsonObject, defaults: readonly string[]) {
+    const entries = await list(userId);
+    const targets: TokenTarget[] = [];
+    // Once a user manages keys on the website, deleting the last one must
+    // not cause a background refresh to provision a new unrestricted key.
+    const preference = `${mixaiScope}:website-keys:v1:${userId}`;
+    const { value } = await call<{ value?: string }>("secrets.getForRuntime", { secretRef: preference });
+    const hasPersonal = value === "1" || entries.some(([, row]) => row.name !== name);
+    if (hasPersonal && value !== "1") await call("secrets.set", { secretRef: preference, value: "1" });
+    for (const [id, row] of entries) {
+      const group = String(row.group);
+      if ((group && !Object.hasOwn(available, group)) || !usable(row, now())) continue;
+      if (row.name === name && (defaults.includes(group) || !group)) continue;
+      // User keys in the same group can have different model allowlists and budgets.
+      const label = String(row.name).trim().slice(0, 80);
+      targets.push({ group, id, label: [label, group, "#" + id].filter(Boolean).join(" · ") });
+    }
+    for (const group of defaults) {
+      if (!hasPersonal || entries.some(([, row]) => belongs(row, group) && usable(row, now()))) {
+        targets.push({ group });
+      }
+    }
+    return { targets, hasPersonal };
+  }
+
+  // The gateway shares one rate limit across individual and batch reveals.
+  // Fetch only new, active website keys and discard this map after each refresh.
+  async function revealBatch(ids: number[]) {
+    const sessions = new Map<number, SessionKey>();
+    if (ids.length < 2) return sessions;
+    const batch = object(await account.authenticated("/api/token/batch/keys", { method: "POST", body: { ids } }));
+    const keys = object(batch.keys);
+    for (const id of ids) {
+      const key = keys[id];
+      if (!headerToken(key)) continue;
+      sessions.set(id, { tokenId: id, key: key.startsWith("sk-") ? key : "sk-" + key });
+    }
+    return sessions;
+  }
+
+  async function readKey(userId: number, id: number, target: TokenTarget, previous?: SessionKey) {
     const detail = object(await account.authenticated(`/api/token/${id}`));
-    if (detail.id !== id || !belongs(detail, group) || !usable(detail, now())) throw new MixaiError("rejected");
+    if (detail.id !== id || detail.group !== target.group ||
+        (detail.user_id !== undefined && detail.user_id !== userId) ||
+        (!target.id && !belongs(detail, target.group)) || !usable(detail, now())) {
+      throw new MixaiError("rejected");
+    }
     // Reuse only a live, validated binding from the current account's in-memory catalog.
     if (previous?.tokenId === id && previous.key) return { tokenId: id, key: previous.key };
     const { key } = object(await account.authenticated(`/api/token/${id}/key`, { method: "POST" }));
@@ -53,7 +105,9 @@ export function createMixaiTokens(account: MixaiAccount, call: HostCall, now: ()
     return { tokenId: id, key: key.startsWith("sk-") ? key : `sk-${key}` };
   }
 
-  return async function resolve(userId: number, group: string, allowCreate: boolean, previous?: SessionKey) {
+  async function resolve(userId: number, target: TokenTarget, allowCreate: boolean, previous?: SessionKey) {
+    if (target.id) return readKey(userId, target.id, target, previous);
+    const { group } = target;
     const groupScope = group ? `:${encodeURIComponent(group)}` : "";
     const secretRef = `${mixaiScope}:token:v1:${userId}${groupScope}`;
     const { value } = await call<{ value?: string }>("secrets.getForRuntime", { secretRef });
@@ -62,19 +116,19 @@ export function createMixaiTokens(account: MixaiAccount, call: HostCall, now: ()
     const boundId = positiveId(binding.id) ? binding.id : undefined;
     if (boundId !== undefined) {
       try {
-        return await readKey(boundId, group, previous);
+        return await readKey(userId, boundId, target, previous);
       } catch (error) {
         if (!(error instanceof MixaiError) || error.kind !== "rejected" ||
             (error.status !== undefined && error.status !== 404)) throw error;
-        const replacement = (await find(group)).find(([id, row]) => id !== boundId && usable(row, now()));
+        const replacement = (await find(userId, group)).find(([id, row]) => id !== boundId && usable(row, now()));
         if (!replacement) throw error;
         const [id] = replacement;
-        const key = await readKey(id, group);
+        const key = await readKey(userId, id, target);
         await persist({ id });
         return key;
       }
     }
-    let matches = await find(group);
+    let matches = await find(userId, group);
     if (!matches.length) {
       if (!allowCreate || binding.creating === true) throw new MixaiError("rejected");
       await persist({ creating: true });
@@ -88,12 +142,14 @@ export function createMixaiTokens(account: MixaiAccount, call: HostCall, now: ()
         if (error instanceof MixaiError && error.kind === "rejected") await call("secrets.delete", { secretRef });
         throw error;
       }
-      matches = await find(group);
+      matches = await find(userId, group);
     }
     const usableToken = matches.find(([, row]) => usable(row, now()));
     if (!usableToken) throw new MixaiError("rejected");
     const [id] = usableToken;
     await persist({ id });
-    return readKey(id, group);
-  };
+    return readKey(userId, id, target);
+  }
+
+  return { inventory, resolve, revealBatch };
 }

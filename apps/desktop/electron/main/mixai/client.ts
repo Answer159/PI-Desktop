@@ -46,7 +46,9 @@ export function createMixaiClient(fetchImpl: typeof fetch, language: () => strin
   return async (path: string, options: RequestOptions = {}) => {
     const url = new URL(path, MIXAI_ORIGIN);
     if (url.origin !== MIXAI_ORIGIN || url.username || url.password) throw new MixaiError("protocol");
-    const scope = url.pathname.replace(/^\/api\/token\/\d+\/key$/, "/api/token/:id/key");
+    const scope = url.pathname === "/api/token/batch/keys"
+      ? "/api/token/:id/key"
+      : url.pathname.replace(/^\/api\/token\/\d+\/key$/, "/api/token/:id/key");
     const retryAt = cooldowns.get(scope);
     if (retryAt !== undefined && now() < retryAt) throw new MixaiError("rejected", 429, retryAt);
     cooldowns.delete(scope);

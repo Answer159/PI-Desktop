@@ -36,6 +36,7 @@ function fixture({ authorizedOai = false, groups = authorizedOai ? ["oai"] : [],
   const secrets = new Map([["iagent:desktop:session", "legacy-session"]]);
   const tokens = new Map();
   const calls = [];
+  const settings = {};
   let now = 1_800_000_000_000;
   let keyWait;
   let create = "ok";
@@ -56,7 +57,10 @@ function fixture({ authorizedOai = false, groups = authorizedOai ? ["oai"] : [],
   const integration = () => createMixaiIntegration({
     now: () => now,
     onBackgroundError: () => {},
-    call: async (method, { secretRef, value }) => {
+    call: async (method, params = {}) => {
+      if (method === "settings.set") return Object.assign(settings, params);
+      if (method === "settings.get") return settings;
+      const { secretRef, value } = params;
       if (method === "secrets.getForRuntime") return { value: secrets.get(secretRef) };
       if (method === "secrets.set") { secrets.set(secretRef, value); return; }
       if (method === "secrets.delete") { secrets.delete(secretRef); return; }
@@ -95,10 +99,12 @@ function fixture({ authorizedOai = false, groups = authorizedOai ? ["oai"] : [],
       assert.equal(headers.has("cookie"), false);
       if (path === "/v1/models") {
         let chatModel = "fixture-chat";
+        let models;
         if (groups.length > 1) {
           const entry = [...groupTokens.values()].find(({ id }) => headers.get("authorization") === `Bearer sk-fixture-${id}`);
           assert.ok(entry, "model discovery uses a group token");
           modelQueries.push(entry.group);
+          models = entry.models;
           chatModel = groupModels[entry.group] ?? chatModel;
           if (unavailableGroups.has(entry.group)) return new Response(null, { status: 503 });
         } else {
@@ -107,7 +113,7 @@ function fixture({ authorizedOai = false, groups = authorizedOai ? ["oai"] : [],
         }
         if (catalog === "unauthorized") return new Response(null, { status: 401 });
         if (catalog === "failure") return new Response(null, { status: 503 });
-        return Response.json({ data: catalog === "empty" ? [] : [
+        return Response.json({ data: catalog === "empty" ? [] : models ?? [
           { id: chatModel, supported_endpoint_types: ["openai"] },
           { id: "fixture-image", supported_endpoint_types: ["image-generation"] },
           ...(chatModel === "video-group" ? [{ id: "fixture-video", supported_endpoint_types: ["openai-video"] }] : []),
@@ -116,6 +122,10 @@ function fixture({ authorizedOai = false, groups = authorizedOai ? ["oai"] : [],
       assert.equal(headers.get("authorization"), `Bearer access-${user}-${rotations}`);
       if (path === "/api/user/self") return ok(profile(refresh === "wrong-identity" ? user + 1 : user));
       if (path === "/api/user/self/groups") return ok(Object.fromEntries(groups.map((group) => [group, { ratio: 1, desc: group }])));
+      if (path === "/api/token/batch/keys") {
+        assert.equal(init.method, "POST");
+        return ok({ keys: Object.fromEntries(body.ids.filter(id => groupTokens.has(id)).map(id => [id, "fixture-" + id])) });
+      }
       const existing = tokens.get(user);
       if (groups.length > 1) {
         if (path === "/api/token/" && init.method === "GET") {
@@ -151,7 +161,7 @@ function fixture({ authorizedOai = false, groups = authorizedOai ? ["oai"] : [],
       assert.fail(`${init.method} ${path}`);
     },
   });
-  return { integration, calls, secrets, tokens, groups, groupTokens, unavailableGroups, modelQueries,
+  return { integration, calls, settings, secrets, tokens, groups, groupTokens, unavailableGroups, modelQueries,
     waitForKeys: (value) => { keyWait = value; },
     setCreate: (v) => { create = v; }, setCatalog: (v) => { catalog = v; },
     setRefresh: (v) => { refresh = v; }, setUser: (v) => { user = v; },
@@ -432,10 +442,114 @@ test("HTTP-date cooldown covers other key IDs without blocking account requests"
   await assert.rejects(request("/api/token/1/key", { method: "POST" }), { status: 429 });
   now += 89_999;
   await assert.rejects(request("/api/token/2/key", { method: "POST" }), { status: 429 });
+  await assert.rejects(request("/api/token/batch/keys", { method: "POST" }), { status: 429 });
   assert.equal(calls, 1);
   await request("/api/user/self");
   assert.equal(calls, 2);
   now++;
   await request("/api/token/2/key", { method: "POST" });
   assert.equal(calls, 3);
+});
+
+test("website keys sharing a group sync independently, including an image-only key added after login", async () => {
+  const f = fixture({ groups: ["auto", "custom", "oai"] });
+  const key = { user_id: 1, name: "Work", group: "custom", status: 1, expired_time: -1, unlimited_quota: true };
+  const chat = { id: "chat-a", supported_endpoint_types: ["openai"] };
+  f.groupTokens.set(41, { ...key, id: 41, models: [chat] });
+  f.groupTokens.set(42, { ...key, id: 42, name: "Home", models: [{ ...chat, id: "chat-b" }] });
+  const service = f.integration();
+  await login(service);
+  assert.equal(countCreates(f), 0);
+  const [a, b] = service.providers();
+  assert.match(a.name, /Work/);
+  assert.match(b.name, /Home/);
+  assert.equal(f.calls.filter(call => call === "POST /api/token/batch/keys").length, 1);
+  assert.equal((await service.resolveChat(a.id, "chat-a")).value, "sk-fixture-41");
+  await assert.rejects(service.resolveChat(a.id, "chat-b"));
+  assert.equal((await service.resolveChat(b.id, "chat-b")).value, "sk-fixture-42");
+  const images = ["canvas", "photo"].map(id => ({ id, supported_endpoint_types: ["image-generation"] }));
+  f.groupTokens.set(43, { ...key, id: 43, name: "Art", group: "auto", models: images });
+  f.advance(60000);
+  const status = await service.refresh();
+  assert.equal(f.calls.filter(call => call === "POST /api/token/batch/keys").length, 1);
+  assert.equal(service.providers().length, 2);
+  assert.deepEqual(status.imageModels.map(o => o.model), ["canvas", "photo"]);
+  assert.doesNotMatch(JSON.stringify([status, service.providers(), ...f.secrets]), /sk-fixture/);
+  const choice = status.imageModels[1];
+  await assert.rejects(service.setImageModel({ accountId: 2, choice }));
+  await assert.rejects(service.setImageModel({ accountId: 1, choice: { ...choice, model: "other" } }));
+  await service.setImageModel({ accountId: 1, choice });
+  const selected = f.settings.iagentImageGeneration;
+  const route = await service.imageEndpoint(false, selected);
+  assert.equal(route.endpoint.apiKey, "sk-fixture-43");
+  assert.equal(route.endpoint.modelId, "photo");
+  f.groupTokens.get(43).models = [images[0]];
+  await assert.rejects(service.imageEndpoint(false, selected));
+  assert.throws(route.assertCurrent);
+  await service.setImageModel({ accountId: 1, choice: null });
+  assert.equal((await service.resolveMedia(b.id, "image")).endpoint.modelId, "canvas");
+  f.groupTokens.delete(41);
+  await assert.rejects(service.resolveChat(a.id, "chat-a"));
+  await service.logout();
+  assert.equal(await service.imageEndpoint(false, selected), undefined);
+});
+
+test("unusable and foreign website keys never authorize discovery, provisioning or dispatch", async () => {
+  const f = fixture({ groups: ["custom", "oai"] });
+  const keys = [{ status: 2 }, { expired_time: 1 }, { group: "removed" }, { user_id: 2 },
+    { unlimited_quota: false, remain_quota: 0 }];
+  keys.forEach((fields, id) => f.groupTokens.set(id + 1, { id: id + 1, user_id: 1, group: "custom", name: "Web",
+    status: 1, expired_time: -1, unlimited_quota: true, ...fields }));
+  const service = f.integration();
+  await login(service);
+  assert.equal(countCreates(f), 0);
+  assert.deepEqual(service.providers(), []);
+  assert.equal(f.calls.some(call => call.endsWith("/key")), false);
+  f.groupTokens.get(1).status = 1;
+  await service.refresh(true);
+  const [provider] = service.providers();
+  f.groupTokens.get(1).status = 2;
+  await assert.rejects(service.resolveChat(provider.id, "fixture-chat"));
+  assert.deepEqual(service.providers(), []);
+});
+
+test("a mixed key routes responses-only models and keeps image endpoints out of chat", async () => {
+  const f = fixture({ groups: ["auto", "oai"] });
+  f.groupTokens.set(44, { user_id: 1, id: 44, group: "auto", name: "Mixed", status: 1,
+    expired_time: -1, unlimited_quota: true, models: [
+      { id: "codex", supported_endpoint_types: ["openai-response", "openai-response-compact"] },
+      { id: "chat", supported_endpoint_types: ["openai", "openai-response"] },
+      { id: "qwen-image", supported_endpoint_types: ["image-generation", "openai"] },
+      { id: "vectors", supported_endpoint_types: ["embeddings"] },
+    ] });
+  const service = f.integration();
+  const { status } = await login(service);
+  const [provider] = service.providers();
+  assert.deepEqual(provider.models.map(m => m.id), ["codex", "chat"]);
+  assert.deepEqual(status.imageModels.map(m => m.model), ["qwen-image"]);
+  assert.equal((await service.resolveChat(provider.id, "codex")).provider.apiStyle, "responses");
+  assert.equal((await service.resolveChat(provider.id, "chat")).provider.apiStyle, "chat_completions");
+  await assert.rejects(service.resolveChat(provider.id, "qwen-image"));
+  f.groupTokens.clear();
+  const restarted = f.integration();
+  assert.equal((await restarted.refresh(true)).sync, "empty");
+  assert.deepEqual(restarted.providers(), []);
+  assert.equal(countCreates(f), 0);
+});
+
+test("expired and completed two-factor challenges cannot be replayed to reveal keys", async () => {
+  const f = fixture();
+  f.requireChallenge();
+  const service = f.integration();
+  const first = await login(service);
+  f.advance(61000);
+  const expired = await service.confirm({ challengeId: first.challengeId, code: "123456" });
+  assert.equal(expired.loginError, "challenge");
+  assert.equal(f.calls.includes("GET /api/token/"), false);
+  const step = await login(service);
+  const input = { challengeId: step.challengeId, code: "123456" };
+  await service.confirm(input);
+  await service.logout();
+  assert.equal((await service.confirm(input)).loginError, "challenge");
+  assert.equal(f.calls.filter(c => c === "POST /api/user/login/verify").length, 1);
 });

@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.24.14",
+    date: "2026-12-17",
+    highlights: [
+      "Inicia sesión en MixAI para sincronizar los modelos de chat e imágenes de cada clave activa. Elige el modelo de imágenes por separado.",
+      "Desde Modelos, inicia sesión en Codex, abre las consolas API de Claude y Gemini o importa ajustes de agentes locales.",
+    ],
+  },
+  {
     version: "0.24.13",
     date: "2026-12-17",
     highlights: [

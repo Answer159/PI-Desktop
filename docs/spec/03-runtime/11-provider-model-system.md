@@ -695,23 +695,27 @@ session credentials are separate from the API key used for model requests.
 Legacy iAgent credentials remain stored separately, and a session bound to a
 legacy iAgent model requires model reselection before its next turn.
 
-Desktop intersects the account's authorized groups with the MixAI chat groups
-`oai`, `ccmax`, `gemini`, `claude pro`, `kiro`, and `oai-pro`. If there is no
-match, it uses the account's default group. Desktop reuses or creates a
-dedicated `PI-Desktop MixAI` key for each selected group. The account's wallet
-limits still apply. If creation is uncertain, Desktop reconciles the key
-inventory before using the group.
+Desktop lists the signed-in account's keys on login, on manual sync and
+about once per minute while running. It filters by status, expiry, quota
+and available group. The default group can be empty. Each website key
+gets a stable account and token ID, even when two keys have the same
+name or group. New keys can be read in batches of up to 100 through
+the authenticated dashboard API. Inference keys stay in process memory.
+Discovery and dispatch use the key's own `/v1/models` response. The chat
+picker offers compatible Chat Completions and Responses models. Image
+choices appear separately. Cached metadata is for display only. A failed
+authorization check cannot authorize a turn.
 
-Each key authorizes `/v1/models` discovery and `/v1/chat/completions` for
-its group. The Composer separates the models by group, including models
-with the same ID. A group with no chat models is omitted from the Composer.
-Failed groups can be retried from Settings → Models. Successfully synced
-groups remain available. Sign-out removes the MixAI catalog from the picker.
+For accounts without website keys, the existing dedicated
+`PI-Desktop MixAI` group provisioning behavior remains. An account that has
+used website keys on this installation retains that preference when its
+last key is removed. Existing dedicated group bindings remain usable.
+Sign-out removes the catalog and clears the local MixAI image selection.
 
-The initial MixAI release covers chat. The bundled `imagegen` skill in Agent
-mode continues to use `GenerateImages` with the existing custom **Image
-generation model** setting. MixAI pricing and managed image generation are
-outside the initial release.
+The Codex shortcut starts the existing vendor login flow when offered by
+the runtime. The Claude and Gemini links open their official API consoles.
+The local agent import controls read saved API configurations only on
+request. Subscription cookies and CLI OAuth tokens are not imported.
 
 ## 14. Local / offline model support
 

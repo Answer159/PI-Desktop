@@ -14,7 +14,7 @@ export function NewApiWebsite() {
       {error && <span role="alert">{t("settings.iagent.websiteError")}</span>}
       <Button type="button" onClick={() => {
         setError(false);
-        void api.browserOpenExternal(MIXAI_ORIGIN).catch(() => setError(true));
+        void api.browserOpenExternal(`${MIXAI_ORIGIN}/keys`).catch(() => setError(true));
       }}>{t("settings.iagent.openWebsite")}</Button>
     </SettingsRow>
   );

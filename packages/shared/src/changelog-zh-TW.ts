@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.24.14",
+    date: "2026-12-17",
+    highlights: [
+      "登入 MixAI 後自動同步各有效金鑰的對話與生圖模型，可單獨選擇生圖模型。",
+      "在模型設定中直接登入 Codex、開啟 Claude 和 Gemini 的 API 控制台，或匯入本機 Agent 設定。",
+    ],
+  },
+  {
     version: "0.24.13",
     date: "2026-12-17",
     highlights: [

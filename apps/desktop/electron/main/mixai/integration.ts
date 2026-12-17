@@ -1,50 +1,17 @@
 import {
-  CATALOG_DEFAULT_CONTEXT_WINDOW, CATALOG_DEFAULT_MAX_TOKENS, ErrorCodes, MIXAI_INFERENCE_BASE_URL,
+  ErrorCodes, MIXAI_INFERENCE_BASE_URL,
   type IagentLoginResult, type IagentStatus, type IagentUpdate, type MixaiLoginError,
-  type ModelInfo, type ProviderPublic,
+  type IagentImageSelection,
 } from "@pi-desktop/shared";
 import type { IagentIntegration } from "../iagent/integration.ts";
+import { project, providerId, type Snapshot } from "./catalog.ts";
 import { createMixaiAccount } from "./account.ts";
-import { createMixaiClient, type HostCall, MixaiError, mixaiScope, object } from "./client.ts";
-import { createMixaiTokens, type SessionKey } from "./tokens.ts";
+import { createMixaiClient, type HostCall, MixaiError, object, positiveId } from "./client.ts";
+import { createMixaiTokens, type SessionKey, type TokenTarget } from "./tokens.ts";
 
 const refreshInterval = 60_000;
 const chatGroups = ["oai", "ccmax", "gemini", "claude pro", "kiro", "oai-pro"] as const;
-type ChatGroup = typeof chatGroups[number] | "";
 const inferenceModelsPath = new URL(`${MIXAI_INFERENCE_BASE_URL}/models`).pathname;
-const nonChat = /(?:embed(?:ding)?|rerank|moderation|whisper|transcri|\btts\b|\bspeech\b|gpt[-_. ]?image|dall[-_. ]?e|imagen|midjourney|grok[-_. ]?imagine|\bsora\b|\bveo\b)/i;
-
-type Snapshot = SessionKey & { group: ChatGroup; provider: ProviderPublic; choices: ModelInfo[]; syncedAt: number };
-
-function project(data: unknown, userId: number, group: ChatGroup, session: SessionKey, now: number): Snapshot {
-  if (!Array.isArray(data)) throw new MixaiError("protocol");
-  const id = `${mixaiScope}:${userId}:${encodeURIComponent(group || "default")}`;
-  const ids = new Set<string>();
-  for (const value of data) {
-    const row = object(value);
-    if (typeof row.id !== "string" || !row.id.trim() || row.id.length > 300) throw new MixaiError("protocol");
-    const endpoints = row.supported_endpoint_types;
-    if (Array.isArray(endpoints) && endpoints.length && !endpoints.includes("openai")) continue;
-    if (!nonChat.test(row.id)) ids.add(row.id);
-  }
-  const date = new Date(now).toISOString();
-  const choices: ModelInfo[] = [...ids].map((modelId) => ({
-    modelId, displayName: modelId, providerId: id, capabilities: ["text"], source: "discovered",
-    contextWindow: CATALOG_DEFAULT_CONTEXT_WINDOW, maxTokens: CATALOG_DEFAULT_MAX_TOKENS, discoveryState: "published",
-  }));
-  const provider: ProviderPublic = {
-    id, name: group ? `MixAI · ${group}` : "MixAI", type: "openai_compatible", vendorKey: "custom", authKind: "api_key",
-    apiStyle: "chat_completions", protocol: "chat_completions", baseUrl: MIXAI_INFERENCE_BASE_URL,
-    managedBy: "iagent", hasSecret: true, enabled: true, createdAt: date, updatedAt: date,
-    supportsReasoning: false, supportedThinkingLevels: [],
-    models: choices.map(({ modelId }) => ({
-      id: modelId, thinkingLevels: [], defaultThinkingLevel: null,
-      contextWindow: CATALOG_DEFAULT_CONTEXT_WINDOW, contextWindowSource: "catalog",
-      maxTokens: CATALOG_DEFAULT_MAX_TOKENS, maxTokensSource: "catalog",
-    })),
-  };
-  return { group, provider, choices, syncedAt: now, ...session };
-}
 
 function loginError(error: unknown, confirming = false): MixaiLoginError {
   if (!(error instanceof MixaiError)) return "protocol";
@@ -78,7 +45,7 @@ export function createMixaiIntegration(options: {
   const token = createMixaiTokens(account, options.call, now);
   let queue: Promise<unknown> = Promise.resolve();
   const snapshots = new Map<string, Snapshot>();
-  const failedGroups = new Set<ChatGroup>();
+  const failedGroups = new Set<string>();
   let retryAt = 0;
   let attemptedAt = -Infinity;
   let groupsFailed = false;
@@ -97,10 +64,10 @@ export function createMixaiIntegration(options: {
       if (!value) return;
       const saved = JSON.parse(value);
       if (saved.userId !== userId || !Array.isArray(saved.groups)) return;
-      for (const { group, models, syncedAt } of saved.groups) {
-        if (group !== "" && !chatGroups.includes(group)) continue;
+      for (const { group, id, label, tokenId, models, syncedAt } of saved.groups) {
+        if (typeof group !== "string" || (id !== undefined && (!positiveId(id) || typeof label !== "string"))) continue;
         if (!Number.isFinite(syncedAt) || syncedAt > now() || now() - syncedAt > 7 * 86400000) continue;
-        const preview = project(models, userId, group, { tokenId: 0, key: "" }, syncedAt);
+        const preview = project(models, userId, { group, id, label }, { tokenId: positiveId(tokenId) ? tokenId : id ?? 0, key: "" }, syncedAt);
         snapshots.set(preview.provider.id, preview);
       }
       groupsFailed = snapshots.size > 0;
@@ -122,87 +89,49 @@ export function createMixaiIntegration(options: {
       clearCatalog();
       await options.call("secrets.delete", { secretRef }).catch(() => undefined);
     }
-    const syncedGroups = [...snapshots.values()];
+    const syncedGroups = catalog();
+    const imageModels = syncedGroups.flatMap(({ tokenId, provider, images }) =>
+      images.map(model => ({ groupId: -tokenId, group: provider.name, model })));
     const syncFailed = groupsFailed || failedGroups.size > 0;
-    const hasModels = syncedGroups.some(({ choices }) => choices.length > 0);
+    const hasModels = imageModels.length > 0 || syncedGroups.some(({ choices }) => choices.length > 0);
     return {
       account: user,
-      sync: expired ? "expired" : syncFailed ? "stale" : hasModels ? "ready" : syncedGroups.length ? "empty" : "idle",
+      sync: expired ? "expired" : syncFailed ? "stale" : hasModels ? "ready" : attemptedAt !== -Infinity ? "empty" : "idle",
       syncedAt: syncedGroups.length ? Math.max(...syncedGroups.map(({ syncedAt }) => syncedAt)) : undefined,
-      groups: syncedGroups.map(({ group, provider, choices }) => ({ id: provider.id, name: group || provider.name, models: choices.length })),
+      groups: syncedGroups.map(({ target, provider, choices }) => ({
+        id: provider.id, name: target.label || target.group || provider.name, models: choices.length,
+      })),
+      imageModels, image: imageModels.find(row => /^gpt-image/i.test(row.model)) ?? imageModels[0],
     };
   }
 
   async function publish() {
     const current = await status();
     if (current.account && current.sync !== "expired") {
-      // Store only public IDs. Session keys stay in memory and are revalidated before use.
-      const groups = catalog().map(({ group, choices, syncedAt }) => ({
-        group, syncedAt, models: choices.map(({ modelId }) => ({ id: modelId })),
+      // Store only public catalog metadata. Session keys stay in memory and are revalidated before use.
+      const groups = catalog().map(({ target, tokenId, choices, syncedAt }) => ({
+        ...target, tokenId, syncedAt, models: choices.map(({ modelId }) => ({ id: modelId })),
       }));
       const value = JSON.stringify({ userId: current.account.id, groups });
       await options.call("secrets.set", { secretRef, value }).catch(() => undefined);
     }
-    const version = JSON.stringify([...snapshots.values()].map(({ provider, choices }) => [provider.id, choices.map(({ modelId }) => modelId)]));
+    const version = JSON.stringify([...snapshots.values()].map(({ provider, choices }) => [provider.id, provider.name, choices.map(({ modelId }) => modelId)]));
     const catalogChanged = version !== catalogVersion;
     catalogVersion = version;
     options.onChange?.({ status: current, catalogChanged });
     return current;
   }
 
-  // Media groups are queried only for an approved generation request. Never
-  // advertise them as chat providers or reuse another account's group token.
-  function resolveMedia(providerId: string, kind: "image" | "video") {
-    return exclusive(async () => {
-      const { user, expired } = await account.status();
-      if (!user || expired || !providerId.startsWith(mixaiScope + ":" + user.id + ":")) return;
-      await restorePreview(user.id);
-      const current = snapshots.get(providerId);
-      if (!current) return;
-      const available = object(await account.authenticated("/api/user/self/groups"));
-      const dedicated = kind === "video" ? /video|seedance|veo|sora|kling/i : /image|gptimg|banana|imagen/i;
-      const groups = new Set([current.group, ...Object.keys(available).filter(name => dedicated.test(name)),
-        ...catalog().map(entry => entry.group)]);
-      const capability = kind === "video" ? "openai-video" : "image-generation";
-      for (const group of groups) {
-        if (group && !Object.hasOwn(available, group)) continue;
-        const previous = catalog().find(entry => entry.group === group);
-        const { key } = await token(user.id, group, group !== current.group && dedicated.test(group), previous);
-        const { data } = await request(inferenceModelsPath, { access: key, relay: true });
-        if (!Array.isArray(data)) throw new MixaiError("protocol");
-        const models = data.map(object).filter(row => typeof row.id === "string" && row.id.trim() &&
-          row.id.length <= 300 && Array.isArray(row.supported_endpoint_types) &&
-          row.supported_endpoint_types.includes(capability));
-        const match = models.find(row => kind === "image" && /^gpt-image/i.test(String(row.id))) ?? models[0];
-        if (!match) continue;
-        const assertCurrent = () => {
-          if (loadedFor !== user.id || !snapshots.has(providerId)) throw unavailable();
-        };
-        assertCurrent();
-        return {
-          endpoint: {
-            providerId: mixaiScope + ":" + user.id + ":" + encodeURIComponent(group || "default"),
-            baseUrl: MIXAI_INFERENCE_BASE_URL, modelId: String(match.id), apiKey: key, authKind: "api_key",
-          },
-          assertCurrent,
-        };
-      }
-    });
-  }
-
-  async function authorizedGroups(): Promise<ChatGroup[] | undefined> {
+  async function authorizedTargets(userId: number) {
     try {
       const available = object(await account.authenticated("/api/user/self/groups"));
-      const groups = chatGroups.filter((group) => Object.hasOwn(available, group));
-      const selected: ChatGroup[] = groups.length ? groups : [""];
+      const groups = chatGroups.filter(group => Object.hasOwn(available, group));
+      const { targets, hasPersonal } = await token.inventory(userId, available, groups.length ? groups : [""]);
+      const allowed = new Set(targets.map(target => providerId(userId, target)));
       groupsFailed = false;
-      for (const [id, snapshot] of snapshots) {
-        if (!selected.includes(snapshot.group)) snapshots.delete(id);
-      }
-      for (const group of failedGroups) {
-        if (!selected.includes(group)) failedGroups.delete(group);
-      }
-      return selected;
+      for (const id of snapshots.keys()) if (!allowed.has(id)) snapshots.delete(id);
+      for (const id of failedGroups) if (!allowed.has(id)) failedGroups.delete(id);
+      return { targets, hasPersonal, available };
     } catch (error) {
       if (!temporarySyncError(error)) snapshots.clear();
       if (error instanceof MixaiError && error.retryAt) retryAt = Math.max(retryAt, error.retryAt);
@@ -212,24 +141,79 @@ export function createMixaiIntegration(options: {
     }
   }
 
-  async function syncGroup(userId: number, group: ChatGroup, allowCreate: boolean) {
+  async function syncTarget(userId: number, target: TokenTarget, allowCreate: boolean, revealed?: SessionKey) {
+    const id = providerId(userId, target);
     let area: "token" | "catalog" = "token";
     try {
-      const previous = loadedFor === userId ? catalog().find(entry => entry.group === group) : undefined;
-      const session = await token(userId, group, allowCreate, previous);
+      const previous = revealed ?? snapshots.get(id);
+      const session = await token.resolve(userId, target, allowCreate, previous);
       area = "catalog";
       const result = await request(inferenceModelsPath, { access: session.key, relay: true });
-      const snapshot = project(result.data, userId, group, session, now());
-      snapshots.set(snapshot.provider.id, snapshot);
-      failedGroups.delete(group);
+      const snapshot = project(result.data, userId, target, session, now());
+      snapshots.set(id, snapshot);
+      failedGroups.delete(id);
+      return snapshot;
     } catch (error) {
-      for (const [id, snapshot] of snapshots) {
-        if (snapshot.group === group && !temporarySyncError(error)) snapshots.delete(id);
-      }
+      if (!temporarySyncError(error)) snapshots.delete(id);
       if (error instanceof MixaiError && error.retryAt) retryAt = Math.max(retryAt, error.retryAt);
-      failedGroups.add(group);
+      failedGroups.add(id);
       options.onBackgroundError?.(area, error instanceof MixaiError ? error.status : undefined);
+      return undefined;
     }
+  }
+
+  // Only an approved tool request may resolve a media credential. Explicit
+  // selections never fall through to a different key or model.
+  function media(source: string | undefined, kind: "image" | "video", choice?: IagentImageSelection | null) {
+    return exclusive(async () => {
+      const { user, expired } = await account.status();
+      if (!user || expired || (choice && choice.accountId !== user.id)) return;
+      await restorePreview(user.id);
+      if (source && !snapshots.has(source)) return;
+      const inventory = await authorizedTargets(user.id);
+      if (!inventory || (source && !snapshots.has(source))) return;
+      const { targets, available, hasPersonal } = inventory;
+      const candidates = targets.filter(target => {
+        const id = providerId(user.id, target);
+        const entry = snapshots.get(id);
+        if (choice) return (target.id ?? entry?.tokenId) === -choice.groupId;
+        return id === source || (kind === "image" ? entry?.images.length : entry?.videos.length);
+      });
+      candidates.sort((a, b) => Number(providerId(user.id, b) === source) - Number(providerId(user.id, a) === source));
+      if (!choice && !hasPersonal) {
+        const dedicated = kind === "video" ? /video|seedance|veo|sora|kling/i : /image|gptimg|banana|imagen/i;
+        for (const group of Object.keys(available)) {
+          if (dedicated.test(group) && !targets.some(target => target.group === group)) candidates.push({ group });
+        }
+      }
+      for (const target of candidates) {
+        const entry = await syncTarget(user.id, target, !hasPersonal && !choice && !targets.includes(target));
+        if (!entry) {
+          if (choice || providerId(user.id, target) === source || retryAt || (await account.status()).expired) break;
+          continue;
+        }
+        const models = kind === "image" ? entry.images : entry.videos;
+        const modelId = choice ? choice.model : models.find(model => /^gpt-image/i.test(model)) ?? models[0];
+        if (!modelId || !models.includes(modelId) || (choice && -entry.tokenId !== choice.groupId)) continue;
+        const assertCurrent = () => {
+          const live = snapshots.get(entry.provider.id);
+          if (loadedFor !== user.id || failedGroups.has(entry.provider.id) || (source && !snapshots.has(source)) ||
+              !live || live.key !== entry.key || !(kind === "image" ? live.images : live.videos).includes(modelId)) {
+            throw unavailable();
+          }
+        };
+        assertCurrent();
+        return {
+          endpoint: {
+            providerId: entry.provider.id, baseUrl: MIXAI_INFERENCE_BASE_URL,
+            modelId, apiKey: entry.key, authKind: "api_key" as const,
+          },
+          assertCurrent,
+        };
+      }
+      if (choice) throw unavailable();
+      return undefined;
+    });
   }
 
   async function sync(force: boolean) {
@@ -239,10 +223,33 @@ export function createMixaiIntegration(options: {
     retryAt = 0;
     await restorePreview(user.id);
     attemptedAt = now();
-    const groups = await authorizedGroups();
-    for (const group of groups ?? []) {
-      await syncGroup(user.id, group, true);
-      if (retryAt || (await account.status()).expired) break;
+    const inventory = await authorizedTargets(user.id);
+    if (!inventory) return publish();
+    const { targets, hasPersonal } = inventory;
+    for (let start = 0; start < targets.length; start += 100) {
+      const page = targets.slice(start, start + 100);
+      const ids = page.flatMap(target =>
+        target.id && !snapshots.get(providerId(user.id, target))?.key ? [target.id] : []);
+      let batch: Map<number, SessionKey>;
+      try {
+        batch = await token.revealBatch(ids);
+      } catch (error) {
+        if (error instanceof MixaiError && error.retryAt) retryAt = error.retryAt;
+        groupsFailed = true;
+        options.onBackgroundError?.("token", error instanceof MixaiError ? error.status : undefined);
+        break;
+      }
+      for (const target of page) {
+        const revealed = target.id ? batch.get(target.id) : undefined;
+        if (target.id && ids.length > 1 && ids.includes(target.id) && !revealed) {
+          const id = providerId(user.id, target);
+          snapshots.delete(id);
+          failedGroups.add(id);
+          continue;
+        }
+        await syncTarget(user.id, target, !hasPersonal, revealed);
+        if (retryAt || (await account.status()).expired) return publish();
+      }
     }
     return publish();
   }
@@ -257,7 +264,7 @@ export function createMixaiIntegration(options: {
   }
 
   function catalog() {
-    return [...snapshots.values()].sort((left, right) => chatGroups.indexOf(left.group as typeof chatGroups[number]) - chatGroups.indexOf(right.group as typeof chatGroups[number]));
+    return [...snapshots.values()];
   }
 
   function refresh(force = false) {
@@ -290,6 +297,14 @@ export function createMixaiIntegration(options: {
       clearCatalog();
       if (previous) void request("/api/user/auth/logout", { method: "POST", access: previous.access, refresh: previous })
         .catch(() => options.onBackgroundError?.("logout"));
+      try {
+        const settings = await options.call<{ iagentImageGeneration?: IagentImageSelection }>("settings.get", {});
+        if (settings.iagentImageGeneration && settings.iagentImageGeneration.groupId < 0) {
+          await options.call("settings.set", { iagentImageGeneration: null });
+        }
+      } catch {
+        options.onBackgroundError?.("logout");
+      }
       return publish();
     }),
     providers: () => catalog().filter(({ choices }) => choices.length > 0).map(({ provider }) => provider),
@@ -298,16 +313,34 @@ export function createMixaiIntegration(options: {
       const previous = snapshots.get(id);
       const { user, expired } = await account.status();
       if (!previous || !user || expired) throw unavailable();
-      const groups = await authorizedGroups();
-      if (groups?.includes(previous.group)) await syncGroup(user.id, previous.group, false);
+      const inventory = await authorizedTargets(user.id);
+      const target = inventory?.targets.find(candidate => providerId(user.id, candidate) === id);
+      const snapshot = target && await syncTarget(user.id, target, false);
       await publish();
-      const snapshot = snapshots.get(id);
-      if (!groups || !snapshot?.key || failedGroups.has(previous.group) || !snapshot?.choices.some((choice) => choice.modelId === modelId)) throw unavailable();
-      return { provider: snapshot.provider, modelId, value: snapshot.key };
+      if (!snapshot || !snapshots.has(id) || !snapshot.choices.some(choice => choice.modelId === modelId)) throw unavailable();
+      const provider = snapshot.responses.has(modelId)
+        ? { ...snapshot.provider, vendorKey: "openai", apiStyle: "responses", protocol: "responses" }
+        : snapshot.provider;
+      return { provider, modelId, value: snapshot.key };
     }),
-    resolveMedia,
-    // The legacy iAgent resolver lacks the session account identity.
-    async imageEndpoint() { return undefined; },
-    async setImageModel() { throw unavailable(); },
+    resolveMedia: media,
+    async imageEndpoint(_edit, choice) {
+      if (!choice || choice.groupId >= 0) return undefined;
+      return media(undefined, "image", choice);
+    },
+    setImageModel: input => exclusive(async () => {
+      const current = await status();
+      if (!current.account || current.sync === "expired" || input?.accountId !== current.account.id) throw unavailable();
+      let selection: IagentImageSelection | null = null;
+      if (input.choice !== null) {
+        const choice = object(input.choice);
+        const image = current.imageModels?.find(row => row.groupId === choice.groupId && row.model === choice.model);
+        if (!image) throw unavailable();
+        // Negative IDs distinguish MixAI keys from legacy positive iAgent group IDs.
+        selection = { accountId: current.account.id, groupId: image.groupId, model: image.model };
+      }
+      await options.call("settings.set", { iagentImageGeneration: selection });
+      return selection;
+    }),
   };
 }

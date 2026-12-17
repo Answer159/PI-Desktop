@@ -3,10 +3,10 @@ import electronUpdater from "electron-updater";
 import type { AppUpdater, UpdateInfo } from "electron-updater";
 import type { ProviderRuntimeOptions } from "electron-updater/out/providers/Provider";
 import type { ResolvedUpdateFileInfo } from "electron-updater/out/types";
-import { GITHUB_REPO } from "@pi-desktop/shared";
+import { DESKTOP_RELEASE_REPO } from "@pi-desktop/shared";
 
 const { Provider } = electronUpdater;
-const LATEST_RELEASE = new URL(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`);
+const LATEST_RELEASE = new URL(`https://api.github.com/repos/${DESKTOP_RELEASE_REPO}/releases/latest`);
 const STABLE_TAG = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const SHA512_BASE64 = /^[A-Za-z0-9+/]{86}==$/;
 type InstallerTarget = "win32" | "arm64" | "x64";
@@ -86,7 +86,7 @@ export class ReleaseInstallerProvider extends Provider<UpdateInfo> {
   }
 
   resolveFiles(update: UpdateInfo): ResolvedUpdateFileInfo[] {
-    const base = new URL(`https://github.com/${GITHUB_REPO}/releases/download/v${update.version}/`);
+    const base = new URL(`https://github.com/${DESKTOP_RELEASE_REPO}/releases/download/v${update.version}/`);
     return update.files.map((info) => ({ url: new URL(info.url, base), info }));
   }
 }

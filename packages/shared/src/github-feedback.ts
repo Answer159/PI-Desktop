@@ -1,3 +1,4 @@
+export const DESKTOP_RELEASE_REPO = "Answer159/PI-Desktop";
 export const GITHUB_REPO = "XSZ-xmy/MixAI-Desktop";
 export const GITHUB_BUG_TEMPLATE = "bug_report.yml";
 export const GITHUB_ISSUE_ORIGIN = "https://github.com";

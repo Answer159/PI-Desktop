@@ -26,19 +26,28 @@ function harness(allowed = true, childSource = child, esm = false) {
     onExit: () => () => {},
   };
   sidecar.setHost(host);
-  const execute = (mode = "agent", toolCallId = "i") =>
+  const execute = (mode = "agent", toolCallId = "i", toolName = "GenerateImages") =>
     sidecar.call<{ ok: boolean }>("tools.execute", {
       method: "tools.execute",
       params: {
         sessionId: "s",
         toolCallId,
         mode,
-        toolName: "GenerateImages",
+        toolName,
         args: { items: [{ prompt: "image" }] },
       },
     });
   return { sidecar, calls, execute };
 }
+
+it("denied video requests never reach the paid handler", async () => {
+  const { sidecar, calls, execute } = harness(false);
+  const generate = vi.fn(async () => ({ ok: true, content: "video" }));
+  sidecar.setLocalTool("GenerateVideo", generate);
+  expect((await execute("agent", "video", "GenerateVideo")).ok).toBe(false);
+  expect(calls).toEqual(["tools.execute"]);
+  expect(generate).not.toHaveBeenCalled();
+});
 
 it("authorizes image calls through the host before executing the local handler", async () => {
   const { sidecar, calls, execute } = harness();

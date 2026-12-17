@@ -120,7 +120,7 @@ impl PermissionManager {
     pub fn tool_risk_with_declared(tool_name: &str, declared: Option<&str>) -> Risk {
         match tool_name {
             "Read" | "Glob" | "Grep" | "ScheduledTaskList" | "TodoWrite" => Risk::Low,
-            "Write" | "Edit" | "Bash" | "GenerateImages" | "Computer" => Risk::High,
+            "Write" | "Edit" | "Bash" | "GenerateImages" | "GenerateVideo" | "Computer" => Risk::High,
             name if name.starts_with("plugin_") => match declared {
                 Some("low") => Risk::Low,
                 Some("high") => Risk::High,
@@ -859,36 +859,38 @@ mod image_generation_tests {
 
     #[test]
     fn image_generation_requires_approval_and_is_not_plan_safe() {
-        assert!(matches!(
-            PermissionManager::tool_risk_with_declared("GenerateImages", None),
-            Risk::High
-        ));
-        let manager = PermissionManager::default();
-        let grants = HashMap::new();
-        for mode in ["ask", "accept-edits"] {
-            assert!(manager
-                .evaluate_auto_with_permission_mode("s", "GenerateImages", "agent", mode, &grants)
-                .is_none());
+        for tool in ["GenerateImages", "GenerateVideo"] {
+            assert!(matches!(
+                PermissionManager::tool_risk_with_declared(tool, None),
+                Risk::High
+            ));
+            let manager = PermissionManager::default();
+            let grants = HashMap::new();
+            for mode in ["ask", "accept-edits"] {
+                assert!(manager
+                    .evaluate_auto_with_permission_mode("s", tool, "agent", mode, &grants)
+                    .is_none());
+            }
+            assert_eq!(
+                manager.evaluate_auto_with_permission_mode(
+                    "s",
+                    tool,
+                    "plan",
+                    "auto",
+                    &grants
+                ),
+                Some(PermissionDecision::Deny)
+            );
+            assert_eq!(
+                manager.evaluate_auto_with_permission_mode(
+                    "s",
+                    tool,
+                    "goal",
+                    "auto",
+                    &grants
+                ),
+                Some(PermissionDecision::Deny)
+            );
         }
-        assert_eq!(
-            manager.evaluate_auto_with_permission_mode(
-                "s",
-                "GenerateImages",
-                "plan",
-                "auto",
-                &grants
-            ),
-            Some(PermissionDecision::Deny)
-        );
-        assert_eq!(
-            manager.evaluate_auto_with_permission_mode(
-                "s",
-                "GenerateImages",
-                "goal",
-                "auto",
-                &grants
-            ),
-            Some(PermissionDecision::Deny)
-        );
     }
 }

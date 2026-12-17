@@ -291,3 +291,70 @@ test("a paired browser can switch only to configured chat models in an idle loca
   assert.equal(sessions.find(({ id }) => id === "s-a1").mode, "agent");
   assert.equal(sessions.find(({ id }) => id === "s-tmp").modelId, undefined);
 });
+
+test("desktop workbench scopes tasks, queue and updates to the active grant", async t => {
+  const { workspace, activeTurns, workspaceDeps } = desktop();
+  t.after(() => workspace.dispose());
+  const run = (action, session, body = {}, options = {}) => workspace.handle({
+    path: session ? "/v1/sessions/" + session + "/workbench" : "/v1/workbench",
+    query: new URLSearchParams(), method: "POST", body: { action, ...body },
+    desktopLink: true, deviceId: "phone", mobileControl: true, modeControl: true, ...options,
+  }, null);
+  await assert.rejects(run("activity", null, {}, { desktopLink: false }), /FORBIDDEN/);
+  await assert.rejects(run("enqueue", "s-a1", { text: "hidden" }, { mobileControl: false }), /FORBIDDEN/);
+  await assert.rejects(run("git_review", "s-a1", {}, { modeControl: false }), /FORBIDDEN/);
+  activeTurns.set("s-a1", "running");
+  workspaceDeps.getBridge().agentHost.pendingApprovals = id => id === "s-b1" ? [{sessionId:id,kind:"tool"}] : [];
+  workspace.ingest({sessionId:"s-tmp",event:{type:"error"}});
+  workspace.ingest({sessionId:"s-ssh",event:{type:"error"}});
+  const tasks = await run("activity");
+  assert.deepEqual(Object.fromEntries(tasks.items.map(i => [i.id,i.status])), {"s-tmp":"failed","s-a1":"running","s-b1":"waiting"});
+  await run("enqueue", "s-a1", {text:"later"});
+  const entry = (await run("queue","s-a1")).items[0];
+  assert.equal(entry.content, "later");
+  await assert.rejects(run("withdraw", "s-b1", {turnId:entry.id}), /BUSY/);
+  await run("withdraw","s-a1",{turnId:entry.id});
+  assert.equal((await run("queue","s-a1")).items.length,0);
+  assert.equal(activeTurns.get("s-a1"), "running");
+  let installed = false;
+  const { IPC } = await import("@pi-desktop/shared");
+  workspaceDeps.invoke = async channel => {
+    if (channel === IPC.invoke.updatesGetState) return {status:"downloaded",mode:"in-app",availableVersion:"2",releaseNotes:"private"};
+    if (channel === IPC.invoke.updatesInstall) { installed = true; return { ok: true }; }
+    if (channel === IPC.invoke.mcpList) return {servers:[{id:"s",label:"Search",enabled:true,command:"private"}],statuses:[{serverId:"s",state:"ready",toolCount:1}]};
+    throw new Error("private");
+  };
+  assert.equal((await run("updates")).releaseNotes,undefined);
+  await assert.rejects(run("install_update",null,{version:"2"}),/BUSY/);
+  activeTurns.clear();
+  await assert.rejects(run("install_update",null,{version:"1"}),/BUSY/);
+  assert.equal(installed,false);
+  await run("install_update",null,{version:"2"});
+  assert.equal(installed,true);
+  const health = await run("diagnostics");
+  assert.equal(health.items[0].state,"ready");
+  assert.equal(JSON.stringify(health).includes("private"),false);
+});
+
+test("review separates staged and working changes, without reading untracked files or a parent repo", async t => {
+  const { reviewGit } = await import("../electron/main/lan-webui/remote-tools.ts");
+  const { mkdtemp, writeFile, mkdir, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { execFileSync } = await import("node:child_process");
+  const root = await mkdtemp(join(tmpdir(), "pi-git-review-"));
+  t.after(() => rm(root, {recursive:true,force:true}));
+  execFileSync("git", ["init","-q",root]);
+  await writeFile(join(root, "example.txt"), "first\n");
+  await writeFile(join(root, ".env"), "secret");
+  execFileSync("git", ["-C",root,"add","-f","example.txt",".env"]);
+  await writeFile(join(root, "example.txt"), "second\n");
+  await writeFile(join(root, "new.txt"), "confidential");
+  await mkdir(join(root,"child"));
+  const review = await reviewGit(root);
+  assert.match(review.staged, /\+first/);
+  assert.match(review.working, /\+second/);
+  assert.deepEqual(review.untracked,["new.txt"]);
+  assert.doesNotMatch(JSON.stringify(review),/secret|confidential/);
+  await assert.rejects(reviewGit(join(root,"child")),/GIT_UNAVAILABLE/);
+});

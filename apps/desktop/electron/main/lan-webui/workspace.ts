@@ -1,5 +1,7 @@
 import { lstat, open } from "node:fs/promises";
 import { join } from "node:path";
+import { diagnostics, remoteUpdater, reviewGit } from "./remote-tools";
+import { generatedMedia } from "./generated-media";
 import { createRemoteVideos } from "./videos";
 import { ensureAttachmentBlob } from "../prompt-attachments";
 import { createHash, randomUUID } from "node:crypto";
@@ -43,13 +45,15 @@ export type LanBridge = {
     }): Promise<{ turn: { id: string } }>;
   };
   queue: {
-    list(sessionId: string): Array<{ id: string; content: string }>;
+    list(sessionId: string): Array<{ id: string; content: string; attachments?: unknown[]; sessionMessageId?: string; startGoal?: boolean; voiceOrigin?: unknown }>;
     remove(turnId: string): Promise<void>;
   };
   pendingInteractiveRequests(sessionId: string): Promise<{ asks: unknown[]; permissions: unknown[] }>;
 };
 export type LanWorkspaceDeps = {
   dataDir?: string;
+  pluginLoaded?(id: string): boolean;
+  skillReadable?(path: string): Promise<boolean>;
   getHost(): LanHost | null;
   getBridge(): LanBridge | null;
   invoke(channel: string, args: unknown[]): Promise<unknown>;
@@ -76,7 +80,7 @@ type HostSession = {
   remoteWorkspace?: unknown;
   updatedAt?: string;
 };
-type HostMessage = { attachments?: Array<{kind: string; ref: string; name: string; mimeType?: string; size?: number}>; id: string; role: string; content?: unknown; toolName?: string; parentToolCallId?: string };
+type HostMessage = { attachments?: Array<{kind: string; ref: string; name: string; mimeType?: string; size?: number}>; id: string; role: string; content?: unknown; toolCallId?: string; toolName?: string; parentToolCallId?: string };
 type HostDetail = HostSession & { messages?: HostMessage[]; messageStart?: number; hasMoreBefore?: boolean };
 
 const PAGE = 50;
@@ -111,6 +115,8 @@ function oneOrganizeField(body: Record<string, unknown>): ["name", string] | ["p
 
 export function createLanWorkspace(deps: LanWorkspaceDeps) {
   const videos = deps.dataDir ? createRemoteVideos(deps.dataDir) : undefined;
+  const failed = new Set<string>();
+  const update = remoteUpdater(deps);
   const live = new Map<string, string>();
   /** Sends past their archive check whose turn the Agent Host has not yet admitted. */
   const admitting = new Map<string, number>();
@@ -275,7 +281,7 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
    * lifted to the top. The all-scope list leaves out sessions of archived
    * projects unless archived items are requested.
    */
-  async function listSessions(query: URLSearchParams): Promise<LanPage<LanSession>> {
+  async function listSessions(query: URLSearchParams, activity = false) {
     const everywhere = !query.has("projectId");
     const requested = query.get("projectId") ?? "";
     const wantTemporary = requested === LAN_TEMPORARY_PROJECT;
@@ -298,6 +304,17 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
         projectId !== null && archivedProjects.has(projectId),
       );
       if (view.archived === archivedOnly && matches(view.title, q)) items.push(view);
+    }
+    if (activity) {
+      const agent = bridge();
+      const tasks = items.flatMap(item => {
+        const status = agent.agentHost.pendingApprovals(item.id).some(a => a.sessionId === item.id && a.kind === "tool") ? "waiting"
+          : item.status === "running" ? "running" : agent.queue.list(item.id).length ? "queued"
+          : failed.has(item.id) ? "failed" : undefined;
+        return status ? [{ id: item.id, title: item.title, projectLabel: item.projectLabel, updatedAt: item.updatedAt, status, projectId: item.projectId ?? LAN_TEMPORARY_PROJECT }] : [];
+      });
+      tasks.sort((a, b) => Number(a.status === "failed") - Number(b.status === "failed") || b.updatedAt.localeCompare(a.updatedAt));
+      return page(tasks, query.get("cursor"));
     }
     items.sort(everywhere
       ? (a, b) => Number(b.status === "running") - Number(a.status === "running") || b.updatedAt.localeCompare(a.updatedAt)
@@ -381,6 +398,19 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
     for (const message of detail.messages ?? []) {
       const item = projectMessage(message, sessionId);
       if (!item) continue;
+      if (deps.dataDir && item.role === "tool" && message.toolCallId &&
+          (message.toolName === "GenerateImages" || message.toolName === "GenerateVideo")) {
+        const files = generatedMedia(deps.dataDir, sessionId, message.toolCallId);
+        if (files?.length) {
+          const video = videos?.project(sessionId, files, true);
+          for (let i = 0; i < files.length; i += 3) {
+            const id = item.id + "-media-" + i;
+            items.push({ id, role: "assistant", text: "", ...(video ? { video } : {}) });
+            sources.set(id, { ...message, attachments: files.slice(i, i + 3) });
+          }
+          continue;
+        }
+      }
       items.push(item);
       if (item.role === "user" && message.attachments?.length) sources.set(item.id, message);
     }
@@ -399,11 +429,11 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
     return { items, nextCursor: detail.hasMoreBefore && start > 0 ? String(start) : null };
   }
 
-  async function conversation(sessionId: string, includeUsage: boolean): Promise<LanConversation> {
+  async function conversation(sessionId: string, includeUsage: boolean, cursor: string | null): Promise<LanConversation> {
     const local = await requireLocalSession(sessionId);
     const { session, view } = local;
     const [messages, pending, usage, inherited] = await Promise.all([
-      history(sessionId, null),
+      history(sessionId, cursor),
       deps.getBridge()?.pendingInteractiveRequests(sessionId).catch(() => ({ asks: [], permissions: [] })) ??
         Promise.resolve({ asks: [], permissions: [] }),
       includeUsage ? sessionUsage(sessionId) : undefined,
@@ -745,6 +775,37 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
       const { method, path, query, body } = request;
       const parts = path.split("/").filter(Boolean).map(decodeURIComponent); // ["v1", ...]
       const [, resource, id, sub] = parts;
+      if (method === "POST" && (path === "/v1/workbench" || (resource === "sessions" && id && sub === "workbench"))) {
+        if (!request.desktopLink || (!request.mobileControl && body.action !== "activity" && body.action !== "updates")) throw new LanError(403, "FORBIDDEN");
+        request.requireActive?.();
+        const action = body.action;
+        if (!id) {
+          if (action === "activity") return listSessions(query, true);
+          if (action === "diagnostics") return diagnostics(deps);
+          if (action === "install_update") {
+            if (!request.modeControl) throw new LanError(403, "FORBIDDEN");
+            if ((await hostSessions()).some(s => sessionBusy(s.id))) throw new LanError(409, "BUSY");
+          }
+          return update(action, body.version, request.requireActive);
+        }
+        if (action === "enqueue") return sendTurn(request, id, { text: body.text, queue: true }, key);
+        const local = await requireLocalSession(id);
+        request.requireActive?.();
+        if (local.view.readOnly || local.session.remoteWorkspace || archivedNow(local)) throw new LanError(409, "READ_ONLY");
+        if (action === "git_review") {
+          if (!request.modeControl || !local.group || !local.session.projectPath) throw new LanError(403, "FORBIDDEN");
+          return reviewGit(local.session.projectPath);
+        }
+        const queue = bridge().queue;
+        const entries = queue.list(id).filter(e => !e.attachments?.length && !e.sessionMessageId && !e.startGoal && !e.voiceOrigin);
+        if (action === "queue") return page(entries.map(({ id, content }) => ({ id, content })), query.get("cursor"));
+        if (action !== "withdraw") throw new LanError(400, "INVALID_ARGUMENT");
+        const entry = entries.find(e => e.id === body.turnId);
+        if (!entry) throw new LanError(409, "BUSY");
+        await queue.remove(entry.id);
+        emitSoon(id);
+        return { ok: true };
+      }
       if ((path === "/v1/directories" && method === "GET") || (path === "/v1/projects/open" && method === "POST")) {
         if (!request.directoryKey || !request.mobileControl) throw new LanError(403, "FORBIDDEN");
         return desktopFolders(host(), { secret: request.directoryKey, browse: true }, method === "POST" ? "open_project" : "directories",
@@ -771,7 +832,7 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
       if (method === "GET") {
         if (resource === "projects" && !id) return listProjects(query);
         if (resource === "sessions" && !id) return listSessions(query);
-        if (resource === "sessions" && id && !sub) return conversation(id, query.get("usage") !== "0");
+        if (resource === "sessions" && id && !sub) return conversation(id, query.get("usage") !== "0", request.desktopLink ? query.get("cursor") : null);
         if (resource === "sessions" && id && sub === "models" && parts.length === 4) return listSessionModels(id);
         if (resource === "sessions" && id && sub === "history") {
           await requireLocalSession(id);
@@ -845,7 +906,13 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
         case "tool_end":
         case "tool_permission_request":
         case "asktool_request":
+          break;
+        case "error":
+          failed.add(sessionId);
+          break;
         case "agent_start":
+          failed.delete(sessionId);
+          break;
         case "status":
         case "user_message_persisted":
           break;

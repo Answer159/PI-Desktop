@@ -141,7 +141,7 @@ test("updater gates delivery mode by platform and delivery policy", () => {
   assert.match(updaterSource, /autoUpdater\.on\("error"/);
   assert.match(
     updaterSource,
-    /github\.com\/\$\{GITHUB_REPO\}\/releases\/latest/,
+    /github\.com\/\$\{DESKTOP_RELEASE_REPO\}\/releases\/latest/,
     "releases fallback URL",
   );
   assert.match(
@@ -257,8 +257,8 @@ test("packaging exposes only the desktop installers in GitHub Releases", async (
   const pkg = JSON.parse(pkgSource);
   assert.ok(pkg.dependencies["electron-updater"], "electron-updater dependency");
   assert.equal(pkg.build.publish[0].provider, "github");
-  assert.equal(pkg.build.publish[0].owner, "XSZ-xmy");
-  assert.equal(pkg.build.publish[0].repo, "MixAI-Desktop");
+  assert.equal(pkg.build.publish[0].owner, "Answer159");
+  assert.equal(pkg.build.publish[0].repo, "PI-Desktop");
   const windowsUpdateConfigResource = pkg.build.win.extraResources.find(
     ({ from }) => from === "resources/app-update.yml",
   );

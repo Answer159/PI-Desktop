@@ -21,7 +21,7 @@ export function registerLanWebUiIpc(options: {
       const { response } = await dialog.showMessageBox({
         type: "question", buttons: ["Standard access", "Grant mobile controls", "Grant including Auto"], defaultId: 0, cancelId: 0,
         message: lan ? "Grant additional access to the device paired with this code?" : "Grant additional session controls to your linked account?",
-        detail: (lan ? "This device will be able to browse and open readable folders on this computer. " : "") +
+        detail: (lan ? "This device will be able to browse and open readable folders on this computer. " : "Mobile controls include managing queued text, checking extensions and downloading updates. Grant including Auto also permits reading project Git diffs and installing updates that restart PI. ") +
           "It can also restrict session permissions and allow or deny a pending tool request once. Grant including Auto also lets it change the stored session mode, including Auto, and run turns using that mode without the usual remote ask ceiling. Choose standard access to keep these controls on this computer.",
       });
       return response === 2 ? "modes" : response === 1;

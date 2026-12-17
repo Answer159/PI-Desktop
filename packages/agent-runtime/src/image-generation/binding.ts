@@ -18,6 +18,7 @@ export type ImageEndpoint = {
   providerId?: string;
   vendorKey?: string;
   authKind?: string;
+  responsesImageTool?: boolean;
   iagentProtocol?: "openai" | "gemini" | "grok";
   resolveAuth?: RuntimeProviderConfig["resolveAuth"];
   /** Effective typed model from the host's shared Pi account registry. */
@@ -46,13 +47,17 @@ export function createImageBinding(endpoint: ImageEndpoint, downloads: ImageDown
   if (endpoint.iagentProtocol && endpoint.baseUrl !== `${IAGENT_ORIGIN}/v1`) throw imageError("IMAGE_INVALID_ENDPOINT");
   const providerId = endpoint.vendorKey?.trim() || endpoint.providerId || "pi-desktop-images";
   const codexImages = isCodexImageEndpoint(endpoint);
-  const known = codexImages ? undefined : endpoint.nativeModel;
+  const responses = endpoint.responsesImageTool === true;
+  if (responses && (endpoint.vendorKey !== "openai" || endpoint.authKind !== "oauth" ||
+      endpoint.baseUrl.replace(/\/+$/, "") !== "https://api.openai.com/v1" || endpoint.iagentProtocol))
+    throw imageError("IMAGE_INVALID_ENDPOINT");
+  const known = codexImages || responses ? undefined : endpoint.nativeModel;
   if (known && (known.type !== "image" || known.id !== endpoint.modelId || known.api !== "openrouter-images" && known.api !== OPENAI_IMAGES_API))
     throw imageError("IMAGE_MODEL_UNAVAILABLE");
   const native = known?.api === "openrouter-images" || providerId === "openrouter";
   // OAuth must have an actual image operation, not an invented entitlement:
   // OpenRouter's native one, or the Codex routes behind the account's token.
-  const oauthImageApi = codexImages
+  const oauthImageApi = codexImages || responses
     ? !!endpoint.resolveAuth
     : known?.api === "openrouter-images" && !!endpoint.resolveAuth;
   if (endpoint.authKind === "oauth" && !oauthImageApi)
@@ -78,7 +83,7 @@ export function createImageBinding(endpoint: ImageEndpoint, downloads: ImageDown
     images: {
       [model.api]: endpoint.iagentProtocol === "gemini" ? iagentGeminiImages(downloads) : native
         ? openrouterImages
-        : openAIImagesAdapter(downloads, endpoint.iagentProtocol === "grok" ? "iagent-grok"
+        : openAIImagesAdapter(downloads, responses ? "responses" : endpoint.iagentProtocol === "grok" ? "iagent-grok"
           : endpoint.iagentProtocol === "openai" ? "iagent-openai" : codexImages ? "codex-json" : "multipart"),
     },
   });

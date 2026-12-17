@@ -3,6 +3,9 @@ import os from "node:os";
 import { parseEnv } from "node:util";
 import path from "node:path";
 import {
+  bindingFromModelInfo,
+  type ModelInfo,
+  type ModelBinding,
   draftMatchesExisting,
   parseCcSwitchConfigJson,
   parseCcSwitchProviders,
@@ -18,6 +21,19 @@ import {
   type ModelConfigImportEnv,
   type QuickModelConfigSource,
 } from "@pi-desktop/shared";
+
+/** Re-import is additive. Preserve the user's order, aliases and capability overrides. */
+export function importedModelBindings(current: readonly ModelBinding[], discovered: readonly ModelInfo[]) {
+  const models = [...current];
+  const ids = new Set(current.map(({ id }) => id.trim().toLowerCase()));
+  for (const row of discovered) {
+    const id = row.modelId.trim();
+    if (!id || row.discoveryState !== "published" || ids.has(id.toLowerCase())) continue;
+    models.push(bindingFromModelInfo({ ...row, modelId: id }));
+    ids.add(id.toLowerCase());
+  }
+  return models;
+}
 
 export type ModelConfigScanOptions = {
   homeDir?: string;

@@ -44,7 +44,7 @@ test("configure, batch generate, edit a result, replace binding, clear; files su
             id: "image-provider",
             enabled: true,
             authKind: "api_key_and_base_url",
-            models: [{ id: "image-one" }, { id: "image-two" }],
+            models: [{ id: "image-one" }, { id: "image-two" }, { id: "gpt-image-2" }],
             baseUrl: `http://127.0.0.1:${server.address().port}`,
           },
         };
@@ -97,6 +97,11 @@ test("configure, batch generate, edit a result, replace binding, clear; files su
   assert.match(unavailable.content.message, /call an MCP image tool directly/);
   assert.equal(requests.length, 6);
   assert.equal(settings.defaultModelId, "chat");
+  settings.defaultProviderId = "image-provider";
+  const automatic = await call({ items: [{ prompt: "automatic" }] });
+  assert.equal(automatic.ok, true);
+  assert.equal(JSON.parse(requests.at(-1).body).model, "gpt-image-2");
+  assert.equal(requests.length, 7);
 });
 
 test("edit inputs reject outside paths, traversal and non-image files", async (t) => {
@@ -177,7 +182,6 @@ test("a signed-in Codex account generates and edits through its own image routes
         return {
           defaultModelId: "gpt-6.1-sol",
           defaultProviderId: "codex-account",
-          imageGeneration: { providerId: "codex-account", modelId: "gpt-image-2.5" },
         };
       if (method === "providers.get")
         return {
@@ -220,6 +224,74 @@ test("a signed-in Codex account generates and edits through its own image routes
   assert.equal(requests.at(-1).url, "/backend-api/codex/images/edits");
   assert.equal(requests.at(-1).contentType, "application/json");
   assert.match(requests.at(-1).body, /"image_url":"data:image\/png;base64,/);
+});
+
+test("ChatGPT subscription generates and edits via the session Responses model without setup", async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), "pi-chatgpt-auto-"));
+  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    requests.push({ url, body: JSON.parse(init.body), auth: init.headers.get("authorization") });
+    return Response.json({ output: [{ type: "image_generation_call", result: png.toString("base64") }] });
+  });
+  const provider = {
+    id: "subscription", enabled: true, hasOauth: true, authKind: "oauth",
+    vendorKey: "openai", baseUrl: "https://api.openai.com/v1", models: [{ id: "chat-latest" }],
+  };
+  const host = {
+    async call(method, params) {
+      if (method === "settings.get") return { defaultProviderId: "other" };
+      if (method === "session.get") return { session: { providerId: provider.id, modelId: "gpt-6.3-astra" } };
+      if (method === "providers.get") {
+        assert.equal(params.id, provider.id);
+        return { provider };
+      }
+      if (method === "session.getScratchPath") return { path: join(dataDir, "scratch", "session") };
+      throw new Error(method);
+    },
+  };
+  const tool = createImageGenerationTool({
+    dataDir, getHost: () => host,
+    resolveAuth: async id => {
+      assert.equal(id, provider.id);
+      return { apiKey: "fixture" };
+    },
+  });
+  const call = item => tool({ sessionId: "session", toolCallId: "call", args: { items: [item] },
+    signal: new AbortController().signal });
+  const generated = await call({ prompt: "city" });
+  assert.equal(generated.ok, true, JSON.stringify(generated.content));
+  const edited = await call({ prompt: "rain", images: [generated.content.results[0].path] });
+  assert.equal(edited.ok, true);
+  assert.equal(requests[0].url, "https://api.openai.com/v1/responses");
+  assert.equal(requests[0].auth, "Bearer fixture");
+  assert.equal(requests[0].body.model, "gpt-6.3-astra");
+  assert.deepEqual(requests[0].body.tool_choice, { type: "image_generation" });
+  assert.equal(requests[0].body.store, false);
+  assert.match(requests[1].body.input[0].content[1].image_url, /^data:image\/png;base64,/);
+  provider.baseUrl = "https://example.org/v1";
+  assert.equal((await call({ prompt: "blocked" })).errorCode, "IMAGE_NOT_CONFIGURED");
+  assert.equal(requests.length, 2);
+});
+
+test("single-model custom imports discover image and video capabilities without another settings save", async t => {
+  const { mediaModel } = await import("../electron/main/services/media-model.ts");
+  const provider = { id: "custom", baseUrl: "https://example.test/v1", apiStyle: "chat_completions",
+    authKind: "api_key", models: [{ id: "chat" }] };
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    calls.push([String(url), new Headers(init.headers).get("Authorization")]);
+    return Response.json({ data: [
+      { id: "chat", supported_endpoint_types: ["openai"] },
+      { id: "artist", supported_endpoint_types: ["image-generation"] },
+      { id: "director", supported_endpoint_types: ["openai-video"] },
+    ] });
+  });
+  const signal = new AbortController().signal;
+  assert.equal(await mediaModel(provider, "image", "fixture", signal), "artist");
+  assert.equal(await mediaModel(provider, "video", "fixture", signal), "director");
+  assert.equal(await mediaModel({ ...provider, authKind: "oauth" }, "video", "fixture", signal), undefined);
+  assert.deepEqual(calls, Array(2).fill(["https://example.test/v1/models", "Bearer fixture"]));
 });
 
 test("a Codex image binding without a signed-in credential is refused", async () => {

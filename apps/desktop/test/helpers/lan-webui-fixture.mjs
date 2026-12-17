@@ -156,6 +156,7 @@ export function desktop(dataDir) {
   };
   const workspace = createLanWorkspace({
     ...workspaceDeps,
+    invoke: (...args) => workspaceDeps.invoke(...args),
     dataDir,
     organization,
     notifyDesktop: (sessionId, created) => calls.push(["notify", sessionId ?? null, created === true]),

@@ -9,8 +9,24 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 register(pathToFileURL(join(here, "helpers/ts-import-hooks.mjs")));
-const { scanModelConfigs } = await import("../electron/main/importers/model-config.ts");
-const { publicModelConfigCandidate } = await import("@pi-desktop/shared");
+const { scanModelConfigs, importedModelBindings } = await import("../electron/main/importers/model-config.ts");
+const { publicModelConfigCandidate, configuredChatModels } = await import("@pi-desktop/shared");
+
+test("import adds the full published catalog once and retains custom bindings", () => {
+  const existing = { id: "chat", alias: "My default", contextWindow: 8192 };
+  const rows = ["CHAT", " gpt-image-2 ", "other", "other", "veo-3"].map(modelId => ({
+    modelId, discoveryState: "published", contextWindow: 64000,
+  }));
+  rows.push({ modelId: "old", discoveryState: "unlisted" });
+  const merged = importedModelBindings([existing], rows);
+  assert.deepEqual(merged.map(m => m.id), ["chat", "gpt-image-2", "other", "veo-3"]);
+  assert.deepEqual(merged[0], existing);
+  assert.equal(merged[2].contextWindow, 64000);
+  const menu = configuredChatModels({ id: "provider", models: merged });
+  assert.deepEqual(menu.map(m => m.modelId), ["chat", "other"]);
+  assert.deepEqual(importedModelBindings(merged, rows), merged);
+});
+
 
 test("scanModelConfigs reads Claude Code, OpenCode, Codex, and Pi stores", async () => {
   const home = await mkdtemp(join(tmpdir(), "pi-model-import-"));

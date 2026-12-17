@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { dialog, shell, type BrowserWindow, type IpcMain, type IpcMainInvokeEvent } from "electron";
-import { err, ErrorCodes, IPC, ok, type LifecycleDialogChoice, type ModelInfo, type Result } from "@pi-desktop/shared";
+import { err, ErrorCodes, IPC, ok, type LifecycleDialogChoice, type ModelInfo, type ProviderPublic, type Result } from "@pi-desktop/shared";
 import type { AgentHostBridge } from "../agent-host-bridge";
 import type { AgentSidecar } from "../agent-sidecar";
 import type { HostProcess } from "../host-process";
@@ -28,6 +28,7 @@ import { registerProviderIpc } from "./provider-ipc";
 import { registerIagentIpc } from "../iagent/ipc";
 import type { IagentIntegration } from "../iagent/integration";
 import { registerScheduledIpc } from "./scheduled-ipc";
+import { importedModelBindings } from "../importers/model-config";
 import { registerSessionIpc } from "./session-ipc";
 import { registerSettingsIpc } from "./settings-ipc";
 import { registerStorageIpc } from "../storage/ipc";
@@ -297,8 +298,24 @@ export function registerIpcHandlers(dependencies: RegisterIpcDependencies) {
     sendToRenderer,
   });
   registerSessionIpc({
-    refreshImportedModels: (providerId) =>
-      invokeInternal(IPC.invoke.providersListModels, [{ providerId, source: "refresh" }]),
+    refreshImportedModels: async (providerId) => {
+      const result: { source: string; models: ModelInfo[] } = await invokeInternal(
+        IPC.invoke.providersListModels, [{ providerId, source: "refresh" }],
+      );
+      if (result.source !== "remote" || !result.models.length) return result;
+      const currentHost = getHost();
+      if (!currentHost) throw new Error("host unavailable");
+      const { provider } = await currentHost.call<{ provider?: ProviderPublic }>("providers.get", { id: providerId });
+      if (!provider) throw new Error("Imported provider unavailable");
+      const current = provider.models ?? [];
+      const models = importedModelBindings(current, result.models);
+      if (models.length > current.length) {
+        await invokeInternal(IPC.invoke.providersUpdate, [{
+          id: providerId, models, defaultModelId: provider.defaultModelId,
+        }]);
+      }
+      return result;
+    },
     registrar,
     getHost,
     getSidecar,
@@ -620,6 +637,14 @@ export function registerIpcHandlers(dependencies: RegisterIpcDependencies) {
       getHost,
       getBridge: () => getAgentHostBridge(),
       invoke: (channel, args) => invokeInternal(channel, args),
+      pluginLoaded: id => Boolean(plugins.getLoaded(id)),
+      skillReadable: async path => {
+        try {
+          const { stat, readFile } = await import("node:fs/promises");
+          const info = await stat(path);
+          return info.isFile() && info.size <= 1024 * 1024 && Boolean((await readFile(path, "utf8")).trim());
+        } catch { return false; }
+      },
       acquireSessionOperation,
       managedModels: dependencies.iagent && {
         providers: dependencies.iagent.providers,

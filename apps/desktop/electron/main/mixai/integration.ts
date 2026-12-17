@@ -149,6 +149,45 @@ export function createMixaiIntegration(options: {
     return current;
   }
 
+  // Media groups are queried only for an approved generation request. Never
+  // advertise them as chat providers or reuse another account's group token.
+  function resolveMedia(providerId: string, kind: "image" | "video") {
+    return exclusive(async () => {
+      const { user, expired } = await account.status();
+      if (!user || expired || !providerId.startsWith(mixaiScope + ":" + user.id + ":")) return;
+      await restorePreview(user.id);
+      const current = snapshots.get(providerId);
+      if (!current) return;
+      const available = object(await account.authenticated("/api/user/self/groups"));
+      const dedicated = kind === "video" ? /video|seedance|veo|sora|kling/i : /image|gptimg|banana|imagen/i;
+      const groups = new Set([current.group, ...Object.keys(available).filter(name => dedicated.test(name)),
+        ...catalog().map(entry => entry.group)]);
+      const capability = kind === "video" ? "openai-video" : "image-generation";
+      for (const group of groups) {
+        if (group && !Object.hasOwn(available, group)) continue;
+        const key = await token(user.id, group, group !== current.group && dedicated.test(group));
+        const { data } = await request(inferenceModelsPath, { access: key, relay: true });
+        if (!Array.isArray(data)) throw new MixaiError("protocol");
+        const models = data.map(object).filter(row => typeof row.id === "string" && row.id.trim() &&
+          row.id.length <= 300 && Array.isArray(row.supported_endpoint_types) &&
+          row.supported_endpoint_types.includes(capability));
+        const match = models.find(row => kind === "image" && /^gpt-image/i.test(String(row.id))) ?? models[0];
+        if (!match) continue;
+        const assertCurrent = () => {
+          if (loadedFor !== user.id || !snapshots.has(providerId)) throw unavailable();
+        };
+        assertCurrent();
+        return {
+          endpoint: {
+            providerId: mixaiScope + ":" + user.id + ":" + encodeURIComponent(group || "default"),
+            baseUrl: MIXAI_INFERENCE_BASE_URL, modelId: String(match.id), apiKey: key, authKind: "api_key",
+          },
+          assertCurrent,
+        };
+      }
+    });
+  }
+
   async function authorizedGroups(): Promise<ChatGroup[] | undefined> {
     try {
       const available = object(await account.authenticated("/api/user/self/groups"));
@@ -258,6 +297,8 @@ export function createMixaiIntegration(options: {
       if (!groups || !snapshot?.key || failedGroups.has(previous.group) || !snapshot?.choices.some((choice) => choice.modelId === modelId)) throw unavailable();
       return { provider: snapshot.provider, modelId, value: snapshot.key };
     }),
+    resolveMedia,
+    // The legacy iAgent resolver lacks the session account identity.
     async imageEndpoint() { return undefined; },
     async setImageModel() { throw unavailable(); },
   };

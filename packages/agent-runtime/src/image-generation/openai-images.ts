@@ -33,7 +33,7 @@ export function codexImagesBaseUrl(baseUrl: string): string {
  * `multipart` is the OpenAI Images API: a form for edits, JSON for generation.
  * `codex-json` is the Codex backend: JSON for both, input images as data URLs.
  */
-export type ImageRequestTransport = "multipart" | "codex-json" | "iagent-openai" | "iagent-grok";
+export type ImageRequestTransport = "responses" | "multipart" | "codex-json" | "iagent-openai" | "iagent-grok";
 
 export function safeImageError(error: unknown): string {
   return error && typeof error === "object" && "errorCode" in error &&
@@ -73,7 +73,19 @@ export function openAIImagesAdapter(
           ...(responseFormat ? { response_format: responseFormat } : {}),
         };
         let body: BodyInit;
-        if (transport === "iagent-grok") {
+        if (transport === "responses") {
+          headers.set("Content-Type", "application/json");
+          body = JSON.stringify({
+            model: model.id, store: false,
+            input: [{ role: "user", content: [
+              { type: "input_text", text: prompt },
+              ...images.map(image => ({ type: "input_image", image_url: inputImageDataUrl(image.data) })),
+            ] }],
+            tools: [{ type: "image_generation" }],
+            tool_choice: { type: "image_generation" },
+            parallel_tool_calls: false,
+          });
+        } else if (transport === "iagent-grok") {
           const editModel = /^grok-imagine-edit$/i.test(modelId);
           if (editModel !== Boolean(images.length)) throw imageError("IMAGE_EDIT_UNAVAILABLE");
           const references = images.map((image) => ({ image_url: inputImageDataUrl(image.data) }));
@@ -113,7 +125,9 @@ export function openAIImagesAdapter(
           body = JSON.stringify(fields);
         }
         const fetchImpl = options?.fetch ?? fetch;
-        const url = imageGenerationUrl(model.baseUrl, images.length > 0);
+        const url = transport === "responses"
+          ? "https://api.openai.com/v1/responses"
+          : imageGenerationUrl(model.baseUrl, images.length > 0);
         const operation = images.length > 0 ? "edit" : "generation";
         const asyncRoute = transport === "iagent-openai" ? `openai-${operation}` as const
           : transport === "iagent-grok" ? `grok-${operation}` as const : undefined;
@@ -141,6 +155,15 @@ export function openAIImagesAdapter(
           const raw = await boundedBytes(response, Math.ceil(MAX_IMAGE_BYTES * 4 / 3) * 10 + 65536);
           try { payload = JSON.parse(Buffer.from(raw).toString("utf8")); }
           catch { throw imageError("IMAGE_INVALID_RESPONSE"); }
+        }
+        if (transport === "responses") {
+          const responseBody = payload as { output?: unknown; usage?: unknown; id?: string } | null;
+          const output = responseBody?.output;
+          if (!Array.isArray(output)) throw imageError("IMAGE_INVALID_RESPONSE");
+          const calls = output.filter(item => item?.type === "image_generation_call");
+          if (calls.length !== 1 || typeof calls[0].result !== "string") throw imageError("IMAGE_INVALID_RESPONSE");
+          payload = { data: [{ b64_json: calls[0].result }], usage: responseBody?.usage };
+          if (typeof responseBody?.id === "string") result.responseId = responseBody.id;
         }
         const reported = (payload as { usage?: Record<string, unknown> })?.usage;
         if (reported) {

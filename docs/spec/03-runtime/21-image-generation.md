@@ -1,6 +1,23 @@
 # Image generation and editing
 
-The desktop exposes `AppSettings.imageGeneration` as the current default image-generation binding and `AppSettings.imageGenerationModels` as the optional list of models marked for image generation. The legacy single binding remains supported: when the list is absent, it is treated as the only candidate. A null or empty current binding means no default; host-core validates and persists both fields through the existing settings store. No schema bump is needed. A reference that no longer matches an existing provider row is not persisted: host-core drops the current binding and the matching candidate on every settings read and write, mirroring the reference rule config sync applies when it applies a bundle, so a deleted provider cannot leave behind a default the runtime must reject. Each candidate is independent of the conversation default and references an existing enabled API-key or no-auth provider and one of its configured models.
+Explicit image settings take priority. Without an override, ChatGPT direct
+subscriptions use the current conversation model with the Responses image
+tool. Codex subscriptions use their dedicated images route. Compatible
+providers can use a configured GPT Image endpoint on the same account.
+MixAI looks up the current account's authorized media groups on demand.
+A custom service with no matching saved model can publish image-generation
+and openai-video capabilities in its model list. An upstream failure never
+triggers a second billable request.
+
+GenerateVideo requires the same host approval as GenerateImages. It submits
+one text prompt, polls the same origin for the submitted job and downloads
+an MP4 into the session scratch directory. No external download URLs are
+followed. OAuth accounts without a video route return VIDEO_UNAVAILABLE.
+The remote UI can show JPEG previews and download MP4 results up to 32 MiB
+from the most recent 512 media calls in the running desktop. Only outputs
+registered by the generator are eligible, never paths in transcript text.
+
+The desktop exposes `AppSettings.imageGeneration` as the current default image-generation binding and `AppSettings.imageGenerationModels` as the optional list of models marked for image generation. The legacy single binding remains supported: when the list is absent, it is treated as the only candidate. A null or empty current binding allows automatic selection; host-core validates and persists both fields through the existing settings store. No schema bump is needed. A reference that no longer matches an existing provider row is not persisted: host-core drops the current binding and the matching candidate on every settings read and write, mirroring the reference rule config sync applies when it applies a bundle, so a deleted provider cannot leave behind a default the runtime must reject. Each candidate is independent of the conversation default and references an existing enabled API-key or no-auth provider and one of its configured models.
 
 ## Configuration
 

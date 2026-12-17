@@ -766,7 +766,9 @@ a usage tab.
     Its inline panel scans only after the user starts a scan, groups local
     provider drafts by source, and never renders raw credentials. Stored API
     keys are written to the host secret store; subscription/OAuth logins are
-    not imported. Re-importing an equivalent provider is skipped.
+    not imported. A selected profile with a key adds all models published by
+    its endpoint. Re-importing refreshes the existing profile without duplicating
+    it or replacing its default, model order, aliases or custom settings.
 
 The permission-mode selector remains available in the composer while the
 session is in Agent, Plan, or Goal. In Plan and Goal it controls Bash

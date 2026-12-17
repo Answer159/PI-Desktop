@@ -7,11 +7,14 @@ import {
   classifySidecarCrash,
   sidecarCrashErrorCode,
 } from "@pi-desktop/agent-runtime";
+import { nativeImage } from "electron";
+import { rememberMedia } from "../lan-webui/generated-media";
 import { publishLanAgentEvent } from "../lan-webui/agent-tap";
 import {
   assertBuiltinSkillEnabled,
   loadBuiltinSkillBody,
 } from "../builtin-skills";
+import { createVideoGenerationTool } from "../services/video-generation-service";
 import { createImageGenerationTool } from "../services/image-generation-service";
 import type { IagentIntegration } from "../iagent/integration";
 import { createComputerUseTool } from "../computer-use/service";
@@ -595,10 +598,30 @@ export function createSidecarRuntime({
   });
   // Agent-driven work panel preview (D100): open a workspace HTML file in
   // the embedded browser; live reload keeps it current through later edits.
-  s.setLocalTool("GenerateImages", createImageGenerationTool({
+  const mediaOptions = {
     dataDir,
     getHost: () => runtimeState.host,
+    resolveMedia: iagent?.resolveMedia,
+    defaultProvider: () => iagent?.providers()[0]?.id,
+  };
+  s.setLocalTool("GenerateVideo", createVideoGenerationTool(mediaOptions));
+  s.setLocalTool("GenerateImages", createImageGenerationTool({
+    ...mediaOptions,
     resolveDefault: iagent?.imageEndpoint,
+    preview(session, call, bytes) {
+      const source = nativeImage.createFromBuffer(Buffer.from(bytes));
+      if (source.isEmpty()) return;
+      const { width, height } = source.getSize();
+      for (const limit of [1280, 800, 512]) {
+        const image = Math.max(width, height) <= limit ? source
+          : source.resize(width >= height ? { width: limit } : { height: limit });
+        const jpeg = image.toJPEG(80);
+        if (jpeg.length <= 180000) {
+          rememberMedia(dataDir, session, call, "image", jpeg);
+          break;
+        }
+      }
+    },
     onIagentTaskAccepted: ({ sessionId, toolCallId, modelId, taskId }) => {
       const started = activeToolCalls.get(toolKey(sessionId, toolCallId));
       if (runtimeState.sidecar !== s || started?.toolName !== "GenerateImages") return;

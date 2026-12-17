@@ -1,6 +1,6 @@
 {
   "name": "@pi-desktop/desktop",
-  "version": "0.24.11",
+  "version": "0.24.12",
   "desktopName": "pi-desktop.desktop",
   "private": true,
   "description": "PI-Desktop Electron application",
@@ -96,8 +96,8 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "XSZ-xmy",
-        "repo": "MixAI-Desktop"
+        "owner": "Answer159",
+        "repo": "PI-Desktop"
       }
     ],
     "extraMetadata": {

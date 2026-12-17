@@ -24,6 +24,7 @@ import {
 } from "@pi-desktop/shared";
 
 export type DiscoveredModel = {
+  mediaEndpoints?: string[];
   modelId: string;
   displayName: string;
   /**
@@ -189,10 +190,14 @@ export function normalizeModelList(
           : modelId;
       const contextWindow = reportedContextWindow(item);
       const maxTokens = reportedMaxTokens(item);
+      const endpoints = item?.supported_endpoint_types;
+      const mediaEndpoints = Array.isArray(endpoints)
+        ? endpoints.filter(type => type === "openai-video" || type === "image-generation") : [];
       return [
         {
           modelId,
           displayName,
+          ...(mediaEndpoints.length ? { mediaEndpoints } : {}),
           ...(contextWindow !== undefined ? { contextWindow } : {}),
           ...(maxTokens !== undefined ? { maxTokens } : {}),
         },

@@ -922,8 +922,7 @@ export function registerSessionIpc({
           });
         }
       }
-      // Only probe explicitly selected, saved providers. The normal discovery
-      // path merges the remote cache without replacing configured bindings.
+      // Only selected profiles opt into adding all published models.
       const refreshIds = new Set(selectedProviders.values());
       const modelCounts = new Map<string, number>();
       const pending = refreshIds.values();

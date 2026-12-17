@@ -294,4 +294,11 @@ export function createIagentIntegration(options: {
   };
 }
 
-export type IagentIntegration = ReturnType<typeof createIagentIntegration>;
+export type MediaRoute = {
+  endpoint: { providerId: string; baseUrl: string; apiKey: string; modelId: string; authKind: string };
+  assertCurrent: () => void;
+};
+
+export type IagentIntegration = ReturnType<typeof createIagentIntegration> & {
+  resolveMedia?: (providerId: string, kind: "image" | "video") => Promise<MediaRoute | undefined>;
+};

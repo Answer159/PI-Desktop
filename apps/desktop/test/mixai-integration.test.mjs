@@ -106,6 +106,7 @@ function fixture({ authorizedOai = false, groups = authorizedOai ? ["oai"] : [],
         return Response.json({ data: catalog === "empty" ? [] : [
           { id: chatModel, supported_endpoint_types: ["openai"] },
           { id: "fixture-image", supported_endpoint_types: ["image-generation"] },
+          ...(chatModel === "video-group" ? [{ id: "fixture-video", supported_endpoint_types: ["openai-video"] }] : []),
         ] });
       }
       assert.equal(headers.get("authorization"), `Bearer access-${user}-${rotations}`);
@@ -157,6 +158,24 @@ const login = (service, user = 1, password = "fixture-password") => service.logi
 function countCreates(f) {
   return f.calls.filter((call) => call === "POST /api/token/").length;
 }
+
+test("media uses live capabilities and stays bound to the signed-in account", async () => {
+  const f = fixture({ groups: ["oai", "video"], groupModels: { video: "video-group" } });
+  const service = f.integration();
+  await login(service);
+  const [provider] = service.providers();
+  assert.equal(countCreates(f), 1);
+  const image = await service.resolveMedia(provider.id, "image");
+  assert.equal(image.endpoint.modelId, "fixture-image");
+  const video = await service.resolveMedia(provider.id, "video");
+  assert.equal(video.endpoint.modelId, "fixture-video");
+  assert.notEqual(video.endpoint.apiKey, image.endpoint.apiKey);
+  assert.equal(countCreates(f), 2);
+  assert.equal(await service.resolveMedia(provider.id.replace(":1:", ":2:"), "image"), undefined);
+  await service.logout();
+  assert.throws(video.assertCurrent);
+  assert.equal(await service.resolveMedia(provider.id, "image"), undefined);
+});
 
 test("login proves identity and projects chat models with one reusable token", async () => {
   const f = fixture();

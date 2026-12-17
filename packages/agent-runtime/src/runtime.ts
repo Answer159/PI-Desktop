@@ -3480,6 +3480,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
       " An explicit path outside the workspace and session scratch roots requires permission unless the effective mode is Auto.";
     const describe = (toolName: string): string => {
       if (toolName === "GenerateImages") return imageGenerationDescription;
+      if (toolName === "GenerateVideo") return "Generate one video from a prompt on the current account. May incur a charge. Only for explicit video requests. Do not retry automatically. Link the returned local video file.";
       if (toolName === "Computer") return computerUseDescription;
       if (scheduledToolDescriptions[toolName]) return scheduledToolDescriptions[toolName];
       switch (toolName) {
@@ -3536,6 +3537,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
     // stopped being readable.
     const parameters: Record<string, Parameters<typeof Type.Object>[0]> = {
       GenerateImages: imageGenerationParameters,
+      GenerateVideo: { prompt: Type.String({ minLength: 1, maxLength: 32000 }) },
       Computer: computerUseParameters,
       TodoWrite: todoWriteParameters,
       Read: {
@@ -3726,7 +3728,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
         // Computer use joins them: main owns a loop that must settle before
         // the turn is reported stopped, not be abandoned mid-action.
         const hostAbortsProcess =
-          isBash || toolName === "GenerateImages" || toolName === "Computer";
+          isBash || toolName === "GenerateImages" || toolName === "GenerateVideo" || toolName === "Computer";
         const canAbandonWait = READ_ONLY_CORE_TOOLS.has(toolName);
         const abortedMarker = Symbol("tool-aborted");
         let resolveAborted: (marker: typeof abortedMarker) => void = () => undefined;
@@ -4244,7 +4246,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
             "TodoWrite",
           ]
         : ["Read", "Glob", "Grep", "BrowserPreview", "Bash", "Write", "Edit"];
-    if (agentLevel) tools.push("PluginScaffold", "PluginPack", "GenerateImages");
+    if (agentLevel) tools.push("PluginScaffold", "PluginPack", "GenerateImages", "GenerateVideo");
     // Scheduled tasks and computer use belong to the builtin Agent mode
     // itself; the Host refuses them in every other mode.
     if (agentLevel && this.modeState.offersAgentModeOnlyTools()) {

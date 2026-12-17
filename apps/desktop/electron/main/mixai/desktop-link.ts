@@ -9,7 +9,7 @@ import { LanError } from "../lan-webui/ports";
 import type { LanHost, LanWorkspace } from "../lan-webui/workspace";
 
 const secretRef = "mixai:desktop-link:v1";
-type Binding = { id: string; secret: string; owner: number; browse?: boolean; mobileControl?: boolean | "modes" };
+type Binding = { id: string; secret: string; owner: number; browse?: boolean; workbench?: boolean; mobileControl?: boolean | "modes" };
 type Reply = { id: string; result?: unknown; error?: string };
 
 // Handles are authenticated by the local binding, so a browser cannot supply
@@ -64,9 +64,24 @@ async function dispatch(host: LanHost, workspace: LanWorkspace, binding: Binding
   let path: string;
   let method: "GET" | "POST" = "GET";
   let body: Record<string, unknown> = {};
+  // Existing links never inherit the new desktop-wide permissions.
+  if (["diagnostics", "git_review", "check_update", "download_update", "install_update", "queue", "withdraw", "enqueue"].includes(String(cmd.op)) && binding.workbench !== true) {
+    throw new LanError(403, "REBIND_REQUIRED");
+  }
   switch (cmd.op) {
     case "directories":
     case "open_project": return desktopFolders(host, binding, cmd.op, cmd.project, cmd.cursor, requireActive);
+    case "activity": case "diagnostics": case "updates": case "check_update": case "download_update": case "install_update":
+      path = "/v1/workbench";
+      method = "POST";
+      body = { action: cmd.op, version: object(cmd.input ?? {}).version };
+      break;
+    case "queue": case "withdraw": case "enqueue": case "git_review":
+      if (typeof cmd.session !== "string" || !/^[\w-]{1,100}$/.test(cmd.session)) throw new LanError(400, "INVALID_SESSION");
+      path = "/v1/sessions/" + cmd.session + "/workbench";
+      method = "POST";
+      body = { action: cmd.op, text: cmd.text, turnId: object(cmd.input ?? {}).turnId };
+      break;
     case "projects": path = "/v1/projects"; break;
     case "sessions":
     case "create":
@@ -117,7 +132,7 @@ async function dispatch(host: LanHost, workspace: LanWorkspace, binding: Binding
   const items = Array.isArray(messages.items) ? messages.items.filter(item =>
     item && (item.role === "user" || item.role === "assistant") && typeof item.text === "string" && (item.text.trim() || item.images?.length || item.video)
   ) : [];
-  return { session: chat.session, activeTurnId: chat.activeTurnId, modelLabel: chat.modelLabel, canSelectModel: chat.canSelectModel, supportsImages: true, supportsVideo: true, liveText: chat.liveText, waiting: chat.waiting, messages: { items } };
+  return { session: chat.session, activeTurnId: chat.activeTurnId, modelLabel: chat.modelLabel, canSelectModel: chat.canSelectModel, supportsImages: true, supportsVideo: true, liveText: chat.liveText, waiting: chat.waiting, messages: { items, nextCursor: messages.nextCursor ?? null } };
 }
 
 export function createDesktopLink(getHost: () => LanHost | null, workspace: LanWorkspace, changed: () => void) {
@@ -239,7 +254,7 @@ export function createDesktopLink(getHost: () => LanHost | null, workspace: LanW
         if (!user) throw new LanError(401, "LOGIN_REQUIRED");
         const saved = object(await auth.authenticated("/api/user/desktops", { method: "POST", body: { name: hostname().slice(0, 90) || "Desktop" } }));
         if (typeof saved.id !== "string" || typeof saved.secret !== "string" || !/^[a-f0-9]{64}$/.test(saved.secret)) throw new Error("Invalid device binding");
-        const next = { id: saved.id, secret: saved.secret, owner: user.id, browse: true, mobileControl };
+        const next = { id: saved.id, secret: saved.secret, owner: user.id, browse: true, workbench: Boolean(mobileControl), mobileControl };
         try {
           await host.call("secrets.set", { secretRef, value: JSON.stringify(next) });
         } catch (error) {

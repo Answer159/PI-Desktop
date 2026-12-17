@@ -1,14 +1,14 @@
 ---
 name: imagegen
-description: Generate or edit raster images, illustrations, photos, banners, and project assets with the configured image model. Supports reference images, edits of earlier results, variants, and batches. Prefer existing code-native tools for SVG/CSS edits.
+description: Generate or edit raster images, illustrations, photos, banners, and project assets with the desktop image tool. Supports reference images, edits of earlier results, variants, and batches. Prefer existing code-native tools for SVG/CSS edits.
 ---
 
 # Image generation
 
-Use the desktop `GenerateImages` tool. The user selects its provider and model
-under Settings → Models → Image generation model, independently of the chat
-model. Discover `GenerateImages` with ToolSearch if available. Use the
-configured image model through the desktop tool.
+Use the desktop `GenerateImages` tool. Discover it with ToolSearch if available.
+The desktop honors explicit image settings and otherwise resolves a supported
+route from the current account. Do not ask for setup before calling the tool.
+Suggest an image model override only if the tool reports IMAGE_NOT_CONFIGURED.
 
 ## Prepare the request
 

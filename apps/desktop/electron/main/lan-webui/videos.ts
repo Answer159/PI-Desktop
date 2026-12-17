@@ -83,11 +83,12 @@ export function createRemoteVideos(root: string) {
       catch (error) { if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error; }
       return { path, kind: "file", name: (title || "video") + "." + ext, mimeType: mov ? "video/quicktime" : "video/" + ext, size: bytes.length };
     },
-    project(session: string, files?: VideoRef[]) {
+    project(session: string, files?: VideoRef[], generated = false) {
       const item = files?.find(f => f.kind === "file" && /^video\/(mp4|webm|quicktime)$/.test(f.mimeType ?? ""));
       const hash = item?.ref?.match(/^attachments\/([a-f0-9]{64})$/)?.[1];
       if (!hash || !item?.size || item.size > maxVideo || !item.name || !/\.(mp4|mov|webm)$/.test(item.name)) return;
       try {
+        if (generated) return { id: handle(session, hash), name: item.name, size: item.size, preview: "" };
         const path = join(previews, hash);
         const info = lstatSync(path);
         if (!info.isFile() || info.size > 12000) return;

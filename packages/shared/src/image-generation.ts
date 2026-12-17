@@ -52,6 +52,10 @@ export function isImageGenerationModel(
  * keep them out even before any discovery metadata is available (ADR
  * `image-generation-capability`).
  */
+export function isVideoGenerationModel(id: string) {
+  return /(?:^|\/)(?:sora-2|veo[-.\d]|seedance|grok-imagine-video|wan[23].*video|kling-video)/i.test(id);
+}
+
 const IMAGE_ONLY_MODEL_ID =
   /(^|\/)(gpt-image(?:-\d[\w.-]*)?|dall-e(?:-\d[\w.-]*)?|imagen(?:-\d[\w.-]*)?)$/i;
 
@@ -84,6 +88,8 @@ export function isImageOnlyChatModel(
   modelId: string | undefined,
   model?: { modalities?: { output?: readonly string[] } | null } | null,
 ): boolean {
+  // Imported image endpoints are not chat choices, even before any override exists.
+  if (isVideoGenerationModel(modelId ?? "") || IMAGE_ONLY_MODEL_ID.test((modelId ?? "").trim())) return true;
   return isImageGenerationModel(binding, providerId, modelId) &&
     !modelSupportsConversation(modelId, model);
 }

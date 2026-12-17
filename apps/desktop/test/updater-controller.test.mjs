@@ -77,7 +77,7 @@ test("manual macOS discovers the release without installing, even with automatic
   });
   await controller.check();
   assert.equal(controller.getState().mode, "manual");
-  assert.equal(controller.getState().releasesUrl, "https://github.com/XSZ-xmy/MixAI-Desktop/releases/latest");
+  assert.equal(controller.getState().releasesUrl, "https://github.com/Answer159/PI-Desktop/releases/latest");
   assert.equal(updater.feed.provider, "custom");
   assert.equal(updater.allowDowngrade, false);
   assert.deepEqual(updater.downloadStarts, []);

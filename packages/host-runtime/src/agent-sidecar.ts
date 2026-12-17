@@ -291,9 +291,10 @@ export class AgentSidecar {
     // High-risk local tools must be authorised by host-core before the local
     // handler runs. Running first and asking later would let a local tool
     // bypass the permission broker, which is the whole point of the gate.
-    const hostAuthorised = imageGeneration || computerUse;
-    const budget = imageGeneration
-      ? imageBatchTimeoutMs(imageGenerationItems(input.args).length)
+    const videoGeneration = params.toolName === "GenerateVideo";
+    const hostAuthorised = imageGeneration || videoGeneration || computerUse;
+    const budget = imageGeneration || videoGeneration
+      ? imageBatchTimeoutMs(videoGeneration ? 1 : imageGenerationItems(input.args).length)
       : computerUse
         ? COMPUTER_CALL_TIMEOUT_MS + 30_000
         : DEFAULT_RPC_TIMEOUT_MS;

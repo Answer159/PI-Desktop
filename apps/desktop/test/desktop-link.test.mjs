@@ -29,14 +29,33 @@ test("account binding delivers only supported local conversations and forgets re
     }
     throw new Error(method);
   }};
+  const sessionHost = fixture.workspaceDeps.getHost();
+  const originalCall = sessionHost.call.bind(sessionHost);
+  sessionHost.call = async (method, params) => {
+    const response = await originalCall(method, params);
+    if (method === "session.get" && params.messageLimit === 50 && response.session) {
+      if (params.messageBefore === 12) {
+        response.session.messages = [
+          { id: "old", role: "assistant", content: "Earlier reply" },
+          { id: "secret", role: "tool", toolName: "Read", content: "private" },
+        ];
+      } else {
+        response.session.messageStart = 12;
+        response.session.hasMoreBefore = true;
+      }
+    }
+    return response;
+  };
   const commands = [
     {id:"roots",command:{op:"directories"}},
     {id:"bad",command:{op:"open_project",project:"not-an-issued-id"}},
     {id:"transcript",command:{op:"conversation",session:"s-a1"}},
+    {id:"earlier",command:{op:"conversation",session:"s-a1",cursor:"12"}},
     {id:"projects",command:{op:"projects"}},
     {id:"unsafe",command:{op:"send",session:"s-a1",text:"unsafe",input:{images:["../../file"]}}},
     {id:"large",command:{op:"send",session:"s-a1",text:"large",input:{images:[photo.repeat(300)]}}},
     {id:"chat",command:{op:"send",session:"s-a1",text:"Analyze the code",input:{images:[photo]}}},
+    {id:"restricted",command:{op:"git_review",session:"s-a1"}},
     {id:"running",command:{op:"conversation",session:"s-a1"}},
     {id:"stale",command:{op:"interrupt",session:"s-a1",input:{turnId:"old-turn"}}},
     {id:"interrupt",command:{op:"interrupt",session:"s-a1",input:{turnId:"run-turn-1"}}},
@@ -76,9 +95,14 @@ test("account binding delivers only supported local conversations and forgets re
   assert.ok(replies.get("transcript").result.messages.items.every(m => m.role === "user" || m.role === "assistant"));
   assert.ok(replies.get("projects").result.items.some(item=>item.id==="g-a"));
   assert.equal(replies.get("transcript").result.supportsImages, true);
+  assert.equal(replies.get("transcript").result.messages.nextCursor, "12");
+  assert.deepEqual(replies.get("earlier").result.messages, {
+    items: [{ id: "old", role: "assistant", text: "Earlier reply" }], nextCursor: null,
+  });
   assert.equal(replies.get("unsafe").error, "INVALID_ARGUMENT");
   assert.equal(replies.get("large").error, "INVALID_ARGUMENT");
   assert.equal(replies.get("chat").result.id,"turn-1");
+  assert.equal(replies.get("restricted").error,"REBIND_REQUIRED");
   assert.equal(replies.get("running").result.activeTurnId, "run-turn-1");
   assert.equal(replies.get("stale").result.stopped, false);
   assert.equal(replies.get("interrupt").result.stopped, true);
@@ -102,6 +126,56 @@ test("account binding delivers only supported local conversations and forgets re
   ]);
   assert.equal(restored.modelLabel, "swift-chat");
   assert.equal(replies.get("other").error,"INVALID_OPERATION");
+});
+
+test("generated media reaches only its own conversation, without trusting tool paths", async t => {
+  const { rememberMedia } = await import("../electron/main/lan-webui/generated-media.ts");
+  const { createVideoGenerationTool } = await import("../electron/main/services/video-generation-service.ts");
+  const root = mkdtempSync(join(tmpdir(), "pi-generated-"));
+  const fixture = desktop(root);
+  t.after(() => { fixture.workspace.dispose(); rmSync(root, { recursive: true, force: true }); });
+  const bytes = Buffer.concat([Buffer.from("000000186674797069736f6d", "hex"), Buffer.alloc(64)]);
+  const requests = [];
+  const host = { async call(method) {
+    if (method === "session.get") return { session: { providerId: "local" } };
+    if (method === "providers.get") return { provider: {
+      id: "local", enabled: true, authKind: "api_key", baseUrl: "https://example.test/v1", models: [{id:"veo-3"}] } };
+    if (method === "providers.getSecret") return {value:"test-only"};
+    if (method === "session.getScratchPath") return {path:join(root, "scratch", "s-a1")};
+    throw new Error(method);
+  }};
+  const tool = createVideoGenerationTool({ dataDir: root, getHost: () => host,
+    fetchImpl: async (url, init) => {
+      requests.push([url, init.method]);
+      assert.equal(init.redirect, "error");
+      assert.equal(init.headers.get("authorization"), "Bearer test-only");
+      if (init.method === "POST") return Response.json({ id:"task_1", status:"queued" });
+      if (url.endsWith("/content")) return new Response(bytes);
+      return Response.json({ id:"task_1", status:"completed" });
+    },
+  });
+  const result = await tool({sessionId:"s-a1",toolCallId:"v",args:{prompt:"city"},signal:new AbortController().signal});
+  assert.equal(result.ok,true);
+  assert.deepEqual(readFileSync(result.content.path), bytes);
+  assert.deepEqual(requests.map(([url,method])=>method+" "+new URL(url).pathname),
+    ["POST /v1/videos","GET /v1/videos/task_1","GET /v1/videos/task_1/content"]);
+  rememberMedia(root,"s-a1","pic","image",Buffer.from(photo,"base64"));
+  fixture.sessions[0].messages = [
+    {id:"a",role:"tool",toolName:"GenerateImages",toolCallId:"pic"},
+    {id:"b",role:"tool",toolName:"GenerateVideo",toolCallId:"v"},
+    {id:"c",role:"tool",toolName:"GenerateVideo",toolCallId:"fake",content:result.content.path},
+  ];
+  const request = (session, body) => fixture.workspace.handle({
+    path: "/v1/sessions/" + session + (body ? "/video_download" : ""), deviceId:"phone",
+    method: body ? "POST" : "GET", body: body ?? {}, query:new URLSearchParams(),
+  },null);
+  const [image, video, fake] = (await request("s-a1")).messages.items;
+  assert.equal(image.role,"assistant");
+  assert.deepEqual(image.images,[photo]);
+  assert.equal(video.role,"assistant");
+  assert.equal(fake.video,undefined);
+  assert.deepEqual(Buffer.from((await request("s-a1",{id:video.video.id,offset:0})).data,"base64"),bytes);
+  await assert.rejects(request("s-b1",{id:video.video.id,offset:0}),{code:"FORBIDDEN"});
 });
 
 test("remote video is reassembled, confined to its session and downloadable from history", async t => {

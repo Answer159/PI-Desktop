@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.24.14",
+    date: "2026-12-17",
+    highlights: [
+      "MixAI에 로그인하면 활성 키별 채팅 및 이미지 모델이 동기화됩니다. 이미지 모델은 별도로 선택할 수 있습니다.",
+      "모델 설정에서 Codex에 로그인하거나 Claude 및 Gemini API 콘솔을 열고 로컬 에이전트 설정을 가져올 수 있습니다.",
+    ],
+  },
+  {
     version: "0.24.13",
     date: "2026-12-17",
     highlights: [

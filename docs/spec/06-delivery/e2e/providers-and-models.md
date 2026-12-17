@@ -17,14 +17,19 @@ Render the normal Composer toolbar for an active remote session that denies Stop
 - **Sequence** — Open Settings → Models from a guest profile and click the
   registration link. Sign in to the fixture account and wait for the catalog
   to sync. Select the fixture model under `oai`, submit one turn, then select
-  the same model under `ccmax` and submit another turn before signing out.
+  the same model under `ccmax` and submit another turn. Add a website key
+  to the fixture, sync, select its image model and sign out. Verify the
+  Codex and agent import shortcuts are visible and intercept the browser
+  links to MixAI, Claude and Gemini without contacting those services.
 - **Expected** — Registration opens `https://imixai.xyz/register` through the
   system browser handoff. The fixture receives the sign-in identifier as
   `username`. The account has a default-group key and grants access to `oai`
   and `ccmax`. Desktop provisions one dedicated key per group. The Composer
   shows each group separately, omits the image-only entry, and renders both
   streamed responses. Each request uses the key for the selected group.
-  Sign-out reaches the fixture and removes the MixAI catalog.
+  The new key in an existing group has its own image menu entry. Selecting
+  it persists the model without creating another key. Sign-out reaches
+  the fixture and removes the MixAI catalog.
 - **Additional coverage** — `mixai-integration.test.mjs` covers two-factor
   authentication, expired sessions, uncertain key creation, and failed
   model discovery.

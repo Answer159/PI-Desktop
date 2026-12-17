@@ -57,7 +57,9 @@ export function createImageGenerationTool(options: {
     let responsesImageTool = false;
     let automaticKey: string | undefined;
     let currentProviderId: string | undefined;
-    if (!binding && (!settings.iagentImageGeneration || options.resolveMedia)) {
+    const mixaiSelection = settings.iagentImageGeneration && settings.iagentImageGeneration.groupId < 0
+      ? settings.iagentImageGeneration : undefined;
+    if (!binding && !mixaiSelection && (!settings.iagentImageGeneration || options.resolveMedia)) {
       ({ session } = await host.call<{ session?: typeof session }>("session.get", { id: sessionId, messageLimit: 1 }));
       if (!session) return failure("SESSION_NOT_FOUND", "The image session no longer exists.");
       const providerId = session.providerId || settings.defaultProviderId || options.defaultProvider?.();

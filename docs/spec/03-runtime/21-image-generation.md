@@ -4,7 +4,14 @@ Explicit image settings take priority. Without an override, ChatGPT direct
 subscriptions use the current conversation model with the Responses image
 tool. Codex subscriptions use their dedicated images route. Compatible
 providers can use a configured GPT Image endpoint on the same account.
-MixAI looks up the current account's authorized media groups on demand.
+MixAI lists models advertising `image-generation` under their own account
+keys. A custom image binding takes precedence over a pinned MixAI choice,
+followed by automatic selection for MixAI chats. The existing account image
+setting uses a negative group ID for a MixAI token and a positive group ID
+for a legacy iAgent group. Only account ID, token reference and model are
+saved. Before sending an approved operation, Desktop verifies key status
+and live model capabilities. An unavailable pinned model cannot silently
+switch the request to another key.
 A custom service with no matching saved model can publish image-generation
 and openai-video capabilities in its model list. An upstream failure never
 triggers a second billable request.

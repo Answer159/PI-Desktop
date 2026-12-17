@@ -299,6 +299,8 @@ export type MediaRoute = {
   assertCurrent: () => void;
 };
 
-export type IagentIntegration = ReturnType<typeof createIagentIntegration> & {
+type LegacyIntegration = ReturnType<typeof createIagentIntegration>;
+export type IagentIntegration = Omit<LegacyIntegration, "imageEndpoint"> & {
+  imageEndpoint: LegacyIntegration["imageEndpoint"] | ((edit: boolean, choice?: IagentImageSelection | null) => Promise<MediaRoute | undefined>);
   resolveMedia?: (providerId: string, kind: "image" | "video") => Promise<MediaRoute | undefined>;
 };

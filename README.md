@@ -4,9 +4,9 @@
 
 # PI-Desktop
 
-### [↓ Download for Windows x64 · 立即下载](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.13/PI-Desktop-Setup-0.24.13.exe)
+### [↓ Download for Windows x64 · 立即下载](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.14/PI-Desktop-Setup-0.24.14.exe)
 
-**v0.24.13** · EXE · 115 MiB · [SHA-256 checksum](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.13/PI-Desktop-Setup-0.24.13.exe.sha256) · [Release notes](https://github.com/Answer159/PI-Desktop/releases/tag/v0.24.13)
+**v0.24.14** · EXE · 108 MiB · [SHA-256 checksum](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.14/PI-Desktop-Setup-0.24.14.exe.sha256) · [Release notes](https://github.com/Answer159/PI-Desktop/releases/tag/v0.24.14)
 
 This installer is unsigned. Windows may show an unknown publisher warning.
 
@@ -39,7 +39,7 @@ Local-first · Model-agnostic · Plugin-powered · macOS / Windows / Linux
 
 <br />
 
-**[Download for Windows x64](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.13/PI-Desktop-Setup-0.24.13.exe)** ·
+**[Download for Windows x64](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.14/PI-Desktop-Setup-0.24.14.exe)** ·
 [MixAI](https://imixai.xyz/) ·
 [Documentation](docs/index.md) ·
 [Build a Plugin](docs/plugin-development.md) ·
@@ -569,7 +569,7 @@ setting in Agent mode. See [account and catalog behavior](docs/spec/03-runtime/1
 
 ### 01
 
-**[Download for Windows x64](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.13/PI-Desktop-Setup-0.24.13.exe)**
+**[Download for Windows x64](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.14/PI-Desktop-Setup-0.24.14.exe)**
 
 Install PI-Desktop
 
@@ -610,13 +610,13 @@ Agent / Plan / Goal
 
 <div align="center">
 
-### [Download for Windows x64 →](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.13/PI-Desktop-Setup-0.24.13.exe)
+### [Download for Windows x64 →](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.14/PI-Desktop-Setup-0.24.14.exe)
 
 </div>
 
 ### Packages
 
-[PI-Desktop-Setup-0.24.13.exe](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.13/PI-Desktop-Setup-0.24.13.exe) · [SHA-256 checksum](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.13/PI-Desktop-Setup-0.24.13.exe.sha256)
+[PI-Desktop-Setup-0.24.14.exe](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.14/PI-Desktop-Setup-0.24.14.exe) · [SHA-256 checksum](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.14/PI-Desktop-Setup-0.24.14.exe.sha256)
 
 This repository currently publishes Windows x64 installers. Check [Releases](https://github.com/Answer159/PI-Desktop/releases) for updates to this distribution.
 
@@ -767,7 +767,7 @@ See [LICENSE](LICENSE) for details. MixAI Desktop builds on the [iAgent fork](ht
 
 <br />
 
-**[Download for Windows x64](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.13/PI-Desktop-Setup-0.24.13.exe)** ·
+**[Download for Windows x64](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.14/PI-Desktop-Setup-0.24.14.exe)** ·
 [Documentation](docs/index.md) ·
 [Build a Plugin](docs/plugin-development.md)
 

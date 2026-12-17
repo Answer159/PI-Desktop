@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.24.14",
+    date: "2026-12-17",
+    highlights: [
+      "Melde dich bei MixAI an, um die Chat- und Bildmodelle jedes aktiven Schlüssels zu synchronisieren. Das Bildmodell ist separat wählbar.",
+      "Unter Modelle findest du die Codex-Anmeldung, die API-Konsolen von Claude und Gemini und den Import lokaler Agenteneinstellungen.",
+    ],
+  },
+  {
     version: "0.24.13",
     date: "2026-12-17",
     highlights: [

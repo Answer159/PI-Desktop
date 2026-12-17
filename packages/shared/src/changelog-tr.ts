@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.24.14",
+    date: "2026-12-17",
+    highlights: [
+      "Etkin anahtarların sohbet ve görsel modellerini eşitlemek için MixAI hesabınıza giriş yapın. Görsel modelini ayrıca seçebilirsiniz.",
+      "Modeller bölümünden Codex hesabınıza giriş yapın, Claude ve Gemini API konsollarını açın veya yerel ajan ayarlarını içe aktarın.",
+    ],
+  },
+  {
     version: "0.24.13",
     date: "2026-12-17",
     highlights: [

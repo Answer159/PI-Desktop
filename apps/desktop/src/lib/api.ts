@@ -975,6 +975,7 @@ export const api = {
   testNetworkProxy: (settings: unknown) =>
     invoke<{ ok: boolean; error?: string }>(IPC.invoke.networkProxyTest, settings),
   /** Desktop administration of the LAN WebUI (pairing, devices, listener). */
+  remoteComputersOpen: () => invoke<void>(IPC.invoke.remoteComputersOpen),
   lanWebUiAdmin: (action: LanAdminAction) => invoke<LanAdminView>(IPC.invoke.lanWebUiAdmin, action),
   /** Organization edits made from a paired browser; apply, then acknowledge. */
   onLanWebUiCatalogChanged: (listener: (event: LanCatalogChangedEvent) => void) => {

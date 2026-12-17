@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createMixaiIntegration } from "../electron/main/mixai/integration.ts";
+import { createMixaiClient } from "../electron/main/mixai/client.ts";
 import { createMixaiAccount } from "../electron/main/mixai/account.ts";
 
 const ok = (data, headers) => Response.json({ success: true, data }, { headers });
@@ -36,6 +37,7 @@ function fixture({ authorizedOai = false, groups = authorizedOai ? ["oai"] : [],
   const tokens = new Map();
   const calls = [];
   let now = 1_800_000_000_000;
+  let keyWait;
   let create = "ok";
   let catalog = "ok";
   let refresh = "ok";
@@ -67,6 +69,7 @@ function fixture({ authorizedOai = false, groups = authorizedOai ? ["oai"] : [],
       const path = url.pathname;
       const submittedUsername = `user-${user}`;
       calls.push(`${init.method} ${path}`);
+      if (keyWait && path.endsWith("/key")) return new Response(null, { status: 429, headers: { "Retry-After": keyWait } });
       assert.equal(url.origin, "https://imixai.xyz");
       assert.equal(init.redirect, "error");
       if (path === "/api/user/login") {
@@ -102,6 +105,7 @@ function fixture({ authorizedOai = false, groups = authorizedOai ? ["oai"] : [],
           assert.equal(headers.get("authorization"), `Bearer sk-fixture-${tokens.get(user)?.id}`);
           if (authorizedOai && tokens.get(user)?.group !== "oai") return Response.json({ data: [] });
         }
+        if (catalog === "unauthorized") return new Response(null, { status: 401 });
         if (catalog === "failure") return new Response(null, { status: 503 });
         return Response.json({ data: catalog === "empty" ? [] : [
           { id: chatModel, supported_endpoint_types: ["openai"] },
@@ -148,6 +152,7 @@ function fixture({ authorizedOai = false, groups = authorizedOai ? ["oai"] : [],
     },
   });
   return { integration, calls, secrets, tokens, groups, groupTokens, unavailableGroups, modelQueries,
+    waitForKeys: (value) => { keyWait = value; },
     setCreate: (v) => { create = v; }, setCatalog: (v) => { catalog = v; },
     setRefresh: (v) => { refresh = v; }, setUser: (v) => { user = v; },
     requireChallenge: () => { challenge = true; }, advance: (ms) => { now += ms; } };
@@ -359,4 +364,78 @@ test("LAN session models use the local Composer and MixAI channel snapshot, not 
   await managed.logout();
   await assert.rejects(choose(gpt, selected.revision), { code: "MODEL_UNAVAILABLE" });
   assert.deepEqual((await catalog()).items, local);
+});
+
+test("six channels reuse their session keys while checking permissions and available models", async () => {
+  const groups = ["oai", "ccmax", "gemini", "claude pro", "kiro", "oai-pro"];
+  const f = fixture({ groups });
+  const service = f.integration();
+  await login(service);
+  const reveals = () => f.calls.filter(path => path.endsWith("/key")).length;
+  assert.equal(reveals(), 6);
+  for (let i = 0; i < 4; i++) {
+    f.advance(60_000);
+    assert.equal((await service.refresh()).sync, "ready");
+  }
+  const id = service.providers()[0].id;
+  await service.resolveChat(id, "fixture-chat");
+  assert.equal(f.modelQueries.length, 31);
+  assert.equal(reveals(), 6);
+  assert.ok(!JSON.stringify([...f.secrets]).includes("sk-fixture-"));
+  await service.logout();
+  await login(service);
+  assert.equal(reveals(), 12);
+});
+
+test("a key rate limit pauses all key IDs and background polling until Retry-After", async () => {
+  const f = fixture({ groups: ["oai", "ccmax"] });
+  f.waitForKeys("120");
+  const service = f.integration();
+  await login(service);
+  const reveals = () => f.calls.filter(path => path.endsWith("/key")).length;
+  assert.equal(reveals(), 1);
+  const before = f.calls.length;
+  f.advance(119_999);
+  assert.equal((await service.refresh()).sync, "stale");
+  assert.equal(f.calls.length, before);
+  await service.refresh(true);
+  assert.equal(reveals(), 1);
+  f.waitForKeys(undefined);
+  f.advance(1);
+  assert.equal((await service.refresh()).sync, "ready");
+  assert.equal(reveals(), 3);
+});
+
+test("a rejected inference key is discarded before the next catalog sync", async () => {
+  const f = fixture();
+  const service = f.integration();
+  await login(service);
+  const [provider] = service.providers();
+  f.setCatalog("unauthorized");
+  await assert.rejects(service.resolveChat(provider.id, "fixture-chat"));
+  assert.deepEqual(service.providers(), []);
+  f.setCatalog("ok");
+  assert.equal((await service.refresh(true)).sync, "ready");
+  assert.equal(f.calls.filter(path => path.endsWith("/key")).length, 2);
+});
+
+test("HTTP-date cooldown covers other key IDs without blocking account requests", async () => {
+  let now = 1_800_000_000_000;
+  let calls = 0;
+  const request = createMixaiClient(async () => {
+    calls++;
+    if (calls === 1) return new Response(null, {
+      status: 429, headers: { "Retry-After": new Date(now + 90_000).toUTCString() },
+    });
+    return ok({});
+  }, () => "en", () => now);
+  await assert.rejects(request("/api/token/1/key", { method: "POST" }), { status: 429 });
+  now += 89_999;
+  await assert.rejects(request("/api/token/2/key", { method: "POST" }), { status: 429 });
+  assert.equal(calls, 1);
+  await request("/api/user/self");
+  assert.equal(calls, 2);
+  now++;
+  await request("/api/token/2/key", { method: "POST" });
+  assert.equal(calls, 3);
 });

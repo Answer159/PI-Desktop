@@ -2,6 +2,7 @@ import { dialog } from "electron";
 import { IPC, type LanAdminAction } from "@pi-desktop/shared";
 import { onConfirmedQuit } from "../bootstrap/confirmed-quit";
 import type { IpcRegistrar } from "../ipc/types";
+import { registerRemoteComputersWindow } from "../mixai/remote-computers-window";
 import { lanWebUiAssets } from "./assets";
 import { createLanWebUiService } from "./service";
 import type { LanWorkspaceDeps } from "./workspace";
@@ -15,6 +16,7 @@ export function registerLanWebUiIpc(options: {
   sendToRenderer(channel: string, payload: unknown): void;
   log(level: "info" | "warn", message: string, data?: unknown): void;
 }): void {
+  registerRemoteComputersWindow(options.registrar);
   const service = createLanWebUiService({
     allowLan: options.allowLan,
     async confirmMobileControl(lan) {

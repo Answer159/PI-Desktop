@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.24.13",
+    date: "2026-12-17",
+    highlights: [
+      "Accédez aux ordinateurs associés depuis la barre latérale pour parcourir les projets, échanger des messages et gérer les fichiers.",
+      "MixAI réutilise les clés vérifiées pendant la session et respecte le délai indiqué par le serveur avant de réessayer.",
+    ],
+  },
+  {
     version: "0.24.8",
     date: "2026-12-02",
     highlights: ["Connectez-vous à MixAI, basculez entre les groupes de chat autorisés et découvrez la nouvelle icône MixAI."],

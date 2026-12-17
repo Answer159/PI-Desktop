@@ -16,6 +16,16 @@ It does not schedule a public Gateway or change the existing SSH or loopback MCP
 profiles. The [remote rollout](../06-delivery/07-remote-control-rollout.md) and
 [ADR 0205](../../adr/0205-remote-agent-control-boundary.md) remain in force.
 
+## Controlling a bound computer from Desktop
+
+Open Remote computers from the sidebar or Settings → System. The sidebar
+entry is visible by default and can be hidden in Appearance. The controller
+needs neither a LAN listener nor a local binding. Sign in to MixAI in the
+separate window and select an online computer bound to that account. Its
+existing project, chat, file access and approval rules apply. The window
+shares no credentials with the model provider or work browser. Closing and
+reopening it retains the web session until PI exits.
+
 ## Windows remote access update, December 2026
 
 For the Windows build with Caddy, a private IPv4 interface uses HTTPS.

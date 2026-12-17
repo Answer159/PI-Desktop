@@ -2,7 +2,7 @@ export const PROTOCOL_VERSION = 11 as const;
 export const SCHEMA_VERSION = 16 as const;
 export const APP_ID = "net.aiuo.pi-desktop";
 export const APP_NAME = "PI-Desktop";
-export const APP_VERSION = "0.24.12";
+export const APP_VERSION = "0.24.13";
 
 export const APP_MENU_COMMANDS = [
   "newTask",
@@ -205,6 +205,7 @@ export const IPC = {
     settingsSet: "pi-desktop/settings/set",
     sidebarPreferencesGet: "pi-desktop/sidebar/preferences/get",
     sidebarPreferencesSet: "pi-desktop/sidebar/preferences/set",
+    remoteComputersOpen: "pi-desktop/remote-computers/open",
     lanWebUiAdmin: "pi-desktop/lan-webui/admin",
     configSyncGetState: "pi-desktop/configSync/getState",
     backgroundTasksList: "pi-desktop/backgroundTasks/list",

@@ -18,3 +18,13 @@ Send a photo and reload. The browser should restore only a project and
 session present in the same account's current device catalog, show the
 updated title and render the photo. A removed session must not be queried.
 Check the conversation area with the project sheet closed on a short screen.
+
+## Desktop controller
+
+The main renderer invokes a parameterless command to open the fixed MixAI
+remote computers route. A single sandboxed window uses an in-memory partition
+without a preload. This keeps the control surface out of the agent-controlled
+browser and avoids copying credentials into the renderer. The web application
+owns account selection, device discovery and remote commands. Other origins
+cannot replace the dashboard through navigation or redirects. External login
+popups and device permissions are unavailable in this window.

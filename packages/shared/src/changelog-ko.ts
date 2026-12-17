@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.24.13",
+    date: "2026-12-17",
+    highlights: [
+      "사이드바에서 원격 컴퓨터를 열어 연결된 컴퓨터의 프로젝트를 탐색하고 메시지를 주고받으며 파일을 관리할 수 있습니다.",
+      "MixAI는 세션 중 검증된 키를 재사용하며 요청이 제한되면 서버에서 지정한 시간 후에 다시 시도합니다.",
+    ],
+  },
+  {
     version: "0.24.8",
     date: "2026-12-02",
     highlights: ["MixAI에 로그인해 권한이 있는 채팅 그룹을 전환하고 새 MixAI 데스크톱 아이콘을 사용하세요."],

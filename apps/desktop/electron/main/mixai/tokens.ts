@@ -1,6 +1,8 @@
 import type { MixaiAccount } from "./account.ts";
 import { headerToken, type HostCall, type JsonObject, MixaiError, mixaiScope, object, positiveId } from "./client.ts";
 
+export type SessionKey = { tokenId: number; key: string };
+
 const name = "PI-Desktop MixAI";
 const pageSize = 50;
 const maxPages = 200;
@@ -41,15 +43,17 @@ export function createMixaiTokens(account: MixaiAccount, call: HostCall, now: ()
     throw new MixaiError("protocol");
   }
 
-  async function readKey(id: number, group: string) {
+  async function readKey(id: number, group: string, previous?: SessionKey) {
     const detail = object(await account.authenticated(`/api/token/${id}`));
     if (detail.id !== id || !belongs(detail, group) || !usable(detail, now())) throw new MixaiError("rejected");
+    // Reuse only a live, validated binding from the current account's in-memory catalog.
+    if (previous?.tokenId === id && previous.key) return { tokenId: id, key: previous.key };
     const { key } = object(await account.authenticated(`/api/token/${id}/key`, { method: "POST" }));
     if (!headerToken(key)) throw new MixaiError("protocol");
-    return key.startsWith("sk-") ? key : `sk-${key}`;
+    return { tokenId: id, key: key.startsWith("sk-") ? key : `sk-${key}` };
   }
 
-  return async function resolve(userId: number, group: string, allowCreate: boolean) {
+  return async function resolve(userId: number, group: string, allowCreate: boolean, previous?: SessionKey) {
     const groupScope = group ? `:${encodeURIComponent(group)}` : "";
     const secretRef = `${mixaiScope}:token:v1:${userId}${groupScope}`;
     const { value } = await call<{ value?: string }>("secrets.getForRuntime", { secretRef });
@@ -58,7 +62,7 @@ export function createMixaiTokens(account: MixaiAccount, call: HostCall, now: ()
     const boundId = positiveId(binding.id) ? binding.id : undefined;
     if (boundId !== undefined) {
       try {
-        return await readKey(boundId, group);
+        return await readKey(boundId, group, previous);
       } catch (error) {
         if (!(error instanceof MixaiError) || error.kind !== "rejected" ||
             (error.status !== undefined && error.status !== 404)) throw error;

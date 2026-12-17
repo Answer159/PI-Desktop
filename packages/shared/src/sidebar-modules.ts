@@ -15,6 +15,7 @@ export const SIDEBAR_MODULES = [
   { id: "newTask", group: "navigation" },
   { id: "scheduled", group: "navigation" },
   { id: "pluginMarket", group: "navigation" },
+  { id: "remoteComputers", group: "navigation" },
   { id: "pinnedSessions", group: "sessions" },
   { id: "sessions", group: "sessions" },
   { id: "sessionSort", group: "sessions", parent: "sessions" },

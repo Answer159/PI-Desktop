@@ -1,7 +1,11 @@
 /** LAN WebUI settings copy (namespace `lan`); English is the fallback. */
 export const lanEn = {
   cloudTitle: "Remote computers",
-  cloudHelp: "Binding lets your MixAI account browse folders accessible to this desktop user, open projects and chat while the app is running. Open Remote computers on the web. For an older binding, unbind and bind again to enable folder browsing.",
+  cloudHelp: "Bind a computer to let your MixAI account browse its accessible folders, open projects and chat while PI-Desktop is running.",
+  cloudControl: "Control another computer",
+  cloudControlHelp: "Sign in to MixAI in the separate window and choose a bound computer. This computer can stay unbound.",
+  cloudOpen: "Open remote computers",
+  cloudOpenFailed: "Could not open remote computers. Check your connection and try again.",
   cloudBind: "Bind this computer",
   cloudOnline: "Connected",
   cloudOffline: "Waiting for connection",
@@ -63,7 +67,11 @@ export const lanEn = {
 
 export const lanZh: typeof lanEn = {
   cloudTitle: "远程电脑",
-  cloudHelp: "绑定后，你的 MixAI 账号可在网页「远程电脑」中浏览当前系统用户可访问的文件夹、打开项目并聊天。请保持桌面端运行。旧绑定需解绑后重新绑定才能浏览目录。",
+  cloudHelp: "绑定后，你的 MixAI 账号可以在 PI 运行时浏览本机可访问的文件夹、打开项目并聊天。旧绑定需解绑后重新绑定才能浏览目录。",
+  cloudControl: "控制其他电脑",
+  cloudControlHelp: "在独立窗口中登录 MixAI，选择已绑定的电脑。无需绑定本机。",
+  cloudOpen: "打开远程电脑",
+  cloudOpenFailed: "无法打开远程电脑，请检查网络后重试。",
   cloudBind: "绑定这台电脑",
   cloudOnline: "已连接",
   cloudOffline: "等待连接",

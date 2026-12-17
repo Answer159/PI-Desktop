@@ -5109,3 +5109,13 @@ Build two actual runtimes with identical configuration and different scratch dir
 - **Specs linked**: `04-ux/08-component-spec.md`
 - **Status**: Renderer interactions and resize covered by
   `apps/desktop/test/subagent-conversation-user-path.test.mjs`.
+
+## E2E-REMOTE-desktop-controller
+
+With no local device binding, open Remote computers from System settings.
+Verify the sidebar entry can be hidden and restored. Reopening the window
+preserves an in-progress draft. Check the absence of the desktop bridge,
+rejection of other senders, popups and off-origin navigation, and teardown
+on quit. The Electron tests use a local response for the MixAI route.
+For live acceptance, sign in, select an authorized second computer, open
+a project, send a message and confirm the reply in the same conversation.

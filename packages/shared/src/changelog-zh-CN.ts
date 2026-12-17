@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhCNEntries: ChangelogEntry[] = [
   {
+    version: "0.24.13",
+    date: "2026-12-17",
+    highlights: [
+      "从侧栏打开远程电脑，在已绑定的电脑上浏览项目、收发消息和管理文件。",
+      "MixAI 在当前会话中复用已验证的密钥，遇到限流时按服务器指定的时间等待后再试。",
+    ],
+  },
+  {
     version: "0.24.8",
     date: "2026-12-02",
     highlights: ["登录 MixAI，切换账号有权使用的聊天分组，并使用新的 MixAI 桌面图标。"],

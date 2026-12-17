@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.24.13",
+    date: "2026-12-17",
+    highlights: [
+      "Abra os computadores remotos pela barra lateral para navegar pelos projetos, trocar mensagens e gerenciar arquivos nos computadores vinculados.",
+      "O MixAI reutiliza chaves verificadas durante a sessão e aguarda o prazo indicado pelo servidor antes de tentar novamente.",
+    ],
+  },
+  {
     version: "0.24.8",
     date: "2026-12-02",
     highlights: ["Entre no MixAI, alterne entre grupos de chat autorizados e use a nova identidade visual do MixAI Desktop."],

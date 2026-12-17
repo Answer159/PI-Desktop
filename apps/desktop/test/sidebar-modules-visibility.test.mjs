@@ -32,7 +32,8 @@ test("settings sidebar modules hide and restore each sidebar module", async () =
       "/src/components/settings/SidebarModulesSettings.tsx",
     );
     const { useAppStore } = await server.ssrLoadModule("/src/stores/app-store.ts");
-    await i18n.init({ lng: "en", resources: { en: { translation: catalogs.en } } });
+    const { lanEn } = await server.ssrLoadModule("/src/locales/lan.ts");
+    await i18n.init({ lng: "en", resources: { en: { translation: catalogs.en, lan: lanEn } } });
 
     const seed = {
       sessions: [
@@ -86,6 +87,7 @@ test("settings sidebar modules hide and restore each sidebar module", async () =
       newTask: 'data-nav="new-task"',
       scheduled: 'data-nav="scheduled"',
       pluginMarket: 'data-nav="plugins"',
+      remoteComputers: 'data-nav="remote-computers"',
       pinnedSessions: 'data-sidebar-session-section="pinned"',
       sessions: 'data-sidebar-session-section="temporary"',
       sessionSort: 'data-action="session-sort"',
@@ -103,7 +105,7 @@ test("settings sidebar modules hide and restore each sidebar module", async () =
       [...html.matchAll(/data-sidebar-session-row="([^"]+)"/g)].map((match) => match[1]);
     const toggle = (html, label) =>
       html.match(new RegExp(`<button[^>]*role="switch"[^>]*aria-label="${label}"[^>]*>`))?.[0] ?? "";
-    const label = (id) => catalogs.en.settings.sidebarModule[id];
+    const label = (id) => id === "remoteComputers" ? lanEn.cloudTitle : catalogs.en.settings.sidebarModule[id];
 
     // Default: every module renders and every switch is on.
     const defaults = renderSidebar({});

@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.24.13",
+    date: "2026-12-17",
+    highlights: [
+      "Bağlı bilgisayarlardaki projelere göz atmak, mesajlaşmak ve dosyaları yönetmek için kenar çubuğundan uzak bilgisayarları açın.",
+      "MixAI, oturum boyunca doğrulanmış anahtarları yeniden kullanır ve istek sınırına ulaşıldığında yeniden denemeden önce sunucunun belirttiği süre kadar bekler.",
+    ],
+  },
+  {
     version: "0.24.8",
     date: "2026-12-02",
     highlights: ["MixAI hesabınızla oturum açın, yetkili sohbet grupları arasında geçiş yapın ve yeni MixAI masaüstü simgesini kullanın."],

@@ -343,6 +343,7 @@ export type SidebarModuleId =
   | "newTask"
   | "scheduled"
   | "pluginMarket"
+  | "remoteComputers"
   | "pinnedSessions"
   | "sessions"
   | "sessionSort"

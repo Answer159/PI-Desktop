@@ -4,8 +4,9 @@ import { useUpdateState } from "../hooks/use-update-state";
 import { api } from "../lib/api";
 import { usePluginBrowseState } from "../features/plugins/browse-state";
 import { useAppStore } from "../stores/app-store";
-import { IconClock, IconNewSession, IconPlug, IconSettings } from "./icons";
-import { cx, TooltipButton } from "./ui";
+import { useRemoteComputers } from "../features/lan-webui/use-remote-computers";
+import { IconMonitor, IconClock, IconNewSession, IconPlug, IconSettings } from "./icons";
+import { Button, cx, TooltipButton } from "./ui";
 
 /**
  * The sidebar's primary destinations, above the session lists: start a new
@@ -29,6 +30,8 @@ export function SidebarPrimaryNav({
     (s) => s.settings?.scheduledTasksEnabled !== false,
   );
   const modules = useAppStore((s) => s.settings?.sidebarModules);
+  const remote = useRemoteComputers();
+  const showRemote = sidebarModuleVisible(modules, "remoteComputers");
   const showNewTask = sidebarModuleVisible(modules, "newTask");
   const showScheduled =
     scheduledTasksEnabled && sidebarModuleVisible(modules, "scheduled");
@@ -38,7 +41,7 @@ export function SidebarPrimaryNav({
     setPage("plugins");
   };
 
-  if (!showNewTask && !showScheduled && !showPluginMarket) return null;
+  if (!showNewTask && !showScheduled && !showPluginMarket && !showRemote) return null;
 
   return (
     <nav className="sidebar-primary-nav" aria-label={t("nav.primary")}>
@@ -91,6 +94,22 @@ export function SidebarPrimaryNav({
           <IconPlug size={15} aria-hidden />
           <span className="sidebar-primary-label">{t("nav.pluginMarket")}</span>
         </button>
+      )}
+      {showRemote && (
+        <Button
+          variant="ghost"
+          type="button"
+          className="sidebar-primary-item"
+          data-nav="remote-computers"
+          disabled={remote.opening}
+          onClick={() => {
+            onBeforeNavigate?.();
+            void remote.open();
+          }}
+        >
+          <IconMonitor size={15} aria-hidden />
+          <span className="sidebar-primary-label">{t("lan:cloudTitle")}</span>
+        </Button>
       )}
     </nav>
   );

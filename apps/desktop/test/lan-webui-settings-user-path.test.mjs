@@ -30,6 +30,7 @@ const admin = "pi-desktop/lan-webui/admin";
 const changed = "pi-desktop/lan-webui/changed";
 const listeners = new Set();
 const writes = [];
+let launches = 0;
 const copied = [];
 const view = {
   enabled: false, running: false, origin: null, address: null, port: null, code: null, devices: [], error: null,
@@ -49,6 +50,11 @@ window.piDesktop = {
     return () => listeners.delete(listener);
   },
   async invoke(channel, action) {
+    if (channel === "pi-desktop/remote-computers/open") {
+      launches++;
+      check(action === undefined, "no URL or credential from the renderer");
+      return { ok: true, data: null };
+    }
     if (channel !== admin) return { ok: true, data: null };
     if (action.kind === "state") {
       if (++stateReads <= 2) throw new Error("Desktop temporarily unavailable");
@@ -126,6 +132,9 @@ window.lanSettingsProbe = async () => {
   if (!import.meta.env.DEV) {
     await wait(() => q(".settings-card-block"), "System settings");
     await wait(() => section() && toggle(), "release settings offer the opt-in LAN listener");
+    click(button("Open remote computers"));
+    await wait(() => launches === 1, "launch without binding this computer");
+    check(writes.length === 0, "opening the controller never binds this device");
     rootNode.unmount();
     return { visible: true };
   }

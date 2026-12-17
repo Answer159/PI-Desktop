@@ -204,6 +204,7 @@
 }
 
 .sidebar-primary-item {
+  justify-content: flex-start;
   display: flex;
   min-width: 0;
   height: 32px;

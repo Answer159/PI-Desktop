@@ -21,11 +21,13 @@ type ErrorKind = "network" | "protocol" | "rejected" | "expired" | "challenge";
 export class MixaiError extends Error {
   readonly kind: ErrorKind;
   readonly status?: number;
+  readonly retryAt?: number;
 
-  constructor(kind: ErrorKind, status?: number) {
+  constructor(kind: ErrorKind, status?: number, retryAt?: number) {
     super(`MixAI ${kind}${status ? ` (HTTP ${status})` : ""}`);
     this.kind = kind;
     this.status = status;
+    this.retryAt = retryAt;
   }
 }
 
@@ -39,10 +41,15 @@ type RequestOptions = {
   relay?: boolean;
 };
 
-export function createMixaiClient(fetchImpl: typeof fetch, language: () => string) {
+export function createMixaiClient(fetchImpl: typeof fetch, language: () => string, now: () => number = Date.now) {
+  const cooldowns = new Map<string, number>();
   return async (path: string, options: RequestOptions = {}) => {
     const url = new URL(path, MIXAI_ORIGIN);
     if (url.origin !== MIXAI_ORIGIN || url.username || url.password) throw new MixaiError("protocol");
+    const scope = url.pathname.replace(/^\/api\/token\/\d+\/key$/, "/api/token/:id/key");
+    const retryAt = cooldowns.get(scope);
+    if (retryAt !== undefined && now() < retryAt) throw new MixaiError("rejected", 429, retryAt);
+    cooldowns.delete(scope);
     const headers = new Headers({ Accept: "application/json", "Accept-Language": language() });
     if (options.access) headers.set("Authorization", `Bearer ${options.access}`);
     if (options.refresh) {
@@ -63,6 +70,14 @@ export function createMixaiClient(fetchImpl: typeof fetch, language: () => strin
     }
     if (!response.ok) {
       await response.body?.cancel();
+      if (response.status === 429) {
+        const value = response.headers.get("Retry-After")?.trim() ?? "";
+        const current = now();
+        const until = /^\d+$/.test(value) ? current + Number(value) * 1000 : Date.parse(value);
+        const retryAt = Number.isSafeInteger(until) && until > current ? until : current + 60_000;
+        cooldowns.set(scope, retryAt);
+        throw new MixaiError("rejected", 429, retryAt);
+      }
       throw new MixaiError(response.status >= 500 ? "network" : "rejected", response.status);
     }
     let payload: JsonObject;

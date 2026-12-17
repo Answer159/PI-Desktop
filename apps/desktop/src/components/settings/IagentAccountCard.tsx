@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { MIXAI_REGISTRATION_URL, type IagentStatus, type MixaiLoginError } from "@pi-desktop/shared";
 import { SettingsCard, SettingsRow } from "../../features/settings/primitives";
 import { api } from "../../lib/api";
+import { NewApiWebsite } from "./NewApiWebsite";
 import { Button, Field, Input, PasswordInput } from "../ui";
 
 const loginErrorLabel: Record<MixaiLoginError, string> = {
@@ -74,6 +75,7 @@ export function IagentAccountCard() {
   const lastSync = status?.syncedAt && new Intl.DateTimeFormat(i18n.resolvedLanguage, { timeStyle: "short" }).format(status.syncedAt);
   return (
     <SettingsCard title={t("settings.iagent.title")} caption={t("settings.iagent.caption")}>
+      <NewApiWebsite />
       {connected ? (
         <>
           <SettingsRow title={connected.email} detail={

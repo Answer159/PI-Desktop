@@ -3,12 +3,14 @@ import {
   ErrorCodes,
   inferEndpointProfile,
   normalizeApiStyle,
+  type ProviderPublic,
   type ModelBinding,
   type ModelInfo,
   type ProviderReorderInput,
   type OAuthRespondInput,
 } from "@pi-desktop/shared";
 import { OAUTH_AUTH_KIND, type VendorOAuth } from "../oauth";
+import { publishedMediaModels } from "../services/media-model";
 import { probeProviderEndpoint } from "../model-discovery";
 import {
   probeDiscoveryCandidates,
@@ -349,11 +351,21 @@ export function registerProviderIpc({
             apiKey?: string;
             apiStyle?: string;
             headers?: Record<string, string>;
-            source?: "cache" | "refresh";
+            source?: "cache" | "refresh" | "images";
           },
     ) => {
       if (!host) throw new Error("host unavailable");
       const req = typeof input === "string" ? { providerId: input } : input ?? {};
+      if (req.source === "images") {
+        // Only the saved endpoint, headers and credential may participate in background discovery.
+        const id = req.providerId;
+        if (!id || isManagedRelayProvider(id)) return [];
+        const { provider } = await host.call<{ provider?: ProviderPublic }>("providers.get", { id });
+        if (!provider?.enabled || provider.id !== id || provider.authKind === "oauth" || !provider.baseUrl) return [];
+        const secret = provider.authKind === "none" ? undefined
+          : (await host.call<{ value?: string }>("providers.getSecret", { id })).value;
+        return publishedMediaModels(provider, "image", secret, AbortSignal.timeout(12000));
+      }
       if (req.providerId && isManagedRelayProvider(req.providerId) && iagent) {
         return { models: iagent.modelChoices(req.providerId), source: "catalog" };
       }

@@ -88,6 +88,7 @@ import {
   sidebarResetWidth,
 } from "../lib/sidebar-resize";
 import { BrandLogo } from "./BrandLogo";
+import { MixaiHomeAccount } from "./settings/IagentAccountCard";
 import { SidebarFooter, SidebarPrimaryNav } from "./SidebarNavigation";
 import {
   WorktreeBadge,
@@ -2783,6 +2784,7 @@ export function Sidebar({
           </>
         ) : null}
 
+        <MixaiHomeAccount />
         <SidebarFooter />
       </div>
       {renderFloatingMenu()}

@@ -63,6 +63,8 @@ export type UpdateState = {
   automaticSupported: boolean;
   /** Manual-mode banner is shown once for each discovered version. */
   manualReminder?: boolean;
+  /** Startup found a stable update. Wait for a user action before downloading. */
+  startupPrompt?: boolean;
   status: UpdateStatus;
   currentVersion: string;
   availableVersion?: string;

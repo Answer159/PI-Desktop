@@ -75,7 +75,6 @@ function createRelocatedUpdater(
 
 export const RELEASES_URL = `https://github.com/${DESKTOP_RELEASE_REPO}/releases/latest`;
 
-const AUTO_CHECK_INITIAL_DELAY_MS = 15_000;
 const AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 /** Auto-check wait. Chromium's GitHub hang is ~60s; do not pin UI on that. */
 export const AUTO_CHECK_TIMEOUT_MS = 8_000;
@@ -145,7 +144,8 @@ export class AppUpdaterController {
     cancel: () => void;
   };
   private manualRequested = false;
-  private initialTimer: NodeJS.Timeout | null = null;
+  private startupCheck = false;
+  private promptedVersion?: string;
   private intervalTimer: NodeJS.Timeout | null = null;
   private listenersAttached = false;
   /**
@@ -355,8 +355,9 @@ export class AppUpdaterController {
     const dismissed =
       this.state.availableVersion !== undefined &&
       this.dismissedVersion === this.state.availableVersion;
-    this.autoUpdater.autoDownload = mode === "in-app" && !dismissed;
-    this.autoUpdater.autoInstallOnAppQuit = mode === "in-app" && !dismissed;
+    const awaitingChoice = !!this.promptedVersion && this.state.availableVersion === this.promptedVersion;
+    this.autoUpdater.autoDownload = mode === "in-app" && !dismissed && !awaitingChoice;
+    this.autoUpdater.autoInstallOnAppQuit = mode === "in-app" && !dismissed && !awaitingChoice;
     if (!preferenceChanged) return;
 
     const patch: Partial<UpdateState> = {
@@ -490,7 +491,7 @@ export class AppUpdaterController {
     };
 
     this.autoUpdater.on("checking-for-update", () => {
-      this.setState({ status: "checking", error: undefined });
+      this.setState({ status: "checking", startupPrompt: false, error: undefined });
     });
     this.autoUpdater.on("update-available", (info: UpdateInfo) => {
       // A newly discovered version supersedes any earlier dismissal.
@@ -499,16 +500,20 @@ export class AppUpdaterController {
         void this.persistDismissedVersionInOrder(null);
       }
       const dismissed = this.dismissedVersion === info.version;
-      const automatic = this.state.mode === "in-app" && !dismissed;
+      const startupPrompt = this.startupCheck && !dismissed;
+      this.startupCheck = false;
+      if (startupPrompt) this.promptedVersion = info.version;
+      const automatic = this.state.mode === "in-app" && !dismissed && this.promptedVersion !== info.version;
       this.autoUpdater.autoDownload = automatic;
       this.autoUpdater.autoInstallOnAppQuit = automatic;
       this.setState({
+        startupPrompt,
         status: automatic ? "downloading" : "available",
         availableVersion: info.version,
         releaseNotes: this.notesFor(info.version),
         progressPercent: automatic ? 0 : undefined,
         dismissed,
-        manualReminder: automatic
+        manualReminder: automatic || startupPrompt || this.state.mode !== "manual"
           ? false
           : this.manualReminderFor(info.version),
       });
@@ -543,8 +548,9 @@ export class AppUpdaterController {
       const dismissed = this.dismissedVersion === info.version;
       const automatic = this.state.mode === "in-app" && !dismissed;
       this.activeDownloadCancellation = undefined;
-      this.autoUpdater.autoInstallOnAppQuit = automatic;
+      this.autoUpdater.autoInstallOnAppQuit = automatic && this.promptedVersion !== info.version;
       this.setState({
+        startupPrompt: false,
         status: automatic ? "downloaded" : "available",
         availableVersion: info.version,
         releaseNotes: this.notesFor(info.version),
@@ -596,7 +602,7 @@ export class AppUpdaterController {
   }
 
   /** User- or schedule-triggered check. Resolves with the settled state. */
-  async check(options: { manual?: boolean } = {}): Promise<UpdateState> {
+  async check(options: { manual?: boolean; startup?: boolean } = {}): Promise<UpdateState> {
     await this.ensureSettingsLoaded();
     if (this.state.mode === "disabled") {
       throw new Error("updates are disabled in development builds");
@@ -609,6 +615,7 @@ export class AppUpdaterController {
       return this.state;
     }
     this.manualRequested = Boolean(options.manual);
+    this.startupCheck = options.startup === true;
     const timeoutMs = this.manualRequested
       ? MANUAL_CHECK_TIMEOUT_MS
       : AUTO_CHECK_TIMEOUT_MS;
@@ -655,7 +662,17 @@ export class AppUpdaterController {
     if (this.state.status === "downloading" || this.state.status === "downloaded") {
       return this.state;
     }
-    await this.autoUpdater.downloadUpdate();
+    if (this.state.status !== "available" || !this.state.availableVersion || this.state.dismissed) {
+      throw new Error("no available update to download");
+    }
+    this.manualRequested = true;
+    this.setState({ status: "downloading", startupPrompt: false, progressPercent: 0 });
+    try {
+      await this.autoUpdater.downloadUpdate();
+    } catch (error) {
+      this.setState({ status: "error", error: "update download failed", manual: true });
+      throw error;
+    }
     return this.state;
   }
 
@@ -695,7 +712,7 @@ export class AppUpdaterController {
 
   /**
    * Schedule background GitHub feed checks. Never await this from boot: the
-   * first check is delayed and time-bounded so a hung feed cannot block the
+   * first check is asynchronous and time-bounded so a hung feed cannot block the
    * first window or pin the updater on `checking`.
    */
   startAutoCheck() {
@@ -703,9 +720,7 @@ export class AppUpdaterController {
     this.autoCheckStarted = true;
     void this.ensureSettingsLoaded().then(() => {
       if (this.disposed || this.state.mode === "disabled") return;
-      this.initialTimer = setTimeout(() => {
-        void this.check().catch(() => undefined);
-      }, AUTO_CHECK_INITIAL_DELAY_MS);
+      void this.check({ startup: true }).catch(() => undefined);
       this.intervalTimer = setInterval(() => {
         void this.check().catch(() => undefined);
       }, AUTO_CHECK_INTERVAL_MS);
@@ -714,9 +729,7 @@ export class AppUpdaterController {
 
   dispose() {
     this.disposed = true;
-    if (this.initialTimer) clearTimeout(this.initialTimer);
     if (this.intervalTimer) clearInterval(this.intervalTimer);
-    this.initialTimer = null;
     this.intervalTimer = null;
   }
 }

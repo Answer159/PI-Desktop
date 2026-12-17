@@ -5,8 +5,14 @@ subscriptions use the current conversation model with the Responses image
 tool. Codex subscriptions use their dedicated images route. Compatible
 providers can use a configured GPT Image endpoint on the same account.
 MixAI lists models advertising `image-generation` under their own account
-keys. A custom image binding takes precedence over a pinned MixAI choice,
-followed by automatic selection for MixAI chats. The existing account image
+keys. One selector combines those options with signed-in accounts, manually
+marked endpoints, saved image models and live provider metadata. Returning
+to Automatic clears both pins. Choosing either kind clears the other.
+Old profiles with both pins retain the effective custom binding until edited.
+Automatic tries the chat service first, then other enabled services and
+a synchronized MixAI image route. Discovery never starts an image job.
+A local endpoint discovered outside the saved chat list must advertise its
+image capability again at dispatch. The existing account image
 setting uses a negative group ID for a MixAI token and a positive group ID
 for a legacy iAgent group. Only account ID, token reference and model are
 saved. Before sending an approved operation, Desktop verifies key status

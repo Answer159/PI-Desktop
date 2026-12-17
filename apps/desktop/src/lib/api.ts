@@ -999,6 +999,8 @@ export const api = {
     invoke<IagentStatus>(IPC.invoke.iagentConfirm, { challengeId, code }),
   iagentLogout: () => invoke<IagentStatus>(IPC.invoke.iagentLogout),
   iagentRefresh: () => invoke<IagentStatus>(IPC.invoke.iagentRefresh),
+  listImageModels: (providerId: string) =>
+    invoke<string[]>(IPC.invoke.providersListModels, { providerId, source: "images" }),
   iagentSetImageModel: (accountId: number, choice: Pick<IagentImageSelection, "groupId" | "model"> | null) =>
     invoke<IagentImageSelection | null>(IPC.invoke.iagentSetImageModel, { accountId, choice }),
   onIagentChanged: (listener: (update: IagentUpdate) => void) => {

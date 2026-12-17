@@ -19,7 +19,13 @@ test("configure, batch generate, edit a result, replace binding, clear; files su
   const dataDir = await mkdtemp(join(tmpdir(), "pi-images-test-"));
   t.after(() => rm(dataDir, { recursive: true, force: true }));
   const requests = [];
+  let published = true;
   const server = createServer(async (request, response) => {
+    if (request.url === "/v1/models") {
+      response.setHeader("Content-Type", "application/json");
+      response.end(JSON.stringify({ data: published ? [{ id: "studio", supported_endpoint_types: ["image-generation"] }] : [] }));
+      return;
+    }
     let body = "";
     for await (const chunk of request) body += chunk.toString("latin1");
     requests.push({ url: request.url, body, authorization: request.headers.authorization });
@@ -45,7 +51,7 @@ test("configure, batch generate, edit a result, replace binding, clear; files su
             enabled: true,
             authKind: "api_key_and_base_url",
             models: [{ id: "image-one" }, { id: "image-two" }, { id: "gpt-image-2" }],
-            baseUrl: `http://127.0.0.1:${server.address().port}`,
+            baseUrl: `http://127.0.0.1:${server.address().port}/v1`,
           },
         };
       if (method === "providers.getSecret") return { value: "fixture-key" };
@@ -102,6 +108,11 @@ test("configure, batch generate, edit a result, replace binding, clear; files su
   assert.equal(automatic.ok, true);
   assert.equal(JSON.parse(requests.at(-1).body).model, "gpt-image-2");
   assert.equal(requests.length, 7);
+  settings.defaultProviderId = "chat-provider";
+  options.listImageProviders = async () => [(await host.call("providers.get")).provider];
+  settings.imageGenerationModels = [{ providerId: "image-provider", modelId: "image-two" }];
+  assert.equal((await call({ items: [{ prompt: "fallback" }] })).ok, true);
+  assert.equal(JSON.parse(requests.at(-1).body).model, "image-two");
   settings.iagentImageGeneration = { accountId: 1, groupId: -43, model: "photo" };
   options.resolveMedia = async () => assert.fail("the automatic route must not replace a pinned key");
   options.resolveDefault = async (_, choice) => ({
@@ -112,6 +123,14 @@ test("configure, batch generate, edit a result, replace binding, clear; files su
   assert.equal((await call({ items: [{ prompt: "pinned" }] })).ok, true);
   assert.equal(JSON.parse(requests.at(-1).body).model, "photo");
   assert.equal(requests.at(-1).authorization, "Bearer art-key");
+  settings.imageGeneration = { providerId: "image-provider", modelId: "studio" };
+  assert.equal((await call({ items: [{ prompt: "live" }] })).ok, true);
+  assert.equal(JSON.parse(requests.at(-1).body).model, "studio");
+  const count = requests.length;
+  published = false;
+  assert.equal((await call({ items: [{ prompt: "revoked" }] })).errorCode, "IMAGE_MODEL_UNAVAILABLE");
+  assert.equal(requests.length, count);
+
 });
 
 test("edit inputs reject outside paths, traversal and non-image files", async (t) => {

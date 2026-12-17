@@ -45,7 +45,10 @@ const [
   loadStyles(),
   read("../package.json"),
   read("../../../scripts/build-desktop-release.mjs"),
-  read("../../../.github/workflows/release.yml"),
+  read("../../../.github/workflows/release.yml").catch(error => {
+    if (error.code !== "ENOENT") throw error;
+    return null;
+  }),
   read("../../../packages/i18n/src/locales/en/index.ts"),
   read("../../../packages/i18n/src/locales/zh-CN/index.ts"),
   read("../../../packages/shared/src/changelog.ts"),
@@ -332,8 +335,15 @@ test("packaging exposes only the desktop installers in GitHub Releases", async (
     /shell:\s*process\.platform === "win32"/,
     "Windows must launch the pnpm.cmd shim through a shell",
   );
-  assert.match(releaseWorkflowSource, /body_path: desktop-release-notes\.md/);
-  assert.match(releaseWorkflowSource, /files: \|\n\s+dist\/PI-Desktop-Setup-\*\.exe\n\s+dist\/PI-Desktop-\*-arm64\.dmg\n\s+dist\/PI-Desktop-\*-x64\.dmg\n\s+body_path:/);
+  if (releaseWorkflowSource === null) {
+    // Direct releases use the installer checksum format defined by the release-notes script.
+    const notes = await read("../../../scripts/write-desktop-release-notes.mjs");
+    assert.match(notes, /pi-desktop-installers:/);
+    assert.match(notes, /createHash\("sha512"\)/);
+  } else {
+    assert.match(releaseWorkflowSource, /body_path: desktop-release-notes\.md/);
+    assert.match(releaseWorkflowSource, /files: \|\n\s+dist\/PI-Desktop-Setup-\*\.exe\n\s+dist\/PI-Desktop-\*-arm64\.dmg\n\s+dist\/PI-Desktop-\*-x64\.dmg\n\s+body_path:/);
+  }
 });
 
 test("shared shipped-locale changelog is the in-app notes source of truth", () => {

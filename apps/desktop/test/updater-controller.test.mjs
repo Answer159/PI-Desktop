@@ -153,3 +153,45 @@ test("a restored dismissal blocks that release and a newer release resumes autom
   assert.deepEqual(persisted, [null]);
   controller.dispose();
 });
+
+test("startup checks once and waits for approval, even in automatic mode", { timeout: 5000 }, async t => {
+  const updater = new FakeUpdater();
+  const { controller } = createController({ updater, platform: "win32", distribution: "installed" });
+  t.after(() => controller.dispose());
+  const check = t.mock.method(updater, "checkForUpdates");
+  const download = t.mock.method(updater, "downloadUpdate");
+  const available = new Promise(resolve => updater.once("update-available", resolve));
+  controller.startAutoCheck();
+  controller.startAutoCheck();
+  await available;
+  assert.equal(check.mock.callCount(), 1);
+  assert.equal(controller.getState().startupPrompt, true);
+  assert.equal(controller.getState().status, "available");
+  assert.deepEqual(updater.downloadStarts, []);
+  assert.equal(updater.autoInstallOnAppQuit, false);
+  await controller.check();
+  assert.equal(controller.getState().startupPrompt, false);
+  assert.deepEqual(updater.downloadStarts, []);
+  await controller.download();
+  assert.equal(download.mock.callCount(), 1);
+  updater.emit("update-downloaded", { version: updater.nextVersion });
+  assert.equal(controller.getState().status, "downloaded");
+  assert.equal(updater.autoInstallOnAppQuit, false);
+});
+
+test("startup never prompts for ignored releases, the current version or an offline feed", async t => {
+  for (const scenario of ["ignored", "current", "offline"]) {
+    const updater = new FakeUpdater();
+    if (scenario !== "ignored") updater.checkForUpdates = async () => {
+      updater.emit("checking-for-update");
+      if (scenario === "current") updater.emit("update-not-available");
+      else updater.emit("error", new Error("offline"));
+    };
+    const { controller } = createController({ updater, settings: { updateDismissedVersion: updater.nextVersion } });
+    t.after(() => controller.dispose());
+    await controller.check({ startup: true });
+    assert.equal(controller.getState().startupPrompt, false);
+    assert.equal(controller.getState().manual, false);
+    assert.deepEqual(updater.downloadStarts, []);
+  }
+});

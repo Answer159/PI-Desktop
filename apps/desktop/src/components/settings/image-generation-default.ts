@@ -1,25 +1,9 @@
-/**
- * Keeping the app's default image model across a provider save.
- *
- * `settings.imageGeneration` is the app default the Composer reads, while
- * `settings.imageGenerationModels` only lists the candidates the picker offers.
- * Saving a provider may extend that list, but adding one must not take over the
- * default: the chat default's rule applies here too — the stored choice
- * survives while a configured provider can actually run it, and only an
- * unrunnable or explicitly deselected one is replaced.
- *
- * "Can run it" is one rule everywhere: this file, the picker row
- * (`ImageGenerationModelRow.tsx`) and the runtime
- * (`electron/main/services/image-generation-service.ts`) all require an
- * enabled provider with a base URL, a usable credential and a model that
- * provider serves — either one it configures, or the image model a signed-in
- * vendor account answers with (see `imageModelOfferedByProvider`). A binding
- * that only looks present — disabled provider, missing credential, or a model
- * id the provider does not serve — fails at send time, so it must never be
- * kept as the default either.
+/** Image candidates and the explicit generation route have separate lifecycles.
+ * Discovery and provider edits must never pin a different billing account.
  */
 import {
   MAX_IMAGE_GENERATION_MODELS,
+  knownImageModel,
   imageGenerationBindings,
   imageModelOfferedByProvider,
   vendorAccountImageCandidates,
@@ -76,12 +60,19 @@ export function imageGenerationPickerCandidates(
   stored: readonly ImageGenerationBinding[] | null | undefined,
   active: ImageGenerationBinding | null | undefined,
   providers: readonly ImageProviderFacts[],
+  discovered: readonly ImageGenerationBinding[] = [],
 ): ImageGenerationBinding[] {
   const configured = Array.isArray(stored)
     ? imageGenerationBindings(stored, null)
     : imageGenerationBindings(undefined, active);
+  const local = providers.flatMap(provider => {
+    const providerId = provider.id;
+    if (!providerId || provider.authKind === "oauth" || provider.managedBy === "iagent") return [];
+    return (provider.models ?? []).filter(model => knownImageModel(model.id))
+      .map(model => ({ providerId, modelId: model.id }));
+  });
   return imageGenerationBindings(
-    [...configured, ...vendorAccountImageCandidates(providers)],
+    [...configured, ...vendorAccountImageCandidates(providers), ...local, ...discovered],
     null,
   );
 }
@@ -132,18 +123,8 @@ function cappedImageGenerationCandidates(
   return [...head, candidates[activeIndex]];
 }
 
-/**
- * The candidate list and active default a saved provider should leave behind.
- *
- * The saved provider's selection replaces its own earlier candidates, while the
- * candidates of other providers stay listed — minus the rows whose provider no
- * The active default moves only when explicitly deselected or no longer runnable,
- * and then to the first candidate that is, so a newly added provider claims the
- * default exactly when nothing else can hold it. Clearing every image model on
- * the provider that holds the default leaves it unchecked instead: another
- * provider's candidate stays available, but it is not checked automatically.
- * When nothing can run, the default stays empty rather than naming a binding
- * that would fail on the next request.
+/** A provider save updates its candidates without changing an unrelated pin.
+ * A live endpoint may publish an image model absent from its saved chat list.
  */
 export function planImageGenerationDefaults(
   current: ImageGenerationDefaultDraft,
@@ -152,19 +133,19 @@ export function planImageGenerationDefaults(
   providers: readonly ProviderPublic[],
   removedDefaultModel = false,
 ): ImageGenerationDefaultPlan {
-  const existing = imageGenerationBindings(
-    current.imageGenerationModels,
-    current.imageGeneration,
-  );
+  const existing = imageGenerationBindings(current.imageGenerationModels,
+    current.imageGenerationModels == null ? current.imageGeneration : null);
   const selected = [...new Set(selectedModelIds)].map((modelId) => ({
     providerId: savedProviderId,
     modelId,
   }));
   const previous = current.imageGeneration ?? null;
-  const active = previous?.providerId === savedProviderId &&
-    !selected.some((binding) => sameComposerModelId(binding.modelId, previous.modelId))
-    ? null
-    : previous;
+  const owner = previous && providers.find(provider => provider.id === previous.providerId);
+  const unmarked = previous && owner && previous.providerId === savedProviderId &&
+    (imageModelOfferedByProvider(owner, previous.modelId) || current.imageGenerationModels?.some(row =>
+      row.providerId === savedProviderId && sameComposerModelId(row.modelId, previous.modelId))) &&
+    !selected.some(row => sameComposerModelId(row.modelId, previous.modelId));
+  const active = owner && !removedDefaultModel && !unmarked ? previous : null;
   const imageGenerationModels = cappedImageGenerationCandidates(
     [...existing.filter((binding) => binding.providerId !== savedProviderId), ...selected]
       .filter((binding) =>
@@ -172,15 +153,5 @@ export function planImageGenerationDefaults(
       ),
     active,
   );
-  const fallback = imageGenerationModels.find((binding) =>
-    resolvesImageGenerationDefault(binding, providers)
-  ) ?? null;
-  const clearedActiveProvider =
-    selected.length === 0 && previous?.providerId === savedProviderId;
-  return {
-    imageGenerationModels,
-    imageGeneration: removedDefaultModel || clearedActiveProvider
-      ? null
-      : resolvesImageGenerationDefault(active, providers) ? active : fallback,
-  };
+  return { imageGenerationModels, imageGeneration: active };
 }

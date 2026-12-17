@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.24.15",
+    date: "2026-12-18",
+    highlights: [
+      "홈 사이드바에서 MixAI 로그인, 모델 동기화 및 로그아웃을 할 수 있습니다. 로컬 서비스는 로그인 없이 사용 가능합니다.",
+      "MixAI, 지원되는 구독 및 사용자 지정 제공업체의 이미지 모델을 한 목록에서 자동 또는 직접 선택하세요.",
+      "시작 시 업데이트를 확인하고 새 버전을 다운로드하기 전에 알립니다.",
+    ],
+  },
+  {
     version: "0.24.14",
     date: "2026-12-17",
     highlights: [

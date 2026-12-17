@@ -210,12 +210,25 @@ export const CODEX_IMAGE_MODEL_IDS = ["gpt-image-2.5", "gpt-image-2"];
 /** The provider fields the image rules read; anything else is ignored. */
 export type ImageProviderFacts = {
   id?: string;
+  baseUrl?: string;
+  defaultModelId?: string;
+  managedBy?: string;
   vendorKey?: string;
   authKind?: string;
   /** True only once the vendor-account credential is actually stored. */
   hasOauth?: boolean;
   models?: readonly { id: string }[];
 };
+
+/** Recognize generation endpoints, never an image-input capability alone. */
+export function knownImageModel(id: string) {
+  return /(?:^|\/)(?:(?:gpt-image|dall-e|grok-imagine-image|imagen|qwen-image|flux)(?:[-.][\w.-]+)?|gemini-[\w.-]*-image(?:-[\w.-]+)?)$/i.test(id);
+}
+
+export function usesResponsesImages(provider: ImageProviderFacts) {
+  return provider.authKind === "oauth" && provider.hasOauth === true &&
+    provider.vendorKey === "openai" && provider.baseUrl?.replace(/\/+$/, "") === "https://api.openai.com/v1";
+}
 
 /**
  * Image model ids this provider offers beyond the models it configures.
@@ -224,6 +237,10 @@ export type ImageProviderFacts = {
  * fails at send time, so it must not offer a choice either.
  */
 export function vendorAccountImageModelIds(provider: ImageProviderFacts): string[] {
+  if (usesResponsesImages(provider)) {
+    const model = provider.defaultModelId || provider.models?.[0]?.id;
+    return model ? [model] : [];
+  }
   return provider.authKind === "oauth" &&
     provider.hasOauth === true &&
     provider.vendorKey === CODEX_IMAGE_VENDOR_KEY

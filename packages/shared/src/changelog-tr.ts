@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.24.15",
+    date: "2026-12-18",
+    highlights: [
+      "Ana sayfanın kenar çubuğundan MixAI hesabına giriş yapın, modelleri eşitleyin veya çıkış yapın. Yerel hizmetler giriş gerektirmez.",
+      "MixAI, desteklenen abonelikler ve özel sağlayıcılar için görsel modellerini tek listeden otomatik veya elle seçin.",
+      "PI açılışta güncellemeleri denetler ve yeni sürümü indirmeden önce sorar.",
+    ],
+  },
+  {
     version: "0.24.14",
     date: "2026-12-17",
     highlights: [

@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.24.15",
+    date: "2026-12-18",
+    highlights: [
+      "Accede a MixAI, sincroniza modelos o cierra sesión en la barra lateral. Los servicios locales funcionan sin iniciar sesión.",
+      "Elige automáticamente o selecciona un modelo de imagen de MixAI, suscripciones compatibles y proveedores propios en una sola lista.",
+      "PI busca actualizaciones al iniciar y pregunta antes de descargar una nueva versión.",
+    ],
+  },
+  {
     version: "0.24.14",
     date: "2026-12-17",
     highlights: [

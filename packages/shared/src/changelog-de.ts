@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.24.16",
+    date: "2026-12-18",
+    highlights: [
+      "Speichere eine Nachricht oder fertige Antwort mit einem Klick neben Kopieren im Projektspeicher. Andere Chats im selben Projekt können sie nutzen.",
+      "Das neue PI-Symbol zeigt ein eisblaues π auf dunkelblauem Grund.",
+    ],
+  },
+  {
     version: "0.24.15",
     date: "2026-12-18",
     highlights: [

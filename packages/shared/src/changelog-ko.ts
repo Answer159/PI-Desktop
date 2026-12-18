@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.24.16",
+    date: "2026-12-18",
+    highlights: [
+      "복사 버튼 옆에서 메시지나 완료된 답변을 한 번에 프로젝트 메모리에 저장하세요. 같은 프로젝트의 다른 대화에서도 사용할 수 있습니다.",
+      "PI 아이콘이 짙은 파란색 배경에 얼음빛 파란색 π가 있는 디자인으로 바뀌었습니다.",
+    ],
+  },
+  {
     version: "0.24.15",
     date: "2026-12-18",
     highlights: [

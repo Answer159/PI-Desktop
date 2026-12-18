@@ -24,6 +24,7 @@ import {
 } from "../../../components/icons";
 import { TooltipButton } from "../../../components/ui";
 import { userMessageMenuItems } from "./menu-items";
+import { ProjectMemoryButton } from "./ProjectMemoryButton";
 import { ActionSlotSide } from "./ActionBarSlots";
 import { slotMessage } from "../../../plugins/renderer-slots/slot-message";
 import { SessionMessageOrigin } from "./SessionMessageOrigin";
@@ -446,6 +447,9 @@ export const MessageRow = memo(function MessageRow({
               </div>
             ) : null}
             {hasAnswer ? <CopyButton text={message.content} label={copyLabel} /> : null}
+            {editableUserMessage ? (
+              <ProjectMemoryButton session={session} text={message.command || directories.text} />
+            ) : null}
             {editableUserMessage ? (
               <TooltipButton
                 className="copy-btn icon"

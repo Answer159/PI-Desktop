@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhCNEntries: ChangelogEntry[] = [
   {
+    version: "0.24.16",
+    date: "2026-12-18",
+    highlights: [
+      "点击复制按钮旁的「添加到项目记忆」，就能保存自己的消息或 AI 的完整回复，供同一项目的其他会话使用。",
+      "PI 的应用图标换成了深蓝底的冰蓝色 π。",
+    ],
+  },
+  {
     version: "0.24.15",
     date: "2026-12-18",
     highlights: [

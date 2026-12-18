@@ -1,6 +1,6 @@
 {
   "name": "@pi-desktop/desktop",
-  "version": "0.24.15",
+  "version": "0.24.16",
   "desktopName": "pi-desktop.desktop",
   "private": true,
   "description": "PI-Desktop Electron application",
@@ -230,7 +230,10 @@
         {
           "from": "resources/caddy/win32-${arch}",
           "to": ".",
-          "filter": ["caddy.exe", "Caddy-LICENSE.txt"]
+          "filter": [
+            "caddy.exe",
+            "Caddy-LICENSE.txt"
+          ]
         },
         {
           "from": "resources/app-update.yml",

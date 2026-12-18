@@ -37,6 +37,7 @@ import {
   reuseReferences,
 } from "../../../lib/transcript-summary";
 import { AssistantTurnBody } from "./AssistantTurnBody";
+import { ProjectMemoryButton } from "./ProjectMemoryButton";
 import { ActionSlotSide } from "./ActionBarSlots";
 import { EntryExtraStack } from "./EntryExtraStack";
 import { TurnChangesCard } from "./TurnChangesCard";
@@ -326,6 +327,7 @@ export const AssistantTurn = memo(function AssistantTurn({
             <MessageTimestamp createdAt={actionMessage.createdAt} />
             <ActionSlotSide slot="assistantAction" side="left" message={slotReply} />
             <CopyButton text={content} label={t("chat.copy")} />
+            <ProjectMemoryButton session={session} text={content} />
             {canEditMessages ? <TooltipButton
               className="copy-btn icon"
               tooltip={t("chat.forkResponse")}

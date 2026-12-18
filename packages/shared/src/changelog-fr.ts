@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.24.16",
+    date: "2026-12-18",
+    highlights: [
+      "À côté de Copier, enregistrez en un clic un message ou une réponse terminée dans la mémoire du projet pour les autres conversations du même projet.",
+      "La nouvelle icône de PI affiche un π bleu glacier sur fond bleu foncé.",
+    ],
+  },
+  {
     version: "0.24.15",
     date: "2026-12-18",
     highlights: [

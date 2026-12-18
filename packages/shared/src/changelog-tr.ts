@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.24.16",
+    date: "2026-12-18",
+    highlights: [
+      "Kopyala düğmesinin yanından mesajı veya tamamlanmış yanıtı tek tıkla proje belleğine kaydedin. Aynı projedeki diğer sohbetler de bu bilgiyi kullanabilir.",
+      "Yeni PI simgesinde koyu mavi zemin üzerinde buz mavisi bir π bulunur.",
+    ],
+  },
+  {
     version: "0.24.15",
     date: "2026-12-18",
     highlights: [

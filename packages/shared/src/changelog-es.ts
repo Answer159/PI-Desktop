@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.24.16",
+    date: "2026-12-18",
+    highlights: [
+      "Guarda un mensaje o una respuesta completa en la memoria del proyecto con un clic junto a Copiar. Los demás chats del proyecto podrán usarlo.",
+      "El nuevo icono de PI muestra una π azul hielo sobre fondo azul oscuro.",
+    ],
+  },
+  {
     version: "0.24.15",
     date: "2026-12-18",
     highlights: [

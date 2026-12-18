@@ -3,6 +3,7 @@ import { portalToBody } from "../lib/portal-visibility";
 import { useTranslation } from "react-i18next";
 import { useBlockingOverlay } from "../lib/blocking-overlay";
 import type { ProjectMemory, ProjectMemoryEntry } from "@pi-desktop/shared";
+import { entriesFromMemory } from "../lib/chat-project-memory";
 import { api } from "../lib/api";
 import { OverlayBackdrop, Button, Input, Textarea, TooltipButton } from "./ui";
 import { IconClose, IconPlus, IconSparkles, IconTrash } from "./icons";
@@ -12,13 +13,6 @@ function newEntry(): ProjectMemoryEntry {
     globalThis.crypto?.randomUUID?.() ??
     "memory-" + Date.now() + "-" + Math.random().toString(36).slice(2);
   return { id, title: "", content: "" };
-}
-
-function entriesFromMemory(memory: ProjectMemory): ProjectMemoryEntry[] {
-  if (memory.entries) return memory.entries;
-  return memory.content.trim()
-    ? [{ id: "legacy-project-memory", title: "", content: memory.content.trim() }]
-    : [];
 }
 
 function normalizeEntries(entries: ProjectMemoryEntry[]): ProjectMemoryEntry[] {

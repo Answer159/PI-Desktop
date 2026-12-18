@@ -1185,8 +1185,13 @@ folder/mixed-selection behavior. No system clipboard contents are changed.
   and save. 4) Start or continue a chat in the first project and verify the
   next runtime receives the saved entries as derived context. 5) Switch to the
   second project and start a chat. 6) Return to the first project and reopen
-  the editor.
-- **Expected**: The editor loads the saved cards after reopening. The first
+  the editor. 7) In the first project, use Add to project memory beside Copy
+  on a user message and a finished answer. Repeat one save and inspect the
+  cards in the project editor. Start a second chat in that project.
+- **Expected**: The two message cards appear once each alongside existing
+  notes and are available to the second chat. No action appears for a live
+  answer, a remote session, or a chat without a project.
+  The editor loads the saved cards after reopening. The first
   project's runtime receives their readable projection as a labelled
   user-context block; the second project's runtime does not. An existing
   legacy plain-text memory opens as one untitled card. Empty memory is valid,

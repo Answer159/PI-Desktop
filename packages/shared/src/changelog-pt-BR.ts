@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.24.16",
+    date: "2026-12-18",
+    highlights: [
+      "Salve uma mensagem ou resposta completa na memória do projeto com um clique ao lado de Copiar. Outras conversas do mesmo projeto podem usá-la.",
+      "O novo ícone do PI mostra um π azul-gelo sobre fundo azul-escuro.",
+    ],
+  },
+  {
     version: "0.24.15",
     date: "2026-12-18",
     highlights: [

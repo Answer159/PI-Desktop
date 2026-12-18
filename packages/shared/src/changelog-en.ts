@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.24.16",
+    date: "2026-12-18",
+    highlights: [
+      "Save a message or a finished reply to project memory with one click beside Copy. Other chats in the same project can use it.",
+      "Look for the new ice-blue π icon on a dark blue background.",
+    ],
+  },
+  {
     version: "0.24.15",
     date: "2026-12-18",
     highlights: [

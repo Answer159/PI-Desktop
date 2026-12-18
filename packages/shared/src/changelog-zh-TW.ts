@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.24.16",
+    date: "2026-12-18",
+    highlights: [
+      "點選複製按鈕旁的「加入專案記憶」，即可儲存自己的訊息或 AI 的完整回覆，供同一專案的其他對話使用。",
+      "PI 的應用程式圖示換成了深藍底的冰藍色 π。",
+    ],
+  },
+  {
     version: "0.24.15",
     date: "2026-12-18",
     highlights: [

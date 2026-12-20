@@ -642,7 +642,7 @@ for (const width of [390, 1280]) test(`authorized workspace at ${width}px create
     if (arrowX('First folder') !== arrowX('Alpha folder') || indent < 10 || indent > 16) throw Error('Folder disclosures do not align by depth');
     const selected = document.querySelector('.folder-row[aria-pressed=true]')?.textContent;
     const initialMode = document.querySelector('.folder-foot select');
-    if (initialMode.value !== 'auto') throw Error('Preauthorized device should default to Auto');
+    if (initialMode.value !== 'ask' || !initialMode.querySelector('option[value="read-only"]')) throw Error('Missing mobile approval choices');
     initialMode.value = 'accept-edits';
     await click('createFolderChat');
     await wait(() => location.hash === '#/s/s-new-1' && document.querySelector('.header-sub .scope'));

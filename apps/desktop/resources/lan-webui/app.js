@@ -436,7 +436,7 @@
   }
 
   function permissionSelect() {
-    const modes = state.me?.allowAuto === true ? ["auto", "ask", "accept-edits", "inherit"] : ["ask"];
+    const modes = state.me?.allowAuto === true ? ["ask", "read-only", "accept-edits", "auto", "inherit"] : ["ask"];
     return el("select", { "aria-label": t("permissions") }, modes.map(mode => el("option", { value: mode, text: t(`mode_${mode}`) })));
   }
 
@@ -997,7 +997,7 @@
       actions: [moreButton(title, [
         ...organizeActions("sessions", session),
         { icon: "more", label: t(state.showTools ? "hideTools" : "showTools"), run: () => { state.showTools = !state.showTools; render({ refresh: true }); } },
-        ...(canChat && !conversation.parentId ? [{ icon: "laptop", label: t("permissions"), run: () => companion.permissions(sessionId) }] : []),
+        ...(canChat && (!conversation.parentId || state.me?.allowAuto) ? [{ icon: "laptop", label: t("permissions"), run: () => companion.permissions(sessionId) }] : []),
       ])],
     });
     const jump = el("button", {

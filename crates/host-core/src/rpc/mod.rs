@@ -4491,6 +4491,9 @@ async fn handle_request(
                             remote_workspace.is_some(),
                         )
                     };
+                    let sensitive_edit = effective_pm == "accept-edits"
+                        && matches!(p.tool_name.as_str(), "Edit" | "Write")
+                        && !crate::permissions::ordinary_project_edit(p.args.get("path").and_then(Value::as_str), ws.as_deref());
                     let external_path_permission = if remote_workspace.is_some() {
                         remote_tools::requires_external_permission(
                             ws.as_deref(),
@@ -4524,7 +4527,7 @@ async fn handle_request(
                                 session_id: &p.session_id,
                                 tool_name: &p.tool_name,
                                 mode: authorization.permission_mode(),
-                                permission_mode: &effective_pm,
+                                permission_mode: if sensitive_edit { "ask" } else { &effective_pm },
                                 session_grants: &st.session_grants,
                                 declared_risk: p.declared_risk.as_deref(),
                                 requires_external_path_permission: external_path_permission,

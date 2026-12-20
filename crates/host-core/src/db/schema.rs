@@ -99,7 +99,7 @@ CREATE TABLE sessions (
                 CHECK (thinking_level IN ('off', 'minimal', 'low', 'medium',
                                           'high', 'xhigh', 'max', 'omit')),
   permission_mode TEXT NOT NULL DEFAULT 'inherit'
-                CHECK (permission_mode IN ('inherit', 'ask', 'accept-edits', 'auto')),
+                CHECK (permission_mode IN ('inherit', 'ask', 'accept-edits', 'auto', 'read-only')),
   fast_mode   INTEGER NOT NULL DEFAULT 0 CHECK (fast_mode IN (0, 1)),
   -- Definition snapshot of a custom or staged mode (schema v29); NULL for
   -- builtin modes configured without one.

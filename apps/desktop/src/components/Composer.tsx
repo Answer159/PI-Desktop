@@ -355,10 +355,13 @@ export function Composer({
     : isPermissionMode(draftConfiguration?.permissionMode)
       ? draftConfiguration.permissionMode
       : "inherit";
-  const effectivePermissionMode: Exclude<PermissionMode, "inherit"> =
+  const resolvedPermissionMode: Exclude<PermissionMode, "inherit"> =
     sessionPermissionMode === "inherit"
       ? (globalPermissionMode as Exclude<PermissionMode, "inherit">)
       : sessionPermissionMode;
+  const legacyReadOnly = useSyncExternalStore(subscribeAgent, () =>
+    !!external && externalOptions(external, activeSessionId, localWorkspacePath).access === "read-only");
+  const effectivePermissionMode = legacyReadOnly ? "read-only" : resolvedPermissionMode;
   const composerPermissionMode: Exclude<PermissionMode, "inherit"> =
     mode === "goal" ? "auto" : effectivePermissionMode;
   const recentModels = useAppStore((s) => s.recentModels);
@@ -518,8 +521,7 @@ export function Composer({
       }
     },
   });
-  const canDelegate = useSyncExternalStore(subscribeAgent, () =>
-    !external || externalOptions(external, activeSessionId, localWorkspacePath).access !== "read-only");
+  const canDelegate = composerPermissionMode !== "read-only";
   const assistantHints = useAssistantHints(allowAgentPicker && canDelegate && !activeSession?.assistantLink ? chatAgent : undefined);
   const completions = useComposerCompletions({
     assistantHints,

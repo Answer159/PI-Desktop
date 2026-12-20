@@ -1,7 +1,10 @@
+import { lstatSync, realpathSync } from "node:fs";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import type { ExternalOptions } from "@pi-desktop/shared";
 import { randomUUID } from "node:crypto";
 import { memberNames, type AgentEventEnvelope, type ChatAgent, type ToolPermissionRequest } from "@pi-desktop/shared";
 
-export type ToolAction = { kind: "command" | "edit" | "delegate"; description: string; preview?: string };
+export type ToolAction = { kind: "command" | "edit" | "delegate"; description: string; preview?: string; files?: string[]; destructive?: boolean };
 export type Ask = (action: ToolAction) => Promise<boolean>;
 
 const pending = new Map<string, {
@@ -21,7 +24,37 @@ export function resolveExternalPermission(id: string, decision: unknown) {
   }
 }
 
+// Judge structured edit targets only. A human-readable diff or shell command
+// cannot prove containment. Never follow links, junctions or device streams.
+function projectEdit(project: string, file: string, assisted: boolean) {
+  if (!isAbsolute(project) || !file || file.includes("\0")) return false;
+  const target = resolve(project, file);
+  const local = relative(project, target);
+  if (!local || isAbsolute(local) || local.includes(":")) return false;
+  const parts = local.split(sep);
+  let path = project;
+  try {
+    if (!realpathSync(project)) return false;
+    for (const part of parts) {
+      if (part === ".." || /[. ]$/.test(part)) return false;
+      if (assisted && /^(?:\.|node_modules$|credentials|secrets?|id_rsa|id_ed25519|package\.json$|makefile$|dockerfile$)|\.(?:pem|key|pfx|p12|exe|cmd|bat|ps1|sh)$/i.test(part)) return false;
+      path = join(path, part);
+      const info = lstatSync(path, { throwIfNoEntry: false });
+      if (info && (info.isSymbolicLink() || (info.isFile() && info.nlink > 1))) return false;
+    }
+    return true;
+  } catch { return false; }
+}
+
+export function chatAccess(stored: unknown, ceiling?: string): ExternalOptions["access"] {
+  if (stored === "read-only") return stored;
+  if (ceiling !== undefined && ceiling !== "accept-edits" && ceiling !== "auto") return "ask";
+  if (stored === "auto") return ceiling === "accept-edits" ? ceiling : "auto";
+  return stored === "accept-edits" ? stored : "ask";
+}
+
 export function requestApproval(context: {
+  access?: ExternalOptions["access"];
   sessionId: string; engine: ChatAgent; project: string; signal: AbortSignal;
   current(): boolean;
   emit(event: AgentEventEnvelope["event"]): void;
@@ -29,6 +62,16 @@ export function requestApproval(context: {
 }, action: ToolAction, lifetime = 120_000): Promise<boolean> {
   const { sessionId, signal, emit, current } = context;
   if (signal.aborted || !current() || !action.description.trim() || action.description.length > 6000) return Promise.resolve(false);
+  if (context.access === "read-only") return Promise.resolve(false);
+  const automatic = context.access === "auto";
+  const assisted = context.access === "accept-edits";
+  if (automatic || assisted) {
+    if (action.kind === "edit") {
+      const inside = !!action.files?.length && action.files.every(file => projectEdit(context.project, file, assisted));
+      if (automatic) return Promise.resolve(inside);
+      if (inside && !action.destructive) return Promise.resolve(true);
+    } else if (automatic) return Promise.resolve(true);
+  }
   const requestId = "external:" + randomUUID();
   const toolCallId = randomUUID();
   const toolName = memberNames[context.engine] + " · " + ({ command: "Shell", edit: "Edit", delegate: "Delegate" })[action.kind];

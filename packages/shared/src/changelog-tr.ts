@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.24.19",
+    date: "2026-12-20",
+    highlights: [
+      "PI, Codex ve Claude Code aynı sohbet izinlerini kullanır. Salt okunur, her zaman sor, destekli onay veya tam otomatik modu seçin.",
+      "Alt sohbetler başlangıçtaki izinleri devralır. Yetkili telefonlar modu değiştirebilir.",
+    ],
+  },
+  {
     version: "0.24.18",
     date: "2026-12-20",
     highlights: [

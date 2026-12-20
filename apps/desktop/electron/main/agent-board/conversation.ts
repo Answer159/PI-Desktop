@@ -1,4 +1,4 @@
-import { requestApproval } from "./approvals.ts";
+import { chatAccess, requestApproval } from "./approvals.ts";
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
@@ -113,6 +113,7 @@ type Turn = {
 export function piDelegationHandler(ctx: {
   host: HostProcess; dataDir: string; runChild: RunChild; helperTurns: ReadonlyMap<string, string>;
   emit: Turn["emit"]; settled: Turn["settled"];
+  access?(sessionId: string): import("@pi-desktop/shared").ExternalOptions["access"] | undefined;
   current(sessionId: string, turnId: string): boolean;
 }): LocalToolHandler {
   return async ({ args, sessionId, turnId, signal }) => {
@@ -126,7 +127,7 @@ export function piDelegationHandler(ctx: {
     }
     const project = await chatWorkspace(ctx.host, sessionId, session, ctx.dataDir);
     const content = await delegateTasks({
-      agent: "pi", targets: availableAgents(ctx.dataDir), runChild: ctx.runChild, project, signal, sessionId, current,
+      agent: "pi", access: chatAccess(ctx.access?.(sessionId)), targets: availableAgents(ctx.dataDir), runChild: ctx.runChild, project, signal, sessionId, current,
       settled: ctx.settled,
       emit: event => { if (current()) ctx.emit({ sessionId, turnId, ts: Date.now(), event }); },
     }, args);
@@ -163,7 +164,7 @@ export async function startExternalChat(turn: Turn, execute: (input: Run) => Pro
   const readOnly = turn.options?.access === "read-only";
   const runChild = readOnly ? undefined : turn.runChild;
   const targets: ChatAgent[] = runChild ? [...availableAgents(dataDir).filter(id => id !== agent), "pi"] : [];
-  const context = { sessionId, engine: agent, project, signal: controller.signal, current: turn.current, emit, settled: turn.settled };
+  const context = { sessionId, access: turn.options?.access, engine: agent, project, signal: controller.signal, current: turn.current, emit, settled: turn.settled };
   let lastUpdate = 0;
   let timedOut = false;
   const timer = setTimeout(() => { timedOut = true; controller.abort(); }, 30 * 60_000);

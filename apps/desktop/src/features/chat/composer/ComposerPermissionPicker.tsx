@@ -1,30 +1,35 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { TFunction } from "i18next";
-import type { GlobalPermissionMode, Mode } from "@pi-desktop/shared";
+import { useTranslation } from "react-i18next";
+import type { PermissionMode, Mode } from "@pi-desktop/shared";
 import { AnchoredMenu } from "../../../components/settings/AnchoredMenu";
 import { TooltipButton } from "../../../components/ui";
 import { IconCheck, IconChevronDown } from "../../../components/icons";
 import { PERMISSION_MODE_I18N_KEYS } from "../../../lib/permission-mode-labels";
 
 /** Controlled permission UI shared by conversations and task drafts. */
-export function ComposerPermissionPicker({t, mode, composerPermissionMode,
+export function ComposerPermissionPicker({t, mode, composerPermissionMode, chatPermissions,
   permissionOpen, setPermissionOpen, controlsBlocked, onCloseOtherMenus, onSelect,
 }: {
   t: TFunction;
   mode: Mode;
-  composerPermissionMode: GlobalPermissionMode;
+  composerPermissionMode: Exclude<PermissionMode, "inherit">;
+  chatPermissions?: boolean;
   permissionOpen: boolean;
   setPermissionOpen: Dispatch<SetStateAction<boolean>>;
   controlsBlocked: boolean;
   onCloseOtherMenus: () => void;
-  onSelect: (mode: GlobalPermissionMode) => void | Promise<void>;
+  onSelect: (mode: Exclude<PermissionMode, "inherit">) => void | Promise<void>;
 }) {
+  const { t: board } = useTranslation("board");
+  const titles = { ask: "ask", "read-only": "readOnly", "accept-edits": "assist", auto: "automatic" } as const;
+  const hints = { ask: "askHint", "read-only": "readHint", "accept-edits": "assistHint", auto: "automaticHint" } as const;
   return (
         <AnchoredMenu
           className="composer-permission"
           open={permissionOpen && mode !== "goal"}
           onClose={() => setPermissionOpen(false)}
-          menuClassName="composer-permission-menu"
+          menuClassName={chatPermissions ? "composer-permission-menu chat-access-menu" : "composer-permission-menu"}
           label={t("chat.permissionMode")}
           role="menu"
           align="start"
@@ -57,13 +62,13 @@ export function ComposerPermissionPicker({t, mode, composerPermissionMode,
               }}
             >
               <span className="text-sm">
-                {t(PERMISSION_MODE_I18N_KEYS[composerPermissionMode])}
+                {chatPermissions ? board(titles[composerPermissionMode]) : t(PERMISSION_MODE_I18N_KEYS[composerPermissionMode])}
               </span>
               <IconChevronDown size={12} />
             </TooltipButton>
           )}
         >
-          {(["ask", "accept-edits", "auto"] as const).map((candidate) => (
+          {(chatPermissions ? ["ask", "read-only", "accept-edits", "auto"] as const : ["ask", "accept-edits", "auto"] as const).map((candidate) => (
             <button
               key={candidate}
               type="button"
@@ -76,9 +81,10 @@ export function ComposerPermissionPicker({t, mode, composerPermissionMode,
                 await onSelect(candidate);
               }}
             >
-              <span className="flex-1 text-left">
-                {t(PERMISSION_MODE_I18N_KEYS[candidate])}
-              </span>
+              <span className="flex-1 text-left">{chatPermissions ? <>
+                {board(titles[candidate])}
+                <small className="block whitespace-normal text-xs opacity-75">{board(hints[candidate])}</small>
+              </> : <>{t(PERMISSION_MODE_I18N_KEYS[candidate])}</>}</span>
               {composerPermissionMode === candidate ? <IconCheck size={13} /> : null}
             </button>
           ))}

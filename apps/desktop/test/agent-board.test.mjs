@@ -13,7 +13,7 @@ import { installAgent } from "../electron/main/agent-board/install.ts";
 import { createSetup } from "../electron/main/agent-board/setup.ts";
 import { createChildSessions } from "../electron/main/agent-board/children.ts";
 import { piDelegationHandler, delegateTasks, delegateTool, externalTurn, startExternalChat } from "../electron/main/agent-board/conversation.ts";
-import { requestApproval, externalPermissions, resolveExternalPermission } from "../electron/main/agent-board/approvals.ts";
+import { chatAccess, requestApproval, externalPermissions, resolveExternalPermission } from "../electron/main/agent-board/approvals.ts";
 import { claudePermission, codexTurn } from "../electron/main/agent-board/engines.ts";
 
 test("direct installer rejects an altered official download before unpacking or running anything", async t => {
@@ -222,6 +222,52 @@ test("PI starts only approved child chats in parallel without forwarding history
   controller.abort();
   assert.match(await pending, /denied/);
   assert.equal(started.length, 2);
+});
+
+test("the phone or caller ceiling only narrows stored chat permissions", () => {
+  assert.equal(chatAccess("auto", "ask"), "ask");
+  assert.equal(chatAccess("auto", "accept-edits"), "accept-edits");
+  assert.equal(chatAccess("auto", "invalid"), "ask");
+  assert.equal(chatAccess("ask", "auto"), "ask");
+  assert.equal(chatAccess("read-only", "auto"), "read-only");
+  assert.equal(chatAccess("accept-edits"), "accept-edits");
+  assert.equal(chatAccess("unknown"), "ask");
+});
+
+test("assisted edits, automatic commands and delegation honor the active turn", async t => {
+  const project = await mkdtemp(join(tmpdir(), "pi-access-"));
+  t.after(() => rm(project, { recursive: true, force: true }));
+  for (const [agent, access] of [["claude", "accept-edits"], ["codex", "auto"]]) {
+    const done = Promise.withResolvers();
+    const cards = [], outcomes = [];
+    let children = 0;
+    await startExternalChat({
+      agent, sessionId: "session", turnId: "turn", project, dataDir: project, options: { access },
+      user: { id: "u", role: "user", content: "update" }, history: [],
+      current: () => true, settled() {},
+      emit({ event }) {
+        if (event.type === "tool_permission_request") {
+          cards.push(event.request.toolName);
+          resolveExternalPermission(event.request.requestId, "deny");
+        }
+      },
+      host: { async call() {} },
+      runChild: async () => { children++; return "done"; },
+      finish: async (_, status) => done.resolve(status),
+    }, async run => {
+      for (const file of ["main.ts", ".env", "../elsewhere.ts"]) {
+        const edit = await claudePermission(run.ask, "Edit", { file_path: join(project, file), old_string: "a", new_string: "b" });
+        outcomes.push(edit.hookSpecificOutput.permissionDecision);
+      }
+      outcomes.push(await run.ask({ kind: "command", description: "npm test" }));
+      await run.delegate.execute({ tasks: [{ agent: "pi", task: "Check logic" }] });
+      run.publish("done");
+    });
+    assert.equal(await done.promise, "completed");
+    assert.deepEqual(outcomes, access === "auto" ? ["allow", "allow", "deny", true] : ["allow", "deny", "deny", false]);
+    assert.equal(children, access === "auto" ? 1 : 0);
+    assert.equal(cards.length, access === "auto" ? 0 : 4);
+  }
 });
 
 test("external assistant can ask PI for a single task and saves its own final answer", async () => {

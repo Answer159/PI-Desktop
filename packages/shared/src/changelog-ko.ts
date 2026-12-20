@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.24.19",
+    date: "2026-12-20",
+    highlights: [
+      "PI, Codex, Claude Code가 대화별 권한을 공유합니다. 읽기 전용, 매번 확인, 승인 지원, 완전 자동 중 선택하세요.",
+      "하위 대화는 시작 시 권한을 상속합니다. 승인된 휴대폰에서도 모드를 변경할 수 있습니다.",
+    ],
+  },
+  {
     version: "0.24.18",
     date: "2026-12-20",
     highlights: [

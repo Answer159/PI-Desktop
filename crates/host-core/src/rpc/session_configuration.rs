@@ -24,7 +24,7 @@ fn check_model_precondition(
     };
     if permission_scope.is_some() {
         if mode != "agent"
-            || !matches!(params.get("permissionMode").and_then(Value::as_str), Some("inherit" | "ask" | "accept-edits" | "auto"))
+            || !matches!(params.get("permissionMode").and_then(Value::as_str), Some("inherit" | "ask" | "accept-edits" | "auto" | "read-only"))
             || ["providerId", "modelId", "expectedAgentModel", "modeSnapshot", "thinkingLevel", "fastMode"]
                 .iter().any(|key| params.get(*key).is_some())
         {

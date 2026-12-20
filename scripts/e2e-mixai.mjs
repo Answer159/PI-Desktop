@@ -162,7 +162,7 @@ if (process.type === "browser") {
       for (const window of BrowserWindow.getAllWindows()) {
         window.webContents.send("pi-desktop/updates/event/state", {
           mode: "in-app", status: "available", startupPrompt: true,
-          currentVersion: "0.24.18", availableVersion: "0.24.19",
+          currentVersion: "0.24.19", availableVersion: "0.24.20",
         });
       }
     }
@@ -291,7 +291,7 @@ try {
     await evaluate(`${button(label)}.click()`);
     await waitFor(() => externalUrls.at(-1) === url, 5000, label);
   }
-  await waitFor(() => evaluate(`Boolean(${button("下载更新")}) && document.querySelector("#startup-update-title")?.textContent.includes("0.24.19")`),
+  await waitFor(() => evaluate(`Boolean(${button("下载更新")}) && document.querySelector("#startup-update-title")?.textContent.includes("0.24.20")`),
     5000, "startup update prompt");
   await evaluate(`${button("稍后提醒")}.click()`);
   await waitFor(() => evaluate('!document.querySelector("#startup-update-title")'), 5000, "postpone update");

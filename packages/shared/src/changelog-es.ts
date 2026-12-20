@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.24.19",
+    date: "2026-12-20",
+    highlights: [
+      "PI, Codex y Claude Code comparten permisos por chat. Elige solo lectura, preguntar, aprobación asistida o automática.",
+      "Los chats secundarios heredan los permisos al iniciarse. Los móviles autorizados pueden cambiar de modo.",
+    ],
+  },
+  {
     version: "0.24.18",
     date: "2026-12-20",
     highlights: [

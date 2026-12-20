@@ -10,6 +10,7 @@ import {
 } from "@pi-desktop/shared";
 import { type AppState, useAppStore } from "../../../stores/app-store";
 import type { ChatAgent } from "@pi-desktop/shared";
+import { externalOptions, saveExternalOptions } from "../../agent-board/preference";
 import { ExternalPicker } from "../../agent-board/ExternalPicker";
 import { ComposerModePicker } from "./ComposerModePicker";
 import { modeErrorMessage } from "../../modes/mode-run-model";
@@ -171,22 +172,17 @@ export function ComposerToolbar({
             }
           }}
         />}
-        {chatAgent && chatAgent !== "pi" && <ExternalPicker key={chatAgent} engine={chatAgent} kind="access"
-          disabled={controlsBlocked || runActive} closeOthers={() => {
-            setModeOpen(false);
-            setPermissionOpen(false);
-            modelMenu.setOpen(false);
-          }} />}
-        {!childSession && (!chatAgent || chatAgent === "pi") && <ComposerPermissionPicker t={t} mode={mode}
+        <ComposerPermissionPicker t={t} mode={mode} chatPermissions={!!chatAgent}
           composerPermissionMode={composerPermissionMode}
           permissionOpen={permissionOpen} setPermissionOpen={setPermissionOpen}
-          controlsBlocked={controlsBlocked}
+          controlsBlocked={controlsBlocked || (!!chatAgent && runActive)}
           onCloseOtherMenus={() => {
             modelMenu.setOpen(false);
             setModeOpen(false);
           }}
           onSelect={async (candidate) => {
                 try {
+                  const { activeSessionId, workspace } = useAppStore.getState();
                   await configureActiveSession({
                     mode,
                     providerId,
@@ -194,19 +190,26 @@ export function ComposerToolbar({
                     thinkingLevel,
                     permissionMode: candidate,
                   });
+                  // A pre-0.24.19 per-assistant read-only preference remains
+                  // a ceiling until the user changes access for this assistant.
+                  if (chatAgent && chatAgent !== "pi") {
+                    const root = workspace?.path ?? "";
+                    const old = externalOptions(chatAgent, activeSessionId, root);
+                    if (old.access === "read-only") saveExternalOptions(chatAgent, activeSessionId, root, { ...old, access: "ask" });
+                  }
                 } catch (error) {
                   showToast(error instanceof Error ? error.message : String(error), {
                     variant: "error",
                   });
                 }
-          }} />}
+          }} />
         {localToolsAllowed ? <ComposerControlSlots side="left" /> : null}
       </div>
 
       <div className="composer-right">
         {localToolsAllowed ? <ComposerControlSlots side="right" /> : null}
         {contextUsage ? <ContextUsageInspector {...contextUsage} /> : null}
-        {chatAgent && chatAgent !== "pi" && <ExternalPicker key={chatAgent} engine={chatAgent} kind="model"
+        {chatAgent && chatAgent !== "pi" && <ExternalPicker key={chatAgent} engine={chatAgent}
           disabled={controlsBlocked || runActive} closeOthers={() => {
             setModeOpen(false);
             setPermissionOpen(false);

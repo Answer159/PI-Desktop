@@ -4,6 +4,7 @@ import type { PermissionMode } from "@pi-desktop/shared";
 export const PERMISSION_MODE_I18N_KEYS: Record<PermissionMode, string> = {
   inherit: "chat.permissionInherit",
   ask: "chat.permissionAsk",
+  "read-only": "board:readOnly",
   "accept-edits": "chat.permissionAcceptEdits",
   auto: "chat.permissionAuto",
 };

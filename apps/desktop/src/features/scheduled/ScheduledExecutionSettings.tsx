@@ -90,7 +90,7 @@ export function ScheduledExecutionSettings({
           composerPermissionMode={permissionMode}
           permissionOpen={permissionOpen} setPermissionOpen={setPermissionOpen}
           controlsBlocked={busy} onCloseOtherMenus={() => {}}
-          onSelect={onPermissionChange} />
+          onSelect={mode => { if (mode !== "read-only") onPermissionChange(mode); }} />
         <SettingsMenuSelect
           className="scheduled-execution-session"
           triggerClassName="icon-btn mode-chip scheduled-execution-trigger"

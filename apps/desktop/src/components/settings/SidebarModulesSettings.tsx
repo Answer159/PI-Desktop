@@ -35,7 +35,9 @@ export function SidebarModulesSettings({
     <SettingsCard title={t("settings.sidebarModules")}>
       {SIDEBAR_MODULES.map((module) => {
         const parent = "parent" in module ? module.parent : undefined;
-        const label = module.id === "remoteComputers" ? t("lan:cloudTitle") : t(`settings.sidebarModule.${module.id}`);
+        const label = module.id === "remoteComputers" ? t("lan:cloudTitle")
+          : module.id === "agentBoard" ? t("board:title")
+          : t(`settings.sidebarModule.${module.id}`);
         // The Scheduled entry only exists while scheduled tasks are on.
         const unavailable =
           (parent !== undefined && !sidebarModuleEnabled(modules, parent)) ||

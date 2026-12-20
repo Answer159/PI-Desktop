@@ -21,6 +21,7 @@ import {
 } from "react";
 import {
   useComposerAutocomplete,
+  type AutocompleteAgent,
   type AutocompleteItem,
 } from "../../../../hooks/use-composer-autocomplete";
 import { slotRegistry } from "../../../../plugins/renderer-slots/registry";
@@ -67,6 +68,8 @@ export function useComposerCompletions({
   cursor,
   composing,
   enabled,
+  assistantHints,
+  external,
   agentsEnabled = false,
   agentMode,
   referenceSessionId,
@@ -80,6 +83,8 @@ export function useComposerCompletions({
   composing: boolean;
   enabled: boolean;
   /** Whether the `@` menu offers subagents (Agent mode only, ADR 0346). */
+  assistantHints?: AutocompleteAgent[];
+  external?: boolean;
   agentsEnabled?: boolean;
   agentMode?: string;
   referenceSessionId: string;
@@ -88,7 +93,7 @@ export function useComposerCompletions({
   handleInput: (source: string, caret: number, composing?: boolean) => string;
   invalidateComposerTransforms: () => void;
 }) {
-  const host = useComposerAutocomplete({ value, cursor, composing, enabled, agentsEnabled, agentMode });
+  const host = useComposerAutocomplete({ value, cursor, composing, enabled, agentsEnabled, agentMode, assistantHints, external });
   const { triggers } = useSyncExternalStore(
     slotRegistry.subscribe,
     slotRegistry.getSnapshot,

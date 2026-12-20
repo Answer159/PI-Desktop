@@ -52,6 +52,11 @@ import type { IpcRegistrar } from "./types";
 import type { createTraySessions } from "../tray-sessions";
 import type { createTaskbarUnreadBadge } from "../taskbar-unread-badge";
 
+import { availableAgents } from "../agent-board/conversation";
+import { createChildSessions } from "../agent-board/children";
+import { TRUSTED_CHAT_AGENT } from "@pi-desktop/agent-host";
+import type { SessionSummary, UiMessage } from "@pi-desktop/shared";
+import { registerAgentBoard } from "../agent-board/ipc";
 import { registerLanWebUiIpc } from "../lan-webui/ipc";
 
 export type RegisterIpcDependencies = {
@@ -223,6 +228,7 @@ export function registerIpcHandlers(dependencies: RegisterIpcDependencies) {
   const handle = (channel: string, fn: (...args: any[]) => Promise<any>) => {
     const handler = async (...args: any[]) => {
       const result = await fn(...args);
+      if (channel === IPC.invoke.sessionDelete) childSessions.remove(args[0]);
       traySessions.observeInvoke(channel);
       taskbarUnreadBadge.observeInvoke(channel);
       return result;
@@ -279,6 +285,31 @@ export function registerIpcHandlers(dependencies: RegisterIpcDependencies) {
     assertMainWindowSender,
   };
 
+  const childSessions = createChildSessions(dataDir, {
+    activeTurns,
+    async session(id) {
+      const host = getHost();
+      if (!host) throw new Error("Host unavailable");
+      const result = await host.call<{ session?: SessionSummary & { messages?: UiMessage[] } }>(
+        "session.get", { id, messageLimit: 64 });
+      return result.session;
+    },
+    async create(input) {
+      const result = await invokeInternal(IPC.invoke.sessionCreate, [input]);
+      return result.session?.id;
+    },
+    async prompt(sessionId, agent, content) {
+      const result = await invokeInternal(IPC.invoke.agentPrompt, [{
+        sessionId, content, permissionMode: "ask",
+        ...(agent === "pi" ? {} : { [TRUSTED_CHAT_AGENT]: agent }),
+      }]);
+      if (!result.accepted) throw new Error("Child turn refused");
+      return result.turnId;
+    },
+    abort: (sessionId, turnId) => invokeInternal(IPC.invoke.agentAbort, [{ sessionId, turnId }]),
+    changed: () => sendToRenderer(IPC.event.sessionsChanged, { reason: "session.collaboration" }),
+  });
+  registerAgentBoard(registrar, dataDir, (request) => invokeInternal(IPC.invoke.agentPrompt, [request]));
   registerAppIpc({
     registrar,
     getHost,
@@ -326,7 +357,11 @@ export function registerIpcHandlers(dependencies: RegisterIpcDependencies) {
     logger,
     plugins,
     sessionCapabilityContext,
-    enrichSession,
+    enrichSession: (session, providers, defaults) => {
+      const enriched = enrichSession(session, providers, defaults);
+      const assistantLink = childSessions.link(session.id);
+      return assistantLink ? { ...enriched, assistantLink } : enriched;
+    },
     acquireSessionOperation,
     beginTranscriptRewrite,
     forgetTranscriptRewriteHistory,
@@ -497,6 +532,7 @@ export function registerIpcHandlers(dependencies: RegisterIpcDependencies) {
     approvedExecutionIdsBySession,
     claimedExecutionSessions,
     resolveAgentRuntimeLaunch,
+    childSessions,
     acquireSessionOperation,
     finishTurn,
     lockAbortReason,
@@ -634,6 +670,9 @@ export function registerIpcHandlers(dependencies: RegisterIpcDependencies) {
     sendToRenderer,
     log: (level, message, data) => logger.app("runtime", level, message, data === undefined ? undefined : { data }),
     workspace: {
+      availableAgents: () => availableAgents(dataDir),
+      assistantLink: childSessions.link,
+      childProject: childSessions.childProject,
       getHost,
       getBridge: () => getAgentHostBridge(),
       invoke: (channel, args) => invokeInternal(channel, args),

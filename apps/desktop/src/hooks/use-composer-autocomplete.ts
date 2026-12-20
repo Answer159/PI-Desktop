@@ -36,7 +36,7 @@ const SOURCE_TTL_MS = 10_000;
 /** Typing pause before a query searches past a truncated file index. */
 const FILE_SEARCH_DEBOUNCE_MS = 150;
 
-export type AutocompleteAgent = { name: string; description: string };
+export type AutocompleteAgent = { name: string; description: string; helper?: boolean };
 
 export type AutocompleteItem =
   | { kind: "command"; command: ComposerCommand; match: FuzzyMatch }
@@ -226,6 +226,8 @@ export function useComposerAutocomplete({
   cursor,
   composing,
   enabled,
+  assistantHints,
+  external = false,
   agentsEnabled = false,
   agentMode = "agent",
 }: {
@@ -234,6 +236,8 @@ export function useComposerAutocomplete({
   composing: boolean;
   enabled: boolean;
   /** Offer subagents in the `@` menu; only Agent mode may delegate (ADR 0346). */
+  assistantHints?: AutocompleteAgent[];
+  external?: boolean;
   agentsEnabled?: boolean;
   agentMode?: string;
 }) {
@@ -281,7 +285,7 @@ export function useComposerAutocomplete({
   // Lazy source fetch with a short TTL, keyed by workspace and mode: a mode
   // switch must show that mode's own skills, never the previous list.
   useEffect(() => {
-    if (!trigger || dismissed) return;
+    if (!trigger || dismissed || external) return;
     const now = Date.now();
     if (trigger.mode === "slash") {
       const cached = readComposerCommandsCache(workspaceKey, Date.now(), agentMode);
@@ -331,11 +335,11 @@ export function useComposerAutocomplete({
     return () => {
       cancelled = true;
     };
-  }, [trigger?.mode, dismissed, workspaceKey, hasWorkspace, sessionId, agentMode]);
+  }, [trigger?.mode, dismissed, workspaceKey, hasWorkspace, sessionId, agentMode, external]);
 
   // The Agents group reads the same catalog `Task` is built from. A failed
   // read leaves the group empty; the file rows still answer.
-  const wantAgents = agentsEnabled && trigger?.mode === "file" && !dismissed;
+  const wantAgents = !external && agentsEnabled && trigger?.mode === "file" && !dismissed;
   useEffect(() => {
     if (!wantAgents) return;
     let cancelled = false;
@@ -358,7 +362,7 @@ export function useComposerAutocomplete({
   // searches the main process's full listing (D669); the answer belongs to
   // this `@` token and its rows merge with the index's.
   const fileQuery =
-    trigger?.mode === "file" && !dismissed && files?.truncated ? trigger.query : "";
+    !external && trigger?.mode === "file" && !dismissed && files?.truncated ? trigger.query : "";
   const searchScope = `${sessionId ?? ""}\n${workspaceKey}\n${triggerKey ?? ""}`;
   useEffect(() => {
     if (!fileQuery) return;
@@ -400,6 +404,7 @@ export function useComposerAutocomplete({
   const items = useMemo<AutocompleteItem[]>(() => {
     if (!trigger || dismissed) return [];
     if (trigger.mode === "slash") {
+      if (external) return [];
       return commands
         ? filterCommands(
             commandsForSession(commands, { remote: remoteSession }),
@@ -408,9 +413,11 @@ export function useComposerAutocomplete({
           )
         : [];
     }
+    if (external) return filterAgents(assistantHints ?? [], trigger.query, []);
     if (!files) return [];
-    const agentItems =
-      agentsEnabled && agents ? filterAgents(agents, trigger.query, files.entries) : [];
+    const rows = agents ?? [];
+    const helpers = assistantHints?.filter(hint => !rows.some(row => row.name === hint.name)) ?? [];
+    const agentItems = agentsEnabled ? filterAgents([...rows, ...helpers], trigger.query, files.entries) : [];
     return [
       ...agentItems,
       ...filterFiles(
@@ -418,7 +425,7 @@ export function useComposerAutocomplete({
         trigger.query,
       ),
     ];
-  }, [trigger, dismissed, commands, remoteSession, files, foundHere, agentsEnabled, agents]);
+  }, [trigger, dismissed, commands, remoteSession, files, foundHere, agentsEnabled, agents, assistantHints, external]);
 
   // New query or mode restarts keyboard navigation at the top hit.
   const itemsKey = trigger ? `${trigger.mode}:${trigger.query}` : "";
@@ -428,7 +435,7 @@ export function useComposerAutocomplete({
 
   const sourceReady =
     !!trigger &&
-    (trigger.mode === "slash" ? commands !== null : files !== null);
+    (external ? trigger.mode === "file" && items.length > 0 : trigger.mode === "slash" ? commands !== null : files !== null);
   const open = !!trigger && !dismissed && sourceReady;
 
   const close = useCallback(() => {
@@ -450,6 +457,7 @@ export function useComposerAutocomplete({
       const item = items[index];
       if (!item) return null;
       if (item.kind === "agent") {
+        if (item.agent.helper) return applyCompletion(value, trigger, "@" + item.agent.name + " ");
         return {
           ...applyCompletion(value, trigger, ""),
           mention: { kind: "agent", id: item.agent.name, label: item.agent.name },
@@ -487,8 +495,8 @@ export function useComposerAutocomplete({
     hasItems: open && items.length > 0,
     highlight,
     setHighlight,
-    truncated: open && trigger?.mode === "file" ? fileTruncated : false,
-    noWorkspace: open && trigger?.mode === "file" && !hasWorkspace,
+    truncated: !external && open && trigger?.mode === "file" ? fileTruncated : false,
+    noWorkspace: !external && open && trigger?.mode === "file" && !hasWorkspace && items.length === 0,
     close,
     accept,
   };

@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.24.17",
+    date: "2026-12-20",
+    highlights: [
+      "PI sigue siendo la opción predeterminada. Cambia a Codex o Claude Code en la parte superior del chat con ayuda para instalar e iniciar sesión.",
+      "Abre un chat secundario para revisar el progreso, hacer preguntas o aprobar cambios, también desde el móvil en la red local.",
+    ],
+  },
+  {
     version: "0.24.16",
     date: "2026-12-18",
     highlights: [

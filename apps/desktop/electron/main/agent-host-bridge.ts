@@ -1,7 +1,9 @@
+import { externalPermissions, resolveExternalPermission } from "./agent-board/approvals";
 import {
   AgentHost,
   RacpError,
   TRUSTED_MODE_ORIGIN,
+  TRUSTED_CHAT_AGENT,
   TRUSTED_BACKGROUND_CONTINUATION,
   type TrustedBackgroundContinuation,
   type TrustedModeOrigin,
@@ -134,6 +136,7 @@ export function createAgentHostBridge(options: AgentHostBridgeOptions) {
         // it recorded on the durable turn; host-core then applies it to every
         // tool decision of that turn, including its delegates.
         const promptRequest = {
+          ...(request[TRUSTED_CHAT_AGENT] ? { [TRUSTED_CHAT_AGENT]: request[TRUSTED_CHAT_AGENT] } : {}),
           sessionId: request.sessionId,
           content: request.content,
           ...(request.startGoal === undefined ? {} : { startGoal: request.startGoal }),
@@ -226,7 +229,8 @@ export function createAgentHostBridge(options: AgentHostBridgeOptions) {
     async resolveTool(requestId, decision) {
       resolvingViaModule.add(requestId);
       try {
-        await options.invoke(options.channels.toolResolvePermission, [{ requestId, decision }]);
+        if (requestId.startsWith("external:")) resolveExternalPermission(requestId, decision);
+        else await options.invoke(options.channels.toolResolvePermission, [{ requestId, decision }]);
       } finally {
         resolvingViaModule.delete(requestId);
       }
@@ -386,9 +390,9 @@ export function createAgentHostBridge(options: AgentHostBridgeOptions) {
       const pending = await listPendingToolRequests(options.getHost, sessionId);
       return {
         asks,
-        permissions: pending.slice(0, MAX_PENDING_INTERACTIVE).map(
+        permissions: [...externalPermissions(sessionId), ...pending.map(
           ({ createdAt: _createdAt, expiresAt: _expiresAt, ...request }) => request,
-        ),
+        )].slice(0, MAX_PENDING_INTERACTIVE),
       };
     },
     /**

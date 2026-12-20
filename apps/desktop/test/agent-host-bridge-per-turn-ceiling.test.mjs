@@ -37,6 +37,7 @@ function fixture({ sessionPermissionMode, queueEntries = [] }) {
           },
         };
       }
+      if (method === "permissions.pending") return { requests: [] };
       if (method === "session.queueList") return { entries: queueEntries };
       if (method === "session.queuePush") {
         pushed.push(params);
@@ -63,6 +64,44 @@ function fixture({ sessionPermissionMode, queueEntries = [] }) {
   });
   return { bridge, prompts, pushed, setBusy: (value) => { busy = value; } };
 }
+
+test("a phone answers a pending external edit once and clears the desktop card", async () => {
+  const { requestApproval, resolveExternalPermission } = await import("../electron/main/agent-board/approvals.ts");
+  const { bridge } = fixture({ sessionPermissionMode: "ask" });
+  await callStart(bridge, DESKTOP_PRINCIPAL);
+  const emit = event => bridge.ingest({ sessionId: "s1", turnId: "runtime-1", ts: Date.now(), event });
+  emit({ type: "agent_start" });
+  const answer = requestApproval({ sessionId: "s1", engine: "codex", project: "dir",
+    signal: new AbortController().signal, current: () => true, emit,
+    settled: (id, decision) => bridge.settleApproval(id, { decision }),
+  }, { kind: "edit", description: "a.ts", preview: "+test" });
+  const [item] = bridge.agentHost.pendingApprovals("s1");
+  try {
+    assert.match(item.summary, /a.ts/);
+    assert.equal((await bridge.pendingInteractiveRequests("s1")).permissions[0].requestId, item.id);
+    await bridge.agentHost.respondApproval({ subject: "lan:test", roles: ["controller","approver"], pairedDevice: false }, {
+      approvalId: item.id, decision: "allow-once", context: { requestId: "response" },
+    });
+    assert.equal(await answer, true);
+    assert.deepEqual((await bridge.pendingInteractiveRequests("s1")).permissions, []);
+    assert.deepEqual(bridge.agentHost.pendingApprovals("s1"), []);
+    assert.throws(() => resolveExternalPermission(item.id, "allow-once"));
+  } finally {
+    if (item && bridge.agentHost.pendingApprovals("s1").length) resolveExternalPermission(item.id, "deny");
+  }
+});
+
+test("external phone turns cross the runtime bridge with their original ceiling", async () => {
+  const { TRUSTED_CHAT_AGENT } = await import("@pi-desktop/agent-host");
+  const { bridge, prompts } = fixture({ sessionPermissionMode: "auto" });
+  await bridge.agentHost.startTurn({ subject: "lan:chat", roles: ["controller"], pairedDevice: false }, {
+    sessionId: "s1", [TRUSTED_CHAT_AGENT]: "claude", input: { text: "inspect" }, context: { requestId: "phone-claude" },
+  });
+  const request = prompts.find(entry => entry.channel === IPC.invoke.agentPrompt).request;
+  assert.equal(request[TRUSTED_CHAT_AGENT], "claude");
+  assert.equal(request.permissionMode, "ask");
+  assert.equal(JSON.parse(JSON.stringify(request))[TRUSTED_CHAT_AGENT], undefined);
+});
 
 async function callStart(bridge, principal, effective) {
   return bridge.agentHost.startTurn(principal, {

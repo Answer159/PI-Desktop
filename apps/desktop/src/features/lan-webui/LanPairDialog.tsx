@@ -36,6 +36,17 @@ export function CopyButton({ text, label }: { text: string; label?: string }) {
   );
 }
 
+export function ConnectionQr({ link, label }: { link: string; label: string }) {
+  const qr = useMemo(() => pairingQr(link), [link]);
+  return (
+    <svg className="lan-pair-qr" role="img" aria-label={label}
+      viewBox={`0 0 ${qr.size} ${qr.size}`} shapeRendering="crispEdges">
+      <rect width={qr.size} height={qr.size} />
+      <path d={qr.path} />
+    </svg>
+  );
+}
+
 export function LanPairDialog({ origin, directoryLink, code, busy, error, issueCode, onClose }: {
   origin: string;
   directoryLink: string | null;
@@ -48,7 +59,6 @@ export function LanPairDialog({ origin, directoryLink, code, busy, error, issueC
   const { t } = useTranslation("lan");
   const seconds = useCountdown(code?.expiresAt);
   const value = code && !busy && seconds > 0 ? code.value : null;
-  const qr = useMemo(() => directoryLink ? pairingQr(directoryLink) : null, [directoryLink]);
   const digits = (value ?? "······").split("");
 
   return (
@@ -67,20 +77,11 @@ export function LanPairDialog({ origin, directoryLink, code, busy, error, issueC
       ) : null}
     >
       <div className="lan-pair-content">
-        {qr ? (
+        {directoryLink ? (
           <div className="lan-pair-scan">
-            <svg
-              className="lan-pair-qr"
-              role="img"
-              aria-label={t("pairQrLabel")}
-              viewBox={`0 0 ${qr.size} ${qr.size}`}
-              shapeRendering="crispEdges"
-            >
-              <rect width={qr.size} height={qr.size} />
-              <path d={qr.path} />
-            </svg>
+            <ConnectionQr link={directoryLink} label={t("pairQrLabel")} />
             <p>{t("pairScan")}</p>
-            {directoryLink ? <CopyButton text={directoryLink} label={t("copyDirectoryLink")} /> : null}
+            <CopyButton text={directoryLink} label={t("copyDirectoryLink")} />
           </div>
         ) : <p role="status">{t("loopbackHint")}</p>}
         <ol className="lan-pair-steps" role="list">

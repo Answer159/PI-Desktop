@@ -32,10 +32,30 @@ destination, chat as the home surface, tools and permissions inline.
 - **Sidebar**: primary navigation — path-less conversations under a compact
   **Sessions** section with new-session and sort actions, retained open-project
   groups under a following **Projects** section with a persistent new-project
-  action. Above the lists, three labelled primary rows: **New task**,
+  action. Above the lists, labelled primary rows include **New task**, **Agent board**,
   **Scheduled** (hidden while scheduled tasks are disabled) and **Plugin
   market** (opens the Extensions page on its Market tab; activating it again
-  while Extensions is active performs one Back step). The footer holds only a
+  while Extensions is active performs one Back step). **Remote computers** opens the account workspace.
+  The desktop-only board groups PI sessions by pending decisions, active work and history.
+  Each Codex or Claude task requires a local folder pick, starts read-only by default and ends
+  on stop, completion, failure, timeout or application exit. Local cards survive restart without replay. The board neither forwards a
+  PI credential to the external engine nor exposes those tasks over mobile control.
+  Local Agent chats start with PI. The session header selects one assistant.
+  The current assistant may start interactive child sessions through delegate_task,
+  including in response to an @name in the current message. Each approved batch
+  gives up to two helpers their respective tasks, without the transcript or
+  recursive delegation. Each child has its own durable transcript and can edit
+  files and run commands in the same working folder under the ask ceiling.
+  The collapsed group surfaces pending decisions. Opening a child switches to
+  its regular chat and keeps follow-ups separate from the original result.
+  Stop cancels only the delegated turns owned by the parent. Desktop, the
+  LAN companion and the linked web client use the same session identities.
+  Approval prompts are single-use, bound to the turn, and expire after two minutes.
+  Mobile controllers with the Auto grant can answer them and select an assistant
+  independently through the model catalog. Switching to an external assistant
+  forwards bounded visible history. Replies retain attribution in the same
+  transcript. Desktop installs verified native packages and initiates vendor sign-in.
+  The footer holds only a
   labelled **Settings** entry (opens the Settings dialog) on the left and the
   version/update chip on the right. The sidebar has no notification entry
   (issue #2431). Every module except Settings can be hidden from Settings →

@@ -59,6 +59,7 @@ function runtimeFixture(
   provider: RuntimeProviderConfig,
   options: {
     codemodeEnabled: boolean;
+    helperTool?: PluginToolDef;
     history?: UiMessage[];
     deny?: (toolName: string) => boolean;
     /** Hold this tool's Host execution until Host receives `tools.abort` for it. */
@@ -73,7 +74,7 @@ function runtimeFixture(
   const executed: Array<{ toolName: string; toolCallId: string }> = [];
   const runtime = new DesktopAgentRuntime({
     sessionId: "codemode-fixture", mode: "agent", provider, thinkingLevel: "off", history: options.history ?? [],
-    pluginTools, codemodeEnabled: options.codemodeEnabled,
+    pluginTools: options.helperTool ? [...pluginTools, options.helperTool] : pluginTools, codemodeEnabled: options.codemodeEnabled,
     compactionSettings: { enabled: false, reserveTokens: 0, keepRecentTokens: 0 },
     commandShell: { id: "bash", label: "Bash", dialect: "posix", available: true, isDefault: true },
     host: { call: async <T>(method: string, params?: unknown): Promise<T> => {
@@ -120,6 +121,19 @@ describe("codemode through the session runtime", () => {
     const f = runtimeFixture(model.provider, { codemodeEnabled: false });
     await f.runtime.prompt("hi", "user-1", "turn-1");
     expect(model.requests[0].tools?.some((tool) => tool.name === "codemode")).toBe(false);
+  });
+
+  it("exposes assistant delegation to the model on the first turn but excludes scripts", async () => {
+    const model = await fixtureModel([
+      { call: { id: "call_script", name: "codemode", args: { code: "return await tools.delegate_task({})" } } },
+      { call: { id: "call_assistant", name: "delegate_task", args: {} } },
+      { text: "Done." },
+    ]);
+    const f = runtimeFixture(model.provider, { codemodeEnabled: true,
+      helperTool: { name: "delegate_task", description: "Ask another assistant", parameters: { type: "object", properties: {} } } });
+    await f.runtime.prompt("@codex check", "user-1", "turn-1");
+    expect(model.requests[0].tools?.some(tool => tool.name === "delegate_task")).toBe(true);
+    expect(f.executed).toEqual([{ toolName: "delegate_task", toolCallId: expect.stringMatching(/^call_assistant/) }]);
   });
 
   it("runs nested calls through the Host pipeline, gates on ToolSearch, records lineage and usage", async () => {

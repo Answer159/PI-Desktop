@@ -1,3 +1,4 @@
+import { lazy, Suspense, useState } from "react";
 import { sidebarModuleVisible } from "@pi-desktop/shared";
 import { useTranslation } from "react-i18next";
 import { useUpdateState } from "../hooks/use-update-state";
@@ -5,8 +6,10 @@ import { api } from "../lib/api";
 import { usePluginBrowseState } from "../features/plugins/browse-state";
 import { useAppStore } from "../stores/app-store";
 import { useRemoteComputers } from "../features/lan-webui/use-remote-computers";
-import { IconMonitor, IconClock, IconNewSession, IconPlug, IconSettings } from "./icons";
+import { IconActivity, IconMonitor, IconClock, IconNewSession, IconPlug, IconSettings } from "./icons";
 import { Button, cx, TooltipButton } from "./ui";
+
+const AgentBoard = lazy(() => import("../features/agent-board/AgentBoard"));
 
 /**
  * The sidebar's primary destinations, above the session lists: start a new
@@ -31,6 +34,8 @@ export function SidebarPrimaryNav({
   );
   const modules = useAppStore((s) => s.settings?.sidebarModules);
   const remote = useRemoteComputers();
+  const [boardOpen, setBoardOpen] = useState(false);
+  const showBoard = sidebarModuleVisible(modules, "agentBoard");
   const showRemote = sidebarModuleVisible(modules, "remoteComputers");
   const showNewTask = sidebarModuleVisible(modules, "newTask");
   const showScheduled =
@@ -41,7 +46,7 @@ export function SidebarPrimaryNav({
     setPage("plugins");
   };
 
-  if (!showNewTask && !showScheduled && !showPluginMarket && !showRemote) return null;
+  if (!showNewTask && !showScheduled && !showPluginMarket && !showRemote && !showBoard) return null;
 
   return (
     <nav className="sidebar-primary-nav" aria-label={t("nav.primary")}>
@@ -59,6 +64,15 @@ export function SidebarPrimaryNav({
           <span className="sidebar-primary-label">{t("nav.newTask")}</span>
         </button>
       )}
+      {showBoard && (
+        <Button variant="ghost" type="button" className="sidebar-primary-item"
+          aria-haspopup="dialog" data-nav="agent-board"
+          onClick={() => { onBeforeNavigate?.(); setBoardOpen(true); }}>
+          <IconActivity size={15} aria-hidden />
+          <span className="sidebar-primary-label">{t("board:title")}</span>
+        </Button>
+      )}
+      {boardOpen && <Suspense fallback={null}><AgentBoard onClose={() => setBoardOpen(false)} /></Suspense>}
       {showScheduled && (
         <button
           type="button"

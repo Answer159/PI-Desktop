@@ -132,7 +132,12 @@ async function dispatch(host: LanHost, workspace: LanWorkspace, binding: Binding
   const items = Array.isArray(messages.items) ? messages.items.filter(item =>
     item && (item.role === "user" || item.role === "assistant") && typeof item.text === "string" && (item.text.trim() || item.images?.length || item.video)
   ) : [];
-  return { session: chat.session, activeTurnId: chat.activeTurnId, modelLabel: chat.modelLabel, canSelectModel: chat.canSelectModel, supportsImages: true, supportsVideo: true, liveText: chat.liveText, waiting: chat.waiting, messages: { items, nextCursor: messages.nextCursor ?? null } };
+  return {
+    ...(chat.parentId ? { parentId: chat.parentId } : {}),
+    ...(chat.children ? { children: chat.children } : {}),
+    session: chat.session, activeTurnId: chat.activeTurnId, modelLabel: chat.modelLabel, canSelectModel: chat.canSelectModel,
+    supportsImages: !chat.textOnly, supportsVideo: !chat.textOnly,
+    ...(chat.textOnly ? { supportsQueue: false } : {}), liveText: chat.liveText, waiting: chat.waiting, messages: { items, nextCursor: messages.nextCursor ?? null } };
 }
 
 export function createDesktopLink(getHost: () => LanHost | null, workspace: LanWorkspace, changed: () => void) {
@@ -243,7 +248,11 @@ export function createDesktopLink(getHost: () => LanHost | null, workspace: LanW
   }
   timer = setTimeout(() => void tick(), 1000);
   return {
-    view: () => ({ ready: initialized, bound: !!binding, online }),
+    view: () => ({
+      ready: initialized, bound: !!binding, online,
+      // This is a selection hint only. The phone must authenticate as the owner.
+      mobileUrl: binding ? MIXAI_ORIGIN + "/remote-computers?device=" + encodeURIComponent(binding.id) : undefined,
+    }),
     async set(enabled: boolean, mobileControl: boolean | "modes" = false) {
       const host = getHost();
       if (!host) throw new LanError(503, "DESKTOP_UNAVAILABLE");

@@ -34,6 +34,7 @@ let launches = 0;
 const copied = [];
 const view = {
   enabled: false, running: false, origin: null, address: null, port: null, code: null, devices: [], error: null,
+  cloud: { bound: true, ready: true, online: true, mobileUrl: "https://imixai.xyz/remote-computers?device=desktop" },
   interfaces: [{ address: "192.168.1.20", name: "Wi-Fi" }],
 };
 let stateReads = 0;
@@ -57,7 +58,7 @@ window.piDesktop = {
     }
     if (channel !== admin) return { ok: true, data: null };
     if (action.kind === "state") {
-      if (++stateReads <= 2) throw new Error("Desktop temporarily unavailable");
+      if (import.meta.env.DEV && ++stateReads <= 2) throw new Error("Desktop temporarily unavailable");
       return snapshot();
     }
     writes.push(action);
@@ -134,6 +135,11 @@ window.lanSettingsProbe = async () => {
     await wait(() => section() && toggle(), "release settings offer the opt-in LAN listener");
     click(button("Open remote computers"));
     await wait(() => launches === 1, "launch without binding this computer");
+    await wait(() => button(lanEn.phoneScan), "bound phone entry");
+    click(button(lanEn.phoneScan));
+    await wait(() => q("#phone-connect-title") && q(".lan-pair-qr"), "show phone QR without the LAN listener");
+    click(button(lanEn.copy));
+    await wait(() => copied.includes(view.cloud.mobileUrl), "copy only device selection URL");
     check(writes.length === 0, "opening the controller never binds this device");
     rootNode.unmount();
     return { visible: true };

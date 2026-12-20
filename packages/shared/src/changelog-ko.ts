@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.24.17",
+    date: "2026-12-20",
+    highlights: [
+      "기본 선택은 PI입니다. 대화 상단에서 Codex 또는 Claude Code로 전환하고 안내에 따라 설치하고 로그인할 수 있습니다.",
+      "하위 대화를 펼쳐 진행 상황을 확인하고 추가 질문을 하거나 변경 사항을 승인하세요. 같은 로컬 네트워크의 휴대폰에서도 가능합니다.",
+    ],
+  },
+  {
     version: "0.24.16",
     date: "2026-12-18",
     highlights: [

@@ -4,6 +4,7 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import { SessionAgents } from "../features/agent-board/AgentControls";
 import { isRemoteSession } from "../lib/remote-session-safety";
 import { normalizeProjectPath } from "../lib/sidebar-session-groups";
 import {
@@ -320,6 +321,8 @@ export function ConversationTopbar({
       </div>
 
       <div className="ct-right">
+        {!remoteSession && !scheduledSession && activeSession?.source !== "pi-native" &&
+          <SessionAgents key={activeSessionId ?? workspace?.path ?? ""} />}
         <div className="ct-actions">
           <TooltipButton
             type="button"

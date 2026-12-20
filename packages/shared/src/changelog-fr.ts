@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.24.17",
+    date: "2026-12-20",
+    highlights: [
+      "PI reste le choix par défaut. Passez à Codex ou Claude Code en haut de la conversation et suivez les étapes d’installation et de connexion.",
+      "Dépliez une sous-conversation pour suivre le travail, poser une question ou approuver les modifications, même depuis un téléphone sur le réseau local.",
+    ],
+  },
+  {
     version: "0.24.16",
     date: "2026-12-18",
     highlights: [

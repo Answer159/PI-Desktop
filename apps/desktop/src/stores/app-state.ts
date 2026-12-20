@@ -246,7 +246,7 @@ export type AppState = {
   /** Returns true once accepted unless concurrent smart Stop restores it. */
   sendPrompt: (
     content: string,
-    draft?: ComposerDraftSnapshot,
+    draft?: ComposerDraftSnapshot & { external?: import("@pi-desktop/shared").ExternalAgent },
     targetSessionId?: string,
     onAccepted?: (sessionId: string) => void,
   ) => Promise<boolean>;

@@ -38,6 +38,7 @@ export function listLanInterfaces(source = networkInterfaces()): LanInterface[] 
 
 export function createLanWebUiService(deps: {
   allowLan?: boolean | "loopback";
+  exportCa?(der: Buffer): Promise<void>;
   confirmMobileControl?(lan: boolean): Promise<boolean | "modes">;
   workspace: Omit<LanWorkspaceDeps, "organization" | "notifyDesktop">;
   dataDir: string;
@@ -154,6 +155,7 @@ export function createLanWebUiService(deps: {
     return {
       directoryLink: contactLink,
       cloud: cloud.view(),
+      caFingerprint: edge?.certificate.fingerprint256,
       enabled: saved.enabled,
       running: server !== null,
       origin: server?.origin() ?? null,
@@ -177,6 +179,10 @@ export function createLanWebUiService(deps: {
           await cloud.set(action.enabled === true, action.enabled === true && !cloud.view().bound && (await deps.confirmMobileControl?.(false) ?? false));
           break;
         case "state":
+          break;
+        case "exportCa":
+          if (!edge || !deps.exportCa) throw new LanError(409, "NOT_RUNNING");
+          await deps.exportCa(edge.certificate.raw);
           break;
         case "start": {
           const port = Number.isInteger(action.port) && action.port > 0 && action.port < 65_536 ? action.port : DEFAULT_PORT;

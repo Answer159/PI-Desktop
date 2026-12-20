@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.24.17",
+    date: "2026-12-20",
+    highlights: [
+      "PI stays selected by default. Switch to Codex or Claude Code at the top of the chat, with help installing and signing in.",
+      "Expand a subchat to check progress, follow up or approve changes, including from a phone on your local network.",
+    ],
+  },
+  {
     version: "0.24.16",
     date: "2026-12-18",
     highlights: [

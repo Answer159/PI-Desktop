@@ -32,8 +32,9 @@ test("settings sidebar modules hide and restore each sidebar module", async () =
       "/src/components/settings/SidebarModulesSettings.tsx",
     );
     const { useAppStore } = await server.ssrLoadModule("/src/stores/app-store.ts");
+    const { boardEn } = await server.ssrLoadModule("/src/locales/board.ts");
     const { lanEn } = await server.ssrLoadModule("/src/locales/lan.ts");
-    await i18n.init({ lng: "en", resources: { en: { translation: catalogs.en, lan: lanEn } } });
+    await i18n.init({ lng: "en", resources: { en: { translation: catalogs.en, lan: lanEn, board: boardEn } } });
 
     const seed = {
       sessions: [
@@ -85,6 +86,7 @@ test("settings sidebar modules hide and restore each sidebar module", async () =
       );
     const markers = {
       newTask: 'data-nav="new-task"',
+      agentBoard: 'data-nav="agent-board"',
       scheduled: 'data-nav="scheduled"',
       pluginMarket: 'data-nav="plugins"',
       remoteComputers: 'data-nav="remote-computers"',
@@ -105,7 +107,7 @@ test("settings sidebar modules hide and restore each sidebar module", async () =
       [...html.matchAll(/data-sidebar-session-row="([^"]+)"/g)].map((match) => match[1]);
     const toggle = (html, label) =>
       html.match(new RegExp(`<button[^>]*role="switch"[^>]*aria-label="${label}"[^>]*>`))?.[0] ?? "";
-    const label = (id) => id === "remoteComputers" ? lanEn.cloudTitle : catalogs.en.settings.sidebarModule[id];
+    const label = (id) => id === "agentBoard" ? boardEn.title : id === "remoteComputers" ? lanEn.cloudTitle : catalogs.en.settings.sidebarModule[id];
 
     // Default: every module renders and every switch is on.
     const defaults = renderSidebar({});

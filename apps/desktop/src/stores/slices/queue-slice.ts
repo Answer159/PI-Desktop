@@ -1,4 +1,5 @@
 import i18n from "i18next";
+import { rememberAgent } from "../../features/agent-board/preference";
 import { fileLineLabel, formatFileInsert } from "@pi-desktop/shared";
 import type {
   AgentQueueChangedEvent,
@@ -410,6 +411,11 @@ export function createQueueSlice({
     },
 
     sendPrompt: async (content, draft, requestedSessionId, onAccepted) => {
+      const external = draft?.external;
+      if (external && draft?.fileReferences.length) {
+        get().showToast(i18n.t("board:textOnly"), { variant: "info" });
+        return false;
+      }
       let sessionId = requestedSessionId ?? get().activeSessionId;
       const target = get().sessions.find((session) => session.id === sessionId) ?? (sessionId ? { id: sessionId } : undefined);
       if (!sessionAllows(target, "canPrompt")) return false;
@@ -427,6 +433,7 @@ export function createQueueSlice({
           const createdId = await materializeDraftSession();
           if (!createdId) return false;
           sessionId = createdId;
+          if (external) rememberAgent(sessionId, external);
           const key = `session:${createdId}`;
           if (pendingSubmissions.has(key)) return false;
           pendingSubmissions.add(key);
@@ -435,6 +442,7 @@ export function createQueueSlice({
         if (!sessionId) throw new Error(i18n.t("errors.noActiveSession"));
         if (get().pendingPlans[sessionId]?.status === "pending") return false;
         if (get().runningSessions[sessionId]) {
+          if (external) return false;
           // Native Pi children have no Desktop prompt queue. Reject the send
           // here so the caller restores the draft instead of round-tripping a
           // queue item the backend refuses.
@@ -529,6 +537,7 @@ export function createQueueSlice({
             messageId: optimisticMessage.id,
             viewingSessionId: isRemoteSession(current) ? null : viewingSessionIdForPrompt(get(), sessionId),
             attachments: draft ? promptAttachmentsFromDraft(draft.fileReferences) : [],
+            ...(external ? { external } : {}),
           });
           const submitted = runtime.submittedComposerDrafts.get(startedIn);
           if (submitted?.abortResolution && (await submitted.abortResolution)) {

@@ -1,3 +1,6 @@
+import { TRUSTED_CHAT_AGENT } from "@pi-desktop/agent-host";
+import type { ExternalAgent } from "@pi-desktop/shared";
+import { availableAgents, chatWorkspace, piDelegationHandler, delegateTool, externalTurn, startExternalChat } from "../agent-board/conversation";
 import { backgroundContinuationOrigin, backgroundCompletionMessage } from "../runtime/background-continuations";
 import { expandMcpInvocation } from "../composer-mcp";
 import { IPC, ErrorCodes, compactionRecordId, composeMentionPrompt, findSkillMentions, isGlobalPermissionMode, isRpcTimeoutError, type AgentEventEnvelope, type AgentPromptRequest, type AgentSteerRequest, type UiMessage, type AgentQueuePushRequest, type AgentStopRequest, type AgentStopSubagentsRequest, type AskToolResolution, type GlobalPermissionMode, type MessageUsage, type PendingInteractiveRequests, type PlanExecutionFinishStatus, type PlanResolutionResult, type PlanResolveRequest, type VoiceOrigin } from "@pi-desktop/shared";
@@ -43,6 +46,7 @@ export type AgentIpcDependencies = {
   approvedExecutionIdsBySession: Map<string, string>;
   claimedExecutionSessions: Map<string, string>;
   resolveAgentRuntimeLaunch: (...args: any[]) => Promise<any>;
+  childSessions: ReturnType<typeof import("../agent-board/children").createChildSessions>;
   acquireSessionOperation: (sessionId: string) => Promise<() => void>;
   finishTurn: FinishTurn;
   /**
@@ -109,6 +113,7 @@ export function registerAgentIpc({
   approvedExecutionIdsBySession,
   claimedExecutionSessions,
   resolveAgentRuntimeLaunch,
+  childSessions,
   acquireSessionOperation,
   finishTurn,
   lockAbortReason,
@@ -127,6 +132,8 @@ export function registerAgentIpc({
   // mark is what keeps a queued prompt from starting against a compacting
   // runtime (issue #2289).
   const compactingSessions = new Set<string>();
+  // Only interactive local PI turns may ask another provider for help.
+  const helperTurns = new Map<string, string>();
   let host: HostProcess | null = null;
   let sidecar: AgentSidecar | null = null;
   let agentHostBridge: AgentHostBridge | null = null;
@@ -214,7 +221,17 @@ export function registerAgentIpc({
     });
   }
 
-  handle(IPC.invoke.agentPrompt, async (req: AgentPromptRequest) => {
+  handle(IPC.invoke.agentPrompt, async (req: AgentPromptRequest & { [TRUSTED_CHAT_AGENT]?: ExternalAgent }) => {
+    const external = req[TRUSTED_CHAT_AGENT];
+    const child = childSessions?.link(req.sessionId);
+    if (child && (child.agent !== (external ?? "pi") || req.startGoal || req.sessionMessageId)) {
+      throw new Error("Use the assigned assistant in this child session");
+    }
+    if (external && (req.sessionId.startsWith("native-pi:") || req.startGoal || req.sessionMessageId ||
+        req.attachments?.length || req.voiceOrigin || req.truncateFromMessageId || req.truncateBefore !== undefined ||
+        typeof req.content !== "string" || !req.content.trim() || req.content.length > 64000)) {
+      throw new Error("External agents require a text prompt in a local chat");
+    }
     // Set only on an in-process request built by the Agent Host bridge for a
     // Host-started mode run turn; a renderer or plugin request never has it.
     const modeOrigin = modeContinuationOrigin(req);
@@ -228,7 +245,7 @@ export function registerAgentIpc({
     if (req.permissionMode !== undefined && !isPermissionCeiling(req.permissionMode)) {
       throw Object.assign(new Error("Invalid per-turn permission ceiling"), { errorCode: ErrorCodes.INVALID_ARGUMENT });
     }
-    const permissionCeiling = req.permissionMode;
+    const permissionCeiling = child ? "ask" : req.permissionMode;
     if (req.sessionId.startsWith("native-pi:")) {
       if (startGoal) rejectNativeAgentOperation(req.sessionId);
       if (permissionCeiling) {
@@ -271,7 +288,7 @@ export function registerAgentIpc({
     // cleared only when the sidecar call settles, so a prompt that acquires
     // the operation after a compaction started always sees it here — checking
     // before the acquire would race the compaction's own setup window.
-    if (compactingSessions.has(req.sessionId)) {
+    if (compactingSessions.has(req.sessionId) || externalTurn(req.sessionId)) {
       throw Object.assign(new Error("Session is compacting"), {
         errorCode: ErrorCodes.AGENT_BUSY,
       });
@@ -295,7 +312,7 @@ export function registerAgentIpc({
     const settings = await host.call<any>("settings.get");
     const sessionResult = await host.call<{ session?: any }>("session.get", {
       id: req.sessionId,
-      messageLimit: 1,
+      messageLimit: external ? 24 : 1,
     });
     let session = sessionResult.session;
     if (!session) {
@@ -305,6 +322,42 @@ export function registerAgentIpc({
     }
     if (background && (session.mode !== "agent" || settings.backgroundJobContinuationEnabled !== true || session.remoteWorkspace)) {
       throw Object.assign(new Error("Background continuation is no longer allowed"), { errorCode: "PERMISSION_DENIED" });
+    }
+    if (external) {
+      if (modeOrigin || background || activeTurns.has(req.sessionId) || session.remoteWorkspace || session.scheduledRun ||
+          (session.source && session.source !== "desktop") || (session.mode ?? "agent") !== "agent" ||
+          !availableAgents(dataDir).includes(external)) {
+        throw new Error("Agent unavailable for this chat");
+      }
+      const owner = host;
+      const project = await chatWorkspace(owner, req.sessionId, session, dataDir);
+      // A cached PI runtime would otherwise resume without the external messages.
+      await sidecar.call("agent.disposeSession", { sessionId: req.sessionId });
+      const turn = await owner.call<{ turnId: string; permissionCeiling?: unknown }>("session.beginTurn", {
+        sessionId: req.sessionId, providerId: "external-agent", modelId: external,
+        ...turnCeilingParams(permissionCeiling),
+      });
+      const turnId = turn.turnId;
+      if (!turnId) throw new Error("Missing durable turn");
+      activeTurns.set(req.sessionId, turnId);
+      recordTurnStart(req.sessionId, turnId);
+      activeTurnUsages.delete(req.sessionId);
+      try {
+        assertTurnCeilingRecorded(permissionCeiling, turn);
+        const history: UiMessage[] = session.messages ?? [];
+        return await startExternalChat({
+          sessionId: req.sessionId, turnId, project, dataDir, agent: external, history, host: owner,
+          emit: emitAgentEvent, finish: finishTurn,
+          settled: (id, decision) => getAgentHostBridge()?.settleApproval(id, { decision }),
+          runChild: child ? undefined : childSessions.run,
+          current: () => getHost() === owner && activeTurns.get(req.sessionId) === turnId,
+          user: { id: durableUserMessageId(req.messageId, history), role: "user", turnId,
+            content: req.content, createdAt: new Date().toISOString(), status: "complete" },
+        });
+      } catch (error) {
+        await finishTurn(req.sessionId, "error", (error as { errorCode?: string }).errorCode, { turnId });
+        throw error;
+      }
     }
     // Validate explicit MCP selection before a turn or history replacement.
     // Use the session's project, never the currently focused renderer project.
@@ -679,10 +732,27 @@ export function registerAgentIpc({
         emitAgentEvent({ sessionId: req.sessionId, turnId: durableTurnId, ts: Date.now(), event: { type: "message_end", message: completion } });
         if (getHost() !== host || getSidecar() !== sidecar || !isTurnDispatchable(req.sessionId, durableTurnId)) throw new Error("Background continuation dispatch expired");
       }
+      const helpers = !child && promptMode === "agent" && !session.remoteWorkspace && !session.scheduledRun &&
+        (!session.source || session.source === "desktop") && !sessionMessage && !modeOrigin && !background &&
+        !preparedMode?.modeTurn && !isAutomationRequest(req) && !scheduledRunsBySession?.has(req.sessionId) &&
+        typeof sidecar.setLocalTool === "function" ? availableAgents(dataDir) : [];
+      if (helpers.length) {
+        for (const [id, turn] of helperTurns) if (activeTurns.get(id) !== turn) helperTurns.delete(id);
+        helperTurns.set(req.sessionId, durableTurnId);
+        const owner = host;
+        const runtime = sidecar;
+        runtime.setLocalTool("delegate_task", piDelegationHandler({
+          host: owner, dataDir, helperTurns, emit: emitAgentEvent, runChild: childSessions.run,
+          current: (id, turn) => getHost() === owner && getSidecar() === runtime &&
+            activeTurns.get(id) === turn && isTurnDispatchable(id, turn),
+          settled: (id, decision) => getAgentHostBridge()?.settleApproval(id, { decision }),
+        }));
+      }
       result = await sidecar.call<{ accepted: boolean; turnId: string }>(
         "agent.prompt",
         {
           ...launch.sidecarParams,
+          ...(helpers.length ? { pluginTools: [...(launch.sidecarParams.pluginTools ?? []), delegateTool(helpers)] } : {}),
           mode: preparedMode?.modeTurn ? preparedMode.definition.id : promptMode,
           ...(modeDefinition ? { modeDefinition: toSidecarModeDefinition(modeDefinition) } : {}),
           ...(preparedMode?.modeTurn ? { modeTurn: preparedMode.modeTurn } : {}),
@@ -845,6 +915,11 @@ export function registerAgentIpc({
     // while, and a terminal event arriving in that window must not settle the
     // turn as completed.
     lockAbortReason(req.sessionId, abortedTurnId);
+    const chat = externalTurn(req.sessionId);
+    if (chat && chat.turnId === abortedTurnId) {
+      chat.controller.abort();
+      return { ok: true, aborted: true };
+    }
     const executionId =
       approvedExecutionIdsBySession.get(req.sessionId) ??
       [...claimedExecutionSessions].find(
@@ -899,6 +974,11 @@ export function registerAgentIpc({
     if (req.turnId && activeTurnId !== req.turnId) {
       return { requested: false };
     }
+    const chat = externalTurn(req.sessionId);
+    if (chat && chat.turnId === activeTurnId) {
+      chat.controller.abort();
+      return { requested: true };
+    }
     logger.app("session", "info", "prompt graceful stop requested", {
       sessionId: req.sessionId,
       ...(req.turnId ? { turnId: req.turnId } : {}),
@@ -911,6 +991,8 @@ export function registerAgentIpc({
 
   handle(IPC.invoke.agentGetStatus, async (sessionId: string) => {
     if (!sidecar) throw new Error("sidecar unavailable");
+    const chat = externalTurn(sessionId);
+    if (chat) return { status: { sessionId, isRunning: true, currentTurnId: chat.turnId, pendingToolConfirmations: 0 } };
     return sidecar.call("agent.getStatus", { sessionId });
   });
 

@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.24.17",
+    date: "2026-12-20",
+    highlights: [
+      "預設使用 PI，也能在對話頂端切換至 Codex 或 Claude Code。首次使用可依提示安裝和登入。",
+      "展開子對話查看進度、追問或核准變更。手機連上區域網路後也能繼續處理。",
+    ],
+  },
+  {
     version: "0.24.16",
     date: "2026-12-18",
     highlights: [

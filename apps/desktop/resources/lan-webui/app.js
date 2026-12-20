@@ -849,7 +849,7 @@
     return left;
   }
 
-  const freshChat = () => ({ older: [], olderCursor: undefined, phase: null, open: new Set(), items: [], keys: null, pendingTexts: new Set(), hadLive: false });
+  const freshChat = () => ({ childrenOpen: false, older: [], olderCursor: undefined, phase: null, open: new Set(), items: [], keys: null, pendingTexts: new Set(), hadLive: false });
   const chatState = { sessionId: null, ...freshChat() };
   const phaseText = { running: "running", "waiting-approval": "waitingApproval", "waiting-input": "waitingInput", idle: "replyDone" };
   const nearBottom = () => {
@@ -859,6 +859,23 @@
   function syncJump() {
     const jump = document.getElementById("jump-latest");
     if (jump) jump.hidden = nearBottom();
+  }
+
+  function assistantThreads(children) {
+    if (!children?.length) return null;
+    const status = { running: "running", waiting: "childWaiting", completed: "replyDone", failed: "childFailed", stopped: "childStopped" };
+    const active = children.find(item => item.status === "waiting") || children.find(item => item.status === "running");
+    const summary = t("childChats") + " · " + children.length + (active ? " · " + t(status[active.status]) : "");
+    const group = el("details", { class: "assistant-threads", open: chatState.childrenOpen }, [
+      el("summary", { text: summary, id: "child-threads" }),
+      el("div", {}, children.map(child => el("button", {
+        type: "button", onclick: () => go("#/s/" + enc(child.id)),
+      }, [el("span", { text: child.title || child.agent }), el("small", { text: t(status[child.status]) })]))),
+    ]);
+    group.addEventListener("toggle", () => {
+      if (group.isConnected) chatState.childrenOpen = group.open;
+    });
+    return group;
   }
 
   async function renderChat(token, sessionId, refresh) {
@@ -970,7 +987,7 @@
     const title = session.title || t("untitled");
     const head = header({
       title,
-      backTo: projectHash(session.projectId),
+      backTo: conversation.parentId ? "#/s/" + enc(conversation.parentId) : projectHash(session.projectId),
       subtitle: [
         scopeMeta(session),
         !conversation.canSelectModel && conversation.modelLabel ? { text: conversation.modelLabel, class: "model" } : null,
@@ -980,7 +997,7 @@
       actions: [moreButton(title, [
         ...organizeActions("sessions", session),
         { icon: "more", label: t(state.showTools ? "hideTools" : "showTools"), run: () => { state.showTools = !state.showTools; render({ refresh: true }); } },
-        ...(canChat ? [{ icon: "laptop", label: t("permissions"), run: () => companion.permissions(sessionId) }] : []),
+        ...(canChat && !conversation.parentId ? [{ icon: "laptop", label: t("permissions"), run: () => companion.permissions(sessionId) }] : []),
       ])],
     });
     const jump = el("button", {
@@ -991,7 +1008,7 @@
       "aria-label": t("jumpLatest"),
       onclick: () => window.scrollTo({ top: scroller.scrollHeight, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }),
     }, icon("down", "sm"));
-    const dock = el("div", { class: "chat-dock" }, [jump, ...notices, queue, composer, composer ? el("small", { id: "dictation-hint", class: "dictation-hint", text: t("dictation") }) : null]);
+    const dock = el("div", { class: "chat-dock" }, [jump, assistantThreads(conversation.children), ...notices, queue, composer, composer ? el("small", { id: "dictation-hint", class: "dictation-hint", text: t("dictation") }) : null]);
     const changed = show(`chat:${sessionId}`, head, messages, dock);
     if (atBottom) scroller.scrollTop = scroller.scrollHeight;
     syncJump();
@@ -1062,7 +1079,7 @@
     // One obvious action: Stop while a reply runs, Send (or queue) once there is text.
     const sync = () => {
       const hasText = Boolean(input.value.trim()) || photos.has(sessionId);
-      send.hidden = running && !hasText;
+      send.hidden = running && (!hasText || conversation.textOnly === true);
       const savingModel = modelPicker.isSaving(sessionId);
       send.disabled = state.sending || photo.disabled || savingModel || !hasText || !state.online;
       if (modelTrigger) {
@@ -1086,7 +1103,7 @@
     const submit = async () => {
       const image = photos.get(sessionId);
       const text = input.value.trim() || (image?.file ? t("videoAttached") : image ? t("describePhoto") : "");
-      if (!text || photo.disabled || state.sending || modelPicker.isSaving(sessionId) || !state.online) return;
+      if ((running && conversation.textOnly) || !text || photo.disabled || state.sending || modelPicker.isSaving(sessionId) || !state.online) return;
       state.sending = true;
       // Show the message at once; the Host record replaces it when it lands.
       const entry = { text, seen: userCount(chatState.items, text), acked: 0 };
@@ -1127,7 +1144,7 @@
     });
     setTimeout(fit, 0);
     sync();
-    return el("div", { class: modelTrigger ? "composer has-model-picker" : "composer" }, [input, modelTrigger, el("div", { class: "actions" }, [picker, photo, stop, send])]);
+    return el("div", { class: modelTrigger ? "composer has-model-picker" : "composer" }, [input, modelTrigger, el("div", { class: "actions" }, [conversation.textOnly ? null : picker, conversation.textOnly ? null : photo, stop, send])]);
   }
 
   async function render(options = {}) {

@@ -19,6 +19,7 @@ export type LocalToolResult = {
 
 export type LocalToolHandler = (input: {
   sessionId: string;
+  turnId?: string;
   toolCallId: string;
   args: unknown;
   signal: AbortSignal;
@@ -297,7 +298,8 @@ export class AgentSidecar {
       ? imageBatchTimeoutMs(videoGeneration ? 1 : imageGenerationItems(input.args).length)
       : computerUse
         ? COMPUTER_CALL_TIMEOUT_MS + 30_000
-        : DEFAULT_RPC_TIMEOUT_MS;
+        // Include two minutes for approval and a full 30-minute child turn.
+        : params.toolName === "delegate_task" ? 32 * 60_000 + 10_000 : DEFAULT_RPC_TIMEOUT_MS;
     const controller = new AbortController();
     this.localToolControllers.set(key, controller);
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -599,6 +601,7 @@ export class AgentSidecar {
                 }
               : await this.runLocalTool(localTool, {
                   sessionId: String(params.sessionId ?? ""),
+                  ...(typeof params.turnId === "string" ? { turnId: params.turnId } : {}),
                   toolCallId: String(params.toolCallId ?? ""),
                   args: params.args,
                 }, params);

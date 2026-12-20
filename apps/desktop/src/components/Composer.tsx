@@ -6,8 +6,12 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { AssistantThreads } from "../features/agent-board/AssistantThreads";
+import { useAssistantHints } from "../features/agent-board/AgentControls";
+import { draftChoice, selectDraftAgent, savedAgent, subscribeAgent } from "../features/agent-board/preference";
 import type {
   Mode,
   PermissionMode,
@@ -257,7 +261,7 @@ export function Composer({
   const inputBlocked = approvalBlocksInput || pasting || nativeInputBlocked;
   const controlsBlocked = approvalPending || nativeSession || !sessionAllows(capabilitySession, "canConfigureModel");
   // SubmitPlan terminates its turn. Wait for its terminal event before starting the revision.
-  const sendBlocked = inputBlocked || (Boolean(revisionPlan) && isRunning);
+
   // Edit returns one queued row to the composer. The row is removed and its
   // captured draft becomes the input, so the input must be empty first: the
   // live read is the only current source (the draft cache is not per keystroke).
@@ -331,6 +335,12 @@ export function Composer({
   const mode: Mode = activeSession
     ? activeSession.mode
     : (draftConfiguration?.mode ?? settings?.defaultMode ?? "agent");
+  const allowAgentPicker = localToolsAllowed && !nativeSession && !remoteSession && mode === "agent" && !revisionPlan;
+  const sessionAgent = useSyncExternalStore(subscribeAgent, () =>
+    activeSessionId ? savedAgent(activeSessionId) : draftChoice(localWorkspacePath));
+  const chatAgent = allowAgentPicker ? activeSession?.assistantLink?.agent ?? sessionAgent : "pi";
+  const external = chatAgent !== "pi" ? chatAgent : undefined;
+  const sendBlocked = inputBlocked || (Boolean(revisionPlan || external) && isRunning);
   // Only the builtin Plan negotiates a proposal; Goal runs as a staged mode.
   const planningLive =
     isRunning && planningState === "planning" && mode === "plan";
@@ -454,19 +464,27 @@ export function Composer({
   });
   composerTransformInvalidateRef.current = composerTransformController.invalidate;
 
+  const agentReady = external ? promptAllowed : modelReady;
   const submitController = useComposerSubmit({
     value,
     draftKey,
     activeSessionId,
-    modelReady,
+    modelReady: agentReady,
     invalidateComposerTransforms,
     sendBlocked,
-    localCommandsAllowed: localToolsAllowed && !approvalPending,
-    steeringAllowed: sessionAllows(capabilitySession, "canSteer"),
+    localCommandsAllowed: !external && localToolsAllowed && !approvalPending,
+    steeringAllowed: !external && sessionAllows(capabilitySession, "canSteer"),
     pasting,
     activeFileReferences,
     t,
-    sendPrompt: revisionPlan ? (content, draft) => sendPlanRevision(revisionPlan, content, draft) : sendPrompt,
+    sendPrompt: revisionPlan ? (content, draft) => sendPlanRevision(revisionPlan, content, draft) : external
+      ? (content, draft, id, accepted) => sendPrompt(content, {
+          ...(draft ?? { text: content, fileReferences: [] }), external,
+        }, id, sessionId => {
+          if (!activeSessionId) selectDraftAgent(localWorkspacePath, "pi");
+          accepted?.(sessionId);
+        })
+      : sendPrompt,
     steerPrompt,
     sendQueuedNow,
     queuedPrompts,
@@ -503,7 +521,10 @@ export function Composer({
       }
     },
   });
+  const assistantHints = useAssistantHints(allowAgentPicker && !activeSession?.assistantLink ? chatAgent : undefined);
   const completions = useComposerCompletions({
+    assistantHints,
+    external: !!external,
     value,
     cursor,
     composing,
@@ -554,6 +575,7 @@ export function Composer({
       data-composer-dock={variant}
     >
       <div className="composer-stack">
+        {activeSessionId && localToolsAllowed && <AssistantThreads key={activeSessionId} sessionId={activeSessionId} />}
         {/* One container for todo and background tasks: the tabs live in the
             header, so the gate now covers both the way it already covered the
             todo dock. */}
@@ -640,6 +662,8 @@ export function Composer({
             }}
           />
           <ComposerToolbar
+            childSession={!!activeSession?.assistantLink}
+            chatAgent={allowAgentPicker ? chatAgent : undefined}
             t={t}
             mode={mode}
             planningLive={planningLive}
@@ -653,7 +677,7 @@ export function Composer({
             setPermissionOpen={setPermissionOpen}
             controlsBlocked={controlsBlocked}
             localToolsAllowed={localToolsAllowed}
-            attachmentsAllowed={attachmentsAllowed}
+            attachmentsAllowed={!external && attachmentsAllowed}
             stopAllowed={sessionAllows(capabilitySession, "canStop")}
             pasting={pasting}
             pickAndAttach={pickAndAttach}
@@ -665,7 +689,7 @@ export function Composer({
             modelFastMode={sessionFastModeActive(provider, modelId, activeSession ?? draftConfiguration)}
             contextUsage={composerContextUsage ?? null}
             value={value}
-            modelReady={modelReady}
+            modelReady={agentReady}
             revisingPlan={Boolean(revisionPlan)}
             sendBlocked={sendBlocked}
             composerTransforms={composerTransforms}

@@ -43,7 +43,11 @@ export type TrustedModeOrigin = "host" | "approval";
 export const TRUSTED_BACKGROUND_CONTINUATION: unique symbol = Symbol("pi-desktop.backgroundContinuation");
 export type TrustedBackgroundContinuation = { id: string; host: object };
 
+/** A local UI or authenticated controller selected an external engine for this turn. */
+export const TRUSTED_CHAT_AGENT: unique symbol = Symbol("pi-desktop.chatAgent");
+
 export type TurnStartRequest = {
+  [TRUSTED_CHAT_AGENT]?: import("@pi-desktop/shared").ExternalAgent;
   [TRUSTED_MODE_ORIGIN]?: TrustedModeOrigin;
   [TRUSTED_BACKGROUND_CONTINUATION]?: TrustedBackgroundContinuation;
   sessionId: string;

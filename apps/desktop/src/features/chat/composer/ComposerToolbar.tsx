@@ -9,6 +9,7 @@ import {
   type PluginComposerTransformMeta,
 } from "@pi-desktop/shared";
 import { type AppState, useAppStore } from "../../../stores/app-store";
+import type { ChatAgent } from "@pi-desktop/shared";
 import { ComposerModePicker } from "./ComposerModePicker";
 import { modeErrorMessage } from "../../modes/mode-run-model";
 import { ComposerPermissionPicker } from "./ComposerPermissionPicker";
@@ -33,6 +34,8 @@ type ContextUsage = Parameters<typeof ContextUsageInspector>[0];
 export type ComposerToolbarProps = {
   t: TFunction;
   mode: Mode;
+  chatAgent?: ChatAgent;
+  childSession?: boolean;
   planningLive: boolean;
   providerId?: string;
   modelId?: string;
@@ -77,6 +80,8 @@ export type ComposerToolbarProps = {
 export function ComposerToolbar({
   t,
   mode,
+  chatAgent,
+  childSession,
   planningLive,
   providerId,
   modelId,
@@ -138,7 +143,7 @@ export function ComposerToolbar({
         {localToolsAllowed ? (
           <ComputerUseIndicator sessionId={workSessionId ?? null} abort={abort} />
         ) : null}
-        <ComposerModePicker
+        {!childSession && <ComposerModePicker
           t={t}
           mode={mode}
           planningLive={planningLive}
@@ -164,8 +169,8 @@ export function ComposerToolbar({
               });
             }
           }}
-        />
-        <ComposerPermissionPicker t={t} mode={mode}
+        />}
+        {!childSession && (!chatAgent || chatAgent === "pi") && <ComposerPermissionPicker t={t} mode={mode}
           composerPermissionMode={composerPermissionMode}
           permissionOpen={permissionOpen} setPermissionOpen={setPermissionOpen}
           controlsBlocked={controlsBlocked}
@@ -187,14 +192,14 @@ export function ComposerToolbar({
                     variant: "error",
                   });
                 }
-          }} />
+          }} />}
         {localToolsAllowed ? <ComposerControlSlots side="left" /> : null}
       </div>
 
       <div className="composer-right">
         {localToolsAllowed ? <ComposerControlSlots side="right" /> : null}
         {contextUsage ? <ContextUsageInspector {...contextUsage} /> : null}
-        <ComposerModelPicker
+        {(!chatAgent || chatAgent === "pi") && <ComposerModelPicker
           t={t}
           controller={modelMenu}
           modelLabel={modelLabel}
@@ -206,7 +211,7 @@ export function ComposerToolbar({
           controlsBlocked={controlsBlocked}
           onCloseOtherMenus={() => setPermissionOpen(false)}
           onOpenModelSettings={() => useAppStore.getState().setSettingsTab("agent")}
-        />
+        />}
         {composerTransforms.map((transform) => {
           const key = `${transform.pluginId}/${transform.id}`;
           const isActive = activeTransformKey === key;

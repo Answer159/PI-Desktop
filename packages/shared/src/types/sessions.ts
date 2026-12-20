@@ -34,6 +34,7 @@ export type SessionCapabilities = {
 };
 
 export type SessionSummary = {
+  assistantLink?: import("../agent-board.js").AssistantLink;
   remoteWorkspace?: RemoteWorkspace;
   id: string;
   /** Transcript authority. Omitted by older hosts and normalized to `desktop`. */

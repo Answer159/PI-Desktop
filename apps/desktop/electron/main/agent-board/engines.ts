@@ -15,6 +15,8 @@ export type Run = Pick<BoardTask, "engine" | "prompt" | "project" | "editable"> 
   images?: { mimeType: string; data: string }[];
   /** Present only for a supervised chat, never for autonomous board tasks. */
   ask?: Ask;
+  autoReview?: boolean;
+  onSteer?: (steer: (text: string, images: Run["images"]) => Promise<void>) => void;
   delegate?: ReturnType<typeof import("./conversation").delegateTool> & { execute(input: unknown): Promise<string> };
   controller: AbortController;
   publish(text: string): void;
@@ -114,6 +116,23 @@ export async function codexTurn(run: Run, child: ChildProcessWithoutNullStreams)
   const send = (value: object) => child.stdin.write(JSON.stringify(value) + "\n");
   let thread = "";
   let activeTurn = "";
+  let requestId = 3;
+  let pending: { id: number; turn: string; resolve(): void; reject(error: Error): void } | undefined;
+  const input = (text: string, images: Run["images"]) => [
+    { type: "text", text, text_elements: [] },
+    ...(images ?? []).map(image => ({ type: "image", url: "data:" + image.mimeType + ";base64," + image.data })),
+  ];
+  let closed = false;
+  run.onSteer?.(async (text, images) => {
+    signal.throwIfAborted();
+    if (!thread || !activeTurn || closed || pending) throw new Error("Codex is not ready for steering");
+    return new Promise<void>((resolve, reject) => {
+      pending = { id: ++requestId, turn: activeTurn, resolve, reject };
+      send({ id: requestId, method: "turn/steer", params: {
+        threadId: thread, expectedTurnId: activeTurn, input: input(text, images),
+      } });
+    });
+  });
   const edits = new Map<string, ToolAction>();
   let output = "";
   try {
@@ -155,6 +174,12 @@ export async function codexTurn(run: Run, child: ChildProcessWithoutNullStreams)
         send({ id: msg.id, error: { code: -32601, message: "Unsupported request" } });
         continue;
       }
+      if (pending && msg.id === pending.id) {
+        if (!msg.error && msg.result?.turnId === pending.turn) pending.resolve();
+        else pending.reject(new Error("Codex rejected steering input"));
+        pending = undefined;
+        continue;
+      }
       if (msg.error) throw new Error("Codex rejected request");
       if (msg.id === 1) {
         send({ method: "initialized" });
@@ -164,17 +189,14 @@ export async function codexTurn(run: Run, child: ChildProcessWithoutNullStreams)
           }] } : {}),
           ...(run.model ? { model: run.model } : {}),
           cwd: run.project, ephemeral: true, approvalPolicy: run.ask ? "untrusted" : "never",
-          ...(run.ask ? { approvalsReviewer: "user" } : {}),
+          ...(run.ask ? { approvalsReviewer: run.autoReview ? "auto_review" : "user" } : {}),
           sandbox: !run.ask && run.editable ? "workspace-write" : "read-only",
         } });
       } else if (msg.id === 2) {
         thread = msg.result?.thread?.id;
         if (typeof thread !== "string" || !thread) throw new Error("Invalid Codex thread");
         send({ id: 3, method: "turn/start", params: {
-          threadId: thread, input: [
-            { type: "text", text: run.prompt, text_elements: [] },
-            ...(run.images ?? []).map(image => ({ type: "image", url: "data:" + image.mimeType + ";base64," + image.data })),
-          ],
+          threadId: thread, input: input(run.prompt, run.images),
         } });
       } else if (msg.id === 3 && typeof msg.result?.turn?.id === "string") {
         activeTurn = msg.result.turn.id;
@@ -206,6 +228,8 @@ export async function codexTurn(run: Run, child: ChildProcessWithoutNullStreams)
     }
     throw failed ?? new Error("Codex disconnected");
   } finally {
+    closed = true;
+    pending?.reject(new Error("Codex turn ended"));
     signal.removeEventListener("abort", stop);
     stop();
   }

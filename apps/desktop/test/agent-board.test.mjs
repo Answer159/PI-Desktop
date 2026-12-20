@@ -330,6 +330,51 @@ test("external approvals are bound to one active turn, single use, time limited 
   assert.equal(events.at(-1).type, "tool_end");
 });
 
+test("Codex assisted chat steers only the current turn and records acknowledged input", async t => {
+  t.after(() => externalTurn("steer")?.controller.abort());
+  const child = Object.assign(new EventEmitter(), {
+    stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
+    exitCode: null, kill() { this.killed = true; },
+  });
+  const reply = value => child.stdout.write(JSON.stringify(value) + "\n");
+  const ready = Promise.withResolvers(), done = Promise.withResolvers();
+  const messages = [];
+  child.stdin.on("data", data => {
+    const { id, method, params } = JSON.parse(data);
+    if (id === 1) reply({ id, result: {} });
+    if (id === 2) {
+      ready.resolve(params);
+      reply({ id, result: { thread: { id: "thread" } } });
+    }
+    if (id === 3) reply({ id, result: { turn: { id: "native" } } });
+    if (method === "turn/steer") {
+      assert.equal(params.threadId, "thread");
+      assert.equal(params.expectedTurnId, "native");
+      reply(params.input[0].text === "retry" ? { id, error: { code: -1 } } : { id, result: { turnId: "native" } });
+    }
+  });
+  await startExternalChat({
+    sessionId: "steer", turnId: "pi-turn", agent: "codex", project: "repo", history: [],
+    options: { access: "accept-edits" }, user: { id: "u", role: "user", content: "start" },
+    host: { call: async (_, { message }) => messages.push(message) },
+    current: () => true, emit() {}, finish: (_, reason) => done.resolve(reason),
+  }, run => codexTurn(run, child));
+  const params = await ready.promise;
+  assert.equal(params.approvalsReviewer, "auto_review");
+  assert.equal(params.sandbox, "read-only");
+  await new Promise(resolve => setImmediate(resolve));
+  const chat = externalTurn("steer");
+  const steer = (id, content) => chat.steer({ id, role: "user", content, steering: true }, content, []);
+  await assert.rejects(steer("bad", "retry"));
+  await steer("ok", "change direction");
+  reply({ method: "item/agentMessage/delta", params: { threadId: "thread", delta: "ok" } });
+  reply({ method: "turn/completed", params: { threadId: "thread", turn: { id: "native", status: "completed" } } });
+  assert.equal(await done.promise, "completed");
+  assert.deepEqual(messages.filter(m => m.steering).map(m => [m.content, m.turnId]), [["change direction", "pi-turn"]]);
+  await assert.rejects(steer("late", "late"));
+  assert.equal(externalTurn("steer"), undefined);
+});
+
 test("Codex requests are limited to the active thread and turn and show the actual change", async () => {
   const child = Object.assign(new EventEmitter(), {
     stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
@@ -342,6 +387,7 @@ test("Codex requests are limited to the active thread and turn and show the actu
     const request = JSON.parse(data.toString());
     if (request.id === 1) write({ id: 1, result: {} });
     if (request.id === 2) {
+      assert.equal(request.params.approvalsReviewer, "user");
       assert.equal(request.params.approvalPolicy, "untrusted");
       assert.equal(request.params.model, "test-model");
       assert.equal(request.params.dynamicTools[0].name, "delegate_task");

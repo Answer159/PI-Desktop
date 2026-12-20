@@ -1,5 +1,6 @@
 export const boardEn = {
   local: "Installed", bundled: "Included with PI", managed: "Installed by PI", absent: "Not installed",
+  unavailable: "Unavailable", repair: "Repair in PI", detectFailed: "Couldn’t check assistants. Try again.",
   ready: "Signed in", signedOut: "Sign in required", unknown: "Sign-in unknown",
   manage: "Manage agents…", refresh: "Check again", detect: "Checking…", install: "Install", login: "Sign in", relogin: "Sign in again",
   authorize: "Finish sign-in in your browser.", installing: "Installing in PI’s private tools folder…",
@@ -10,7 +11,9 @@ export const boardEn = {
   assistant: "Current assistant", switchAssistant: "Switch assistant · {{name}}", default: "Default",
   delegateHint: "Switching shares recent messages with the new assistant. For help on just one message, type @ to choose an assistant.",
   askForHelp: "Ask for help on this message",
-  textOnly: "External agents support text only. Remove attachments or select PI.",
+  chooseModel: "Model", defaultModel: "Agent default", chooseAccess: "Permissions", ask: "Ask first",
+  askHint: "Review changes and commands before running them.", readHint: "No edits, command approvals or delegation.",
+  loadingModels: "Loading models…", modelsFailed: "Couldn’t load models. Reopen to retry or use the agent default.",
   children: "Subagents · {{count}}", title: "Agent board", close: "Close", search: "Search projects and tasks",
   permission: "Needs input", running: "Running", completed: "Completed", failed: "Failed",
   stopped: "Stopped", idle: "Idle", empty: "No tasks", history: "Activity", waiting: "Waiting for output…",
@@ -24,6 +27,7 @@ export const boardEn = {
 };
 export const boardZh: typeof boardEn = {
   local: "已安装", bundled: "PI 内置", managed: "PI 已安装", absent: "未安装",
+  unavailable: "暂不可用", repair: "在 PI 中修复", detectFailed: "检测失败，请重新检测。",
   ready: "已登录", signedOut: "待登录", unknown: "登录状态未知",
   manage: "管理 Agent…", refresh: "重新检测", detect: "检测中…", install: "一键安装", login: "登录", relogin: "重新登录",
   authorize: "请在浏览器中完成官方授权。", installing: "正在安装到 PI 独立工具目录…",
@@ -34,7 +38,9 @@ export const boardZh: typeof boardEn = {
   assistant: "当前助手", switchAssistant: "切换助手 · {{name}}", default: "默认",
   delegateHint: "切换后，新助手会看到近期对话。只想请它帮这一次忙？在消息里输入 @ 选择助手。",
   askForHelp: "请它帮忙处理这条消息",
-  textOnly: "外部 Agent 仅支持文本，请移除附件或切回 PI。",
+  chooseModel: "选择模型", defaultModel: "助手默认模型", chooseAccess: "操作权限", ask: "按次审批",
+  askHint: "修改文件或执行需要授权的命令前，先向你确认。", readHint: "只读，不允许改文件、提权执行命令或委派子任务。",
+  loadingModels: "正在获取模型…", modelsFailed: "获取模型失败。可重新打开菜单重试，或使用助手默认模型。",
   children: "子 Agent · {{count}}", title: "多 Agent 看板", close: "关闭", search: "搜索项目和任务",
   permission: "待处理", running: "运行中", completed: "已完成", failed: "失败",
   stopped: "已停止", idle: "空闲", empty: "暂无任务", history: "最近会话", waiting: "等待输出…",

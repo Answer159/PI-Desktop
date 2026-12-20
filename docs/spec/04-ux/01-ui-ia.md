@@ -53,7 +53,9 @@ destination, chat as the home surface, tools and permissions inline.
   Approval prompts are single-use, bound to the turn, and expire after two minutes.
   Mobile controllers with the Auto grant can answer them and select an assistant
   independently through the model catalog. Switching to an external assistant
-  forwards bounded visible history. Replies retain attribution in the same
+  forwards bounded visible history. Desktop keeps per-chat, per-assistant model and access choices.
+  The attachment picker sends file references and supported images. Read-only turns cannot delegate.
+  Replies retain attribution in the same
   transcript. Desktop installs verified native packages and initiates vendor sign-in.
   The footer holds only a
   labelled **Settings** entry (opens the Settings dialog) on the left and the

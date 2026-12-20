@@ -78,6 +78,9 @@
 .assistant-threads button { display: flex; width: 100%; gap: 10px; }
 .assistant-threads button span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .assistant-threads small { color: var(--ds-text-secondary); }
+.external-picker-label { max-width: clamp(78px, 14vw, 170px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.external-options { max-height: min(330px, 50vh); overflow-y: auto; }
+.external-options small { display: block; padding: 8px; color: var(--ds-text-secondary); }
 .session-assistant { margin-right: 6px; white-space: nowrap; }
 .dialog.assistant-dialog { width: min(360px, 92vw); padding: 18px; display: grid; gap: 8px; }
 .assistant-dialog h2 { margin: 0 0 6px; font-size: var(--text-lg); }

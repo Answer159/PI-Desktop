@@ -10,6 +10,7 @@ import {
 } from "@pi-desktop/shared";
 import { type AppState, useAppStore } from "../../../stores/app-store";
 import type { ChatAgent } from "@pi-desktop/shared";
+import { ExternalPicker } from "../../agent-board/ExternalPicker";
 import { ComposerModePicker } from "./ComposerModePicker";
 import { modeErrorMessage } from "../../modes/mode-run-model";
 import { ComposerPermissionPicker } from "./ComposerPermissionPicker";
@@ -170,6 +171,12 @@ export function ComposerToolbar({
             }
           }}
         />}
+        {chatAgent && chatAgent !== "pi" && <ExternalPicker key={chatAgent} engine={chatAgent} kind="access"
+          disabled={controlsBlocked || runActive} closeOthers={() => {
+            setModeOpen(false);
+            setPermissionOpen(false);
+            modelMenu.setOpen(false);
+          }} />}
         {!childSession && (!chatAgent || chatAgent === "pi") && <ComposerPermissionPicker t={t} mode={mode}
           composerPermissionMode={composerPermissionMode}
           permissionOpen={permissionOpen} setPermissionOpen={setPermissionOpen}
@@ -199,6 +206,12 @@ export function ComposerToolbar({
       <div className="composer-right">
         {localToolsAllowed ? <ComposerControlSlots side="right" /> : null}
         {contextUsage ? <ContextUsageInspector {...contextUsage} /> : null}
+        {chatAgent && chatAgent !== "pi" && <ExternalPicker key={chatAgent} engine={chatAgent} kind="model"
+          disabled={controlsBlocked || runActive} closeOthers={() => {
+            setModeOpen(false);
+            setPermissionOpen(false);
+            modelMenu.setOpen(false);
+          }} />}
         {(!chatAgent || chatAgent === "pi") && <ComposerModelPicker
           t={t}
           controller={modelMenu}

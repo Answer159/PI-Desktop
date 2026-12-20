@@ -11,7 +11,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { AssistantThreads } from "../features/agent-board/AssistantThreads";
 import { useAssistantHints } from "../features/agent-board/AgentControls";
-import { draftChoice, selectDraftAgent, savedAgent, subscribeAgent } from "../features/agent-board/preference";
+import { draftChoice, externalOptions, savedAgent, subscribeAgent } from "../features/agent-board/preference";
 import type {
   Mode,
   PermissionMode,
@@ -480,10 +480,7 @@ export function Composer({
     sendPrompt: revisionPlan ? (content, draft) => sendPlanRevision(revisionPlan, content, draft) : external
       ? (content, draft, id, accepted) => sendPrompt(content, {
           ...(draft ?? { text: content, fileReferences: [] }), external,
-        }, id, sessionId => {
-          if (!activeSessionId) selectDraftAgent(localWorkspacePath, "pi");
-          accepted?.(sessionId);
-        })
+        }, id, accepted)
       : sendPrompt,
     steerPrompt,
     sendQueuedNow,
@@ -521,7 +518,9 @@ export function Composer({
       }
     },
   });
-  const assistantHints = useAssistantHints(allowAgentPicker && !activeSession?.assistantLink ? chatAgent : undefined);
+  const canDelegate = useSyncExternalStore(subscribeAgent, () =>
+    !external || externalOptions(external, activeSessionId, localWorkspacePath).access !== "read-only");
+  const assistantHints = useAssistantHints(allowAgentPicker && canDelegate && !activeSession?.assistantLink ? chatAgent : undefined);
   const completions = useComposerCompletions({
     assistantHints,
     external: !!external,
@@ -677,7 +676,7 @@ export function Composer({
             setPermissionOpen={setPermissionOpen}
             controlsBlocked={controlsBlocked}
             localToolsAllowed={localToolsAllowed}
-            attachmentsAllowed={!external && attachmentsAllowed}
+            attachmentsAllowed={attachmentsAllowed}
             stopAllowed={sessionAllows(capabilitySession, "canStop")}
             pasting={pasting}
             pickAndAttach={pickAndAttach}

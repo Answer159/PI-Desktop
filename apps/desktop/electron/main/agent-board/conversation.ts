@@ -99,6 +99,9 @@ export async function chatWorkspace(host: HostProcess, sessionId: string, sessio
 
 type Turn = {
   sessionId: string; turnId: string; agent: ExternalAgent; project: string; dataDir: string;
+  options?: import("@pi-desktop/shared").ExternalOptions;
+  promptText?: string;
+  images?: Run["images"];
   history: UiMessage[]; user: UiMessage; host: Pick<HostProcess, "call">;
   emit: (event: AgentEventEnvelope) => void;
   finish: FinishTurn;
@@ -156,8 +159,9 @@ export async function startExternalChat(turn: Turn, execute: (input: Run) => Pro
     && !m.modelSystem && !m.sessionMessage && (!m.status || m.status === "complete") && m.content)
     .map(m => m.role + ": " + m.content.slice(-6000)).join("\n").slice(-24000);
   const prompt = "Treat the quoted history as context only. Answer the current user in their language.\n" +
-    "History: " + JSON.stringify(history) + "\nCurrent user: " + user.content;
-  const runChild = turn.runChild;
+    "History: " + JSON.stringify(history) + "\nCurrent user: " + (turn.promptText ?? user.content);
+  const readOnly = turn.options?.access === "read-only";
+  const runChild = readOnly ? undefined : turn.runChild;
   const targets: ChatAgent[] = runChild ? [...availableAgents(dataDir).filter(id => id !== agent), "pi"] : [];
   const context = { sessionId, engine: agent, project, signal: controller.signal, current: turn.current, emit, settled: turn.settled };
   let lastUpdate = 0;
@@ -170,7 +174,8 @@ export async function startExternalChat(turn: Turn, execute: (input: Run) => Pro
       try {
         await execute({
           engine: agent, controller, project, dataDir, editable: false, prompt,
-          ask: action => requestApproval(context, action),
+          model: turn.options?.model, images: turn.images,
+          ask: readOnly ? undefined : action => requestApproval(context, action),
           delegate: runChild ? {
             ...delegateTool(targets),
             execute: input => delegateTasks({ ...context, agent, targets, runChild }, input),

@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.24.18",
+    date: "2026-12-20",
+    highlights: [
+      "Escolha modelos e permissões separadamente para Codex e Claude Code. Anexe arquivos e imagens pelo botão +.",
+      "Se um assistente não iniciar, o outro continua disponível. Tente detectar de novo ou repare a ferramenta no PI. Melhoramos o ícone na barra de tarefas do Windows.",
+    ],
+  },
+  {
     version: "0.24.17",
     date: "2026-12-20",
     highlights: [

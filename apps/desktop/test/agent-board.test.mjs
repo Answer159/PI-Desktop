@@ -25,6 +25,23 @@ test("direct installer rejects an altered official download before unpacking or 
   assert.equal(fetcher.mock.calls[0].arguments[1].redirect, "error");
 });
 
+test("a truncated Codex executable leaves Claude usable and can be repaired privately", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "pi-broken-cli-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  let repaired = false;
+  const setup = createSetup(dir, async () => { repaired = true; }, async file => {
+    if (file === "truncated") throw Object.assign(new Error("spawn failed"), { code: "EFTYPE" });
+    return 0;
+  }, engine => engine === "claude" ? { file: "claude", source: "local" } :
+    repaired ? { file: "codex", source: "managed" } : { file: "truncated", source: "local" });
+  t.after(() => setup.dispose());
+  const status = await setup.handle({ kind: "detect" });
+  assert.deepEqual(status.claude, { source: "local", auth: "ready" });
+  assert.deepEqual(status.codex, { source: "local", auth: "unknown", unavailable: true });
+  const after = await setup.handle({ kind: "install", engine: "codex" });
+  assert.deepEqual(after.codex, { source: "managed", auth: "ready" });
+});
+
 test("setup handles missing agents, allowlisted private installs and failed browser login without leaking credentials", async t => {
   const dir = await mkdtemp(join(tmpdir(), "pi-setup-test-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
@@ -58,10 +75,10 @@ test("switching keeps recent visible context and contacts only one assistant per
     { role: "tool", content: "secret" }, { role: "system", content: "internal" }];
   const events = [];
   const calls = [];
-  const step = async (agent, turnId, execute) => {
+  const step = async (agent, turnId, execute, options = {}) => {
     const done = Promise.withResolvers();
     const result = await startExternalChat({
-      sessionId: "s", turnId, agent, project: "root", runChild: async () => assert.fail("Unexpected child"), history: [...history],
+      ...options, sessionId: "s", turnId, agent, project: "root", runChild: async () => assert.fail("Unexpected child"), history: [...history],
       host: { call: async (method, params) => {
         assert.equal(method, "session.appendMessage");
         assert.equal(params.turnId, turnId);
@@ -89,6 +106,15 @@ test("switching keeps recent visible context and contacts only one assistant per
   assert.deepEqual(calls.map(run => run.engine), ["codex", "claude"]);
   assert.equal(history.length, 8);
   assert.match(history.at(-1).content, /Claude Code[\s\S]*second answer/);
+  assert.equal(await step("claude", "files", run => {
+    assert.equal(run.model, "sonnet");
+    assert.equal(run.ask, undefined);
+    assert.equal(run.delegate, undefined);
+    assert.match(run.prompt, /notes.txt/);
+    assert.deepEqual(run.images, [{ mimeType: "image/png", data: "AQ==" }]);
+    run.publish("read it");
+  }, { options: { model: "sonnet", access: "read-only" }, promptText: "read @notes.txt",
+    images: [{ mimeType: "image/png", data: "AQ==" }] }), "completed");
   assert.equal(await step("claude", "t3", run => { run.publish("draft"); throw Error("token"); }), "error");
   assert.doesNotMatch(history.at(-1).content, /token/);
   assert.equal(await step("claude", "t4", run => {
@@ -271,11 +297,13 @@ test("Codex requests are limited to the active thread and turn and show the actu
     if (request.id === 1) write({ id: 1, result: {} });
     if (request.id === 2) {
       assert.equal(request.params.approvalPolicy, "untrusted");
+      assert.equal(request.params.model, "test-model");
       assert.equal(request.params.dynamicTools[0].name, "delegate_task");
       assert.equal(request.params.sandbox, "read-only");
       write({ id: 2, result: { thread: { id: "t" } } });
     }
     if (request.id === 3) {
+      assert.deepEqual(request.params.input[1], { type: "image", url: "data:image/png;base64,AQ==" });
       write({ id: 3, result: { turn: { id: "r" } } });
       write({ method: "item/started", params: { ...params, item: { type: "fileChange", id: "i",
         changes: [{ path: "a.ts", kind: { type: "update" }, diff: "+let x" }] } } });
@@ -292,6 +320,7 @@ test("Codex requests are limited to the active thread and turn and show the actu
     else if (request.result) answers.push(request.result.decision);
   });
   await codexTurn({ ...action, project: "repo", controller: new AbortController(), publish() {},
+    model: "test-model", images: [{ mimeType: "image/png", data: "AQ==" }],
     delegate: { ...delegateTool(["pi"]), execute: async input => input.tasks[0].task },
     ask: async item => { actions.push(item); return item.kind === "edit"; } }, child);
   assert.deepEqual(actions.map(x => x.description), ["update a.ts", "npm test"]);
@@ -414,6 +443,10 @@ test("operator filters PI work, opens a session and starts and stops an independ
     let tasks = [], selected, closed = false;
     window.piDesktop = { platform:"win32", invoke: async (channel, action) => {
       if(channel === "pi-desktop/agent-setup") {
+        if(action.kind==="detect" && !window.retried) {
+          window.retried=true;
+          return {ok:false,error:{message:"setup unavailable"}};
+        }
         if(action.kind==="install") window.installed=true;
         if(action.kind==="login") window.signedIn=true;
         return {ok:true,data:{codex:{source:window.installed?"managed":"absent",auth:window.signedIn?"ready":"signedOut"},claude:{source:"bundled",auth:"ready"}}};
@@ -453,6 +486,9 @@ test("operator filters PI work, opens a session and starts and stops an independ
     window.probe = async () => {
       await until(()=>q(".session-assistant")?.textContent==="PI");
       q(".session-assistant").click();
+      await until(()=>button(boardEn.refresh));
+      if(q(".assistant-dialog").textContent.includes(boardEn.detect)) throw Error("Still checking after failure");
+      button(boardEn.refresh).click();
       await until(()=>button(boardEn.install));
       const option=id=>q('[data-assistant="'+id+'"] button');
       if(document.querySelectorAll(".assistant-option").length!==3 || !option("codex").disabled) throw Error("Unexpected options");

@@ -1,4 +1,4 @@
-import { restoreAgent, type ChatAgent } from "@pi-desktop/shared";
+import { restoreAgent, validExternalModel, type ExternalOptions, type ExternalAgent, type ChatAgent } from "@pi-desktop/shared";
 
 const memory = new Map<string, ChatAgent>();
 // Unsaved drafts are per workspace and never stored on disk.
@@ -37,4 +37,35 @@ export function rememberAgent(sessionId: string, agent: ChatAgent) {
     if (agent === "pi") localStorage.removeItem("pi.chat-agent." + sessionId);
     else localStorage.setItem("pi.chat-agent." + sessionId, agent);
   } catch { /* Keep the in-memory selection for this window. */ }
+}
+
+const optionsByChat = new Map<string, ExternalOptions>();
+const defaultOptions: ExternalOptions = { access: "ask" };
+function optionsKey(engine: ExternalAgent, session: string | null | undefined, workspace: string) {
+  return "pi.external." + engine + "." + (session ? "chat:" + session : "draft:" + workspace);
+}
+
+export function externalOptions(engine: ExternalAgent, session: string | null | undefined, workspace: string): ExternalOptions {
+  const key = optionsKey(engine, session, workspace);
+  const cached = optionsByChat.get(key);
+  if (cached) return cached;
+  if (!session) return defaultOptions;
+  try {
+    const value = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (value?.access === "ask" || value?.access === "read-only") {
+      const options = { access: value.access, model: validExternalModel(value.model) ? value.model : undefined };
+      optionsByChat.set(key, options);
+      return options;
+    }
+  } catch { /* Use the supervised default for unreadable settings. */ }
+  return defaultOptions;
+}
+
+export function saveExternalOptions(engine: ExternalAgent, session: string | null | undefined, workspace: string, options: ExternalOptions) {
+  const key = optionsKey(engine, session, workspace);
+  optionsByChat.set(key, options);
+  if (session) {
+    try { localStorage.setItem(key, JSON.stringify(options)); } catch { /* Keep this window's choice. */ }
+  }
+  for (const notify of listeners) notify();
 }

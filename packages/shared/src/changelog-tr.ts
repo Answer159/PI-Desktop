@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.24.18",
+    date: "2026-12-20",
+    highlights: [
+      "Codex ve Claude Code için modeli ve izinleri ayrı ayrı seçin. + düğmesiyle dosya ve resim ekleyin.",
+      "Bir asistan başlatılamazsa diğerini kullanabilirsiniz. Yeniden denetleyin veya aracı PI içinde onarın. Windows görev çubuğu simgesi iyileştirildi.",
+    ],
+  },
+  {
     version: "0.24.17",
     date: "2026-12-20",
     highlights: [

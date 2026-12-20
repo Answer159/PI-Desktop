@@ -30,8 +30,16 @@ export function createSetup(
     const found = locate(engine, dataDir);
     if (!found) return { source: "absent", auth: "unknown" };
     const args = engine === "codex" ? ["login", "status"] : ["auth", "status", "--json"];
-    const code = await run(found.file, args, cwd, shutdown.signal);
-    if (code === null) return { source: "absent", auth: "unknown" };
+    // Invalid executables can make spawn throw before it emits any events.
+    // Keep that failure local to this agent and allow a private repair.
+    let code: number | null;
+    try {
+      code = await run(found.file, args, cwd, shutdown.signal);
+    } catch {
+      code = null;
+    }
+    shutdown.signal.throwIfAborted();
+    if (code === null) return { source: found.source, auth: "unknown", unavailable: true };
     return { source: found.source, auth: code === 0 ? "ready" : code === 1 ? "signedOut" : "unknown" };
   }
 
@@ -51,7 +59,7 @@ export function createSetup(
       try {
         const found = locate(engine, dataDir);
         if (action.kind === "install") {
-          if (!found || found.source === "bundled" || (await probe(engine)).source === "absent") {
+          if (!found || found.source === "bundled" || (await probe(engine)).unavailable) {
             const root = managedRoot(dataDir, engine);
             mkdirSync(root, { recursive: true, mode: 0o700 });
             // Ignore a partially installed package after an interrupted update.

@@ -1,6 +1,11 @@
 export type BoardEngine = "codex" | "claude";
 export const memberNames = { pi: "PI", codex: "Codex", claude: "Claude Code" } as const;
 export type ExternalAgent = BoardEngine;
+export type ExternalModel = { id: string; label: string };
+export type ExternalOptions = { model?: string; access: "ask" | "read-only" };
+export function validExternalModel(value: unknown): value is string {
+  return typeof value === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_.:/+\[\]-]{0,127}$/.test(value);
+}
 export type ChatAgent = "pi" | ExternalAgent;
 export function isExternalAgent(value: unknown): value is ExternalAgent {
   return value === "codex" || value === "claude";
@@ -28,6 +33,8 @@ export type AgentSetupAction =
 export type AgentHealth = {
   source: "local" | "managed" | "bundled" | "absent";
   auth: "ready" | "signedOut" | "unknown";
+  /** The executable exists but could not complete a status check. */
+  unavailable?: boolean;
 };
 export type AgentSetup = Record<BoardEngine, AgentHealth>;
 export type BoardTask = {

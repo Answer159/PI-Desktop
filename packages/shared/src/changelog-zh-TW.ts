@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.24.20",
+    date: "2026-12-20",
+    highlights: [
+      "選擇「幫我批准」後，Codex 會自動審核權限請求。執行中可直接傳送訊息來調整任務。",
+      "修正 Windows 工作列可能顯示預設圖示的問題。",
+    ],
+  },
+  {
     version: "0.24.19",
     date: "2026-12-20",
     highlights: [

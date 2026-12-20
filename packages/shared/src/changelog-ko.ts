@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.24.20",
+    date: "2026-12-20",
+    highlights: [
+      "Codex에서 권한 요청을 자동으로 검토할 수 있습니다. 실행 중에 메시지를 보내 작업 방향을 바꿀 수 있습니다.",
+      "Windows 작업 표시줄에 기본 아이콘이 표시되는 문제를 수정했습니다.",
+    ],
+  },
+  {
     version: "0.24.19",
     date: "2026-12-20",
     highlights: [

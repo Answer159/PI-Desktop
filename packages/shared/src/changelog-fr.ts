@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.24.20",
+    date: "2026-12-20",
+    highlights: [
+      "Codex peut examiner automatiquement les demandes d’autorisation. Envoyez un message en cours d’exécution pour réorienter la tâche.",
+      "La barre des tâches de Windows affiche désormais l’icône de PI-Desktop.",
+    ],
+  },
+  {
     version: "0.24.19",
     date: "2026-12-20",
     highlights: [

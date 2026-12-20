@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.24.20",
+    date: "2026-12-20",
+    highlights: [
+      "Codex kann Berechtigungsanfragen automatisch prüfen. Senden Sie während der Ausführung eine Nachricht, um die Aufgabe anzupassen.",
+      "Die Windows-Taskleiste verwendet jetzt das Symbol der PI-Desktop-Anwendung.",
+    ],
+  },
+  {
     version: "0.24.19",
     date: "2026-12-20",
     highlights: [

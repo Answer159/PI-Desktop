@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhCNEntries: ChangelogEntry[] = [
   {
+    version: "0.24.20",
+    date: "2026-12-20",
+    highlights: [
+      "选择「帮我批准」后，Codex 会自动审核权限请求。运行中可直接发送消息调整任务。",
+      "修复了 Windows 任务栏可能显示默认图标的问题。",
+    ],
+  },
+  {
     version: "0.24.19",
     date: "2026-12-20",
     highlights: [

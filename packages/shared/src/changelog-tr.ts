@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.24.20",
+    date: "2026-12-20",
+    highlights: [
+      "Codex izin isteklerini otomatik olarak inceleyebilir. Görev sürerken mesaj göndererek görevi yönlendirebilirsiniz.",
+      "Windows görev çubuğu artık PI-Desktop simgesini kullanıyor.",
+    ],
+  },
+  {
     version: "0.24.19",
     date: "2026-12-20",
     highlights: [

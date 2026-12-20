@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.24.20",
+    date: "2026-12-20",
+    highlights: [
+      "O Codex pode analisar pedidos de permissão automaticamente. Envie uma mensagem durante a execução para redirecionar a tarefa.",
+      "A barra de tarefas do Windows agora usa o ícone do PI-Desktop.",
+    ],
+  },
+  {
     version: "0.24.19",
     date: "2026-12-20",
     highlights: [

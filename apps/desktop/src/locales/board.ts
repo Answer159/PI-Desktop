@@ -1,4 +1,7 @@
 export const boardEn = {
+  assist: "Approve for me", automatic: "Full auto",
+  assistHint: "Allow ordinary project edits. Ask before sensitive edits, commands or delegation.",
+  automaticHint: "Allow edits, commands and delegation without asking. Use only in trusted projects.",
   local: "Installed", bundled: "Included with PI", managed: "Installed by PI", absent: "Not installed",
   unavailable: "Unavailable", repair: "Repair in PI", detectFailed: "Couldn’t check assistants. Try again.",
   ready: "Signed in", signedOut: "Sign in required", unknown: "Sign-in unknown",
@@ -38,6 +41,9 @@ export const boardZh: typeof boardEn = {
   assistant: "当前助手", switchAssistant: "切换助手 · {{name}}", default: "默认",
   delegateHint: "切换后，新助手会看到近期对话。只想请它帮这一次忙？在消息里输入 @ 选择助手。",
   askForHelp: "请它帮忙处理这条消息",
+  assist: "帮我批准", automatic: "全自动",
+  assistHint: "普通项目编辑自动通过，敏感文件、命令和委派先询问。",
+  automaticHint: "自动改文件、运行命令和委派任务。仅用于可信项目。",
   chooseModel: "选择模型", defaultModel: "助手默认模型", chooseAccess: "操作权限", ask: "按次审批",
   askHint: "修改文件或执行需要授权的命令前，先向你确认。", readHint: "只读，不允许改文件、提权执行命令或委派子任务。",
   loadingModels: "正在获取模型…", modelsFailed: "获取模型失败。可重新打开菜单重试，或使用助手默认模型。",

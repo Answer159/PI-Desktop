@@ -34,7 +34,7 @@ test('LAN grants are issued on Desktop; CSRF and session scope apply to one-use 
   }
   assert.equal(f.calls.some(([channel]) => channel === 'create'), false);
   const nativeHeaders={cookie,'X-CSRF-Token':me.csrf,'Content-Type':'application/json'};
-  for (const [input, expected] of [[{}, 'auto'], [{permissionMode:'ask'}, 'ask']]) {
+  for (const [input, expected] of [[{}, 'ask'], [{permissionMode:'read-only'}, 'read-only'], [{permissionMode:'ask'}, 'ask']]) {
     const response = await fetch(server.origin()+'/v1/sessions',{method:'POST',headers:nativeHeaders,body:JSON.stringify({projectId:null,...input})});
     assert.equal(response.status,200);
     assert.equal(f.calls.filter(([channel]) => channel === 'create').at(-1)[1][0].lanPermissionMode,expected);
@@ -104,7 +104,7 @@ test('account binding routes all seven mobile commands through the session works
   const link=createDesktopLink(()=>host,f.workspace,()=>{});t.after(()=>{link.dispose();f.workspace.dispose()});
   await link.set(true,'modes'); await done;
   for(const reply of replies.values())assert.equal(reply.error,undefined,reply.id);
-  assert.deepEqual(replies.get('permissions').result.allowedModes,['inherit','ask','accept-edits','auto']);
+  assert.deepEqual(replies.get('permissions').result.allowedModes,['inherit','ask','accept-edits','auto','read-only']);
   assert.ok(f.calls.some(([channel,args])=>channel==='configure' && args[1].permissionMode==='auto'));
   assert.equal(replies.size,7);assert.equal(replies.get('approvals').result.items[0].id,'open-1');assert.equal(replies.get('usage').result.totalTokens,42);
 });

@@ -123,11 +123,15 @@ pub fn effective_tool_mode(
     permission_scope: Option<&str>,
     authorization: &Authorization,
 ) -> Result<String> {
+    let session = session_mode(db, session_id)?;
+    if session == "read-only" {
+        return Ok(session);
+    }
     let mode = match permission_scope {
         Some(scope) if sessions::is_valid_permission_mode(scope) && scope != "inherit" => {
             scope.to_string()
         }
-        _ => session_mode(db, session_id)?,
+        _ => session,
     };
     let mode = authorization.cap_permission_mode(mode);
     Ok(clamp(
@@ -171,6 +175,28 @@ mod tests {
 
     fn authorization(db: &Database, session_id: &str) -> Authorization {
         mode_runs::authorization(db, session_id).unwrap().unwrap()
+    }
+
+    #[test]
+    fn read_only_survives_reopen_and_cannot_be_broadened_by_scope_or_grants() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("pi.sqlite");
+        let db = Database::open(&path).unwrap();
+        let id = session(&db, "read-only");
+        drop(db);
+        let db = Database::open(&path).unwrap();
+        let auth = authorization(&db, &id);
+        let mode = effective_tool_mode(&db, &id, None, Some("auto"), &auth).unwrap();
+        assert_eq!(mode, "read-only");
+        assert_eq!(inherited_mode(&db, &id).unwrap().as_deref(), Some("read-only"));
+        let pm = crate::permissions::PermissionManager::default();
+        let grants = std::collections::HashMap::from([(id.clone(), vec!["Write".into()])]);
+        for name in ["Write", "Edit", "Bash", "plugin_any", "delegate_task"] {
+            assert!(matches!(pm.evaluate_auto_with_permission_mode(&id, name, "agent", &mode, &grants),
+                Some(crate::permissions::PermissionDecision::Deny)));
+        }
+        assert!(matches!(pm.evaluate_auto_with_permission_mode(&id, "Read", "agent", &mode, &grants),
+            Some(crate::permissions::PermissionDecision::AllowOnce)));
     }
 
     #[test]

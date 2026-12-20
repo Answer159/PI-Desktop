@@ -93,6 +93,16 @@
   visibility: hidden;
 }
 
+.composer-permission-menu.chat-access-menu {
+  width: min(306px, calc(100vw - 24px));
+}
+.chat-access-menu small {
+  display: block;
+  white-space: normal;
+  line-height: 1.45;
+  margin-top: 3px;
+}
+
 .composer-permission-menu.is-open,
 .composer-mode-menu.is-open,
 .composer-model-menu.is-open {

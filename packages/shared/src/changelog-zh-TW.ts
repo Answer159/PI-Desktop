@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.24.19",
+    date: "2026-12-20",
+    highlights: [
+      "PI、Codex 和 Claude Code 共用對話權限，可選唯讀、逐次核准、代為核准或全自動。",
+      "子對話繼承啟動時的權限，獲授權的手機也能切換模式。",
+    ],
+  },
+  {
     version: "0.24.18",
     date: "2026-12-20",
     highlights: [

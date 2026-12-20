@@ -34,7 +34,7 @@ export function registerAgentBoard(registrar: IpcRegistrar, dataDir: string, pro
     if (event.senderFrame !== event.sender.mainFrame ||
         !isExternalAgent(engine)) throw new Error("Invalid agent");
     const options = req.externalOptions;
-    if (options !== undefined && (!options || !["ask", "read-only"].includes(options.access) ||
+    if (options !== undefined && (!options || !["ask", "read-only", "auto", "accept-edits"].includes(options.access) ||
         (options.model !== undefined && !validExternalModel(options.model)))) throw new Error("Invalid agent options");
     return prompt({ [TRUSTED_CHAT_AGENT]: engine, sessionId: req.sessionId, content: req.content,
       externalOptions: options,

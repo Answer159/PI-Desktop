@@ -8,9 +8,8 @@ import { api } from "../../lib/api";
 import { useAppStore } from "../../stores/app-store";
 import { externalOptions, saveExternalOptions, subscribeAgent } from "./preference";
 
-export function ExternalPicker({ engine, kind, disabled, closeOthers }: {
+export function ExternalPicker({ engine, disabled, closeOthers }: {
   engine: ExternalAgent;
-  kind: "model" | "access";
   disabled: boolean;
   closeOthers: () => void;
 }) {
@@ -21,31 +20,28 @@ export function ExternalPicker({ engine, kind, disabled, closeOthers }: {
   const [open, setOpen] = useState(false);
   const [models, setModels] = useState<ExternalModel[]>();
   const [failed, setFailed] = useState(false);
-  const model = kind === "model";
-  const value = model ? selected.model ?? "" : selected.access;
-  const label = t(model ? "chooseModel" : "chooseAccess");
-  const choices = model
-    ? [{ id: "", label: t("defaultModel") }, ...(models ?? [])]
-    : [{ id: "ask", label: t("ask") }, { id: "read-only", label: t("readOnly") }];
+  const value = selected.model ?? "";
+  const label = t("chooseModel");
+  const choices = [{ id: "", label: t("defaultModel") }, ...(models ?? [])];
   const current = choices.find(item => item.id === value)?.label ?? value;
   useEffect(() => { setOpen(false); }, [engine, session, workspace, disabled]);
   useEffect(() => {
-    if (!model || !open) return;
+    if (!open) return;
     let active = true;
     setFailed(false);
     api.agentModels(engine).then(rows => {
       if (active) { setModels(rows); setFailed(!rows.length); }
     }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
-  }, [engine, open, model]);
+  }, [engine, open]);
   return <AnchoredMenu
-    className={model ? "composer-model external-picker" : "composer-permission"}
+    className="composer-model external-picker"
     open={open} onClose={() => setOpen(false)}
     menuClassName="composer-permission-menu external-options" role="menu"
-    label={label} align={model ? "end" : "start"} side="top"
+    label={label} align="end" side="top"
     trigger={ref => <TooltipButton
       ref={ref} type="button" className={`icon-btn mode-chip ${open ? "active" : ""}`}
-      tooltip={model ? current : t(selected.access === "ask" ? "askHint" : "readHint")}
+      tooltip={current}
       ariaLabel={label + " · " + current} aria-haspopup="menu" aria-expanded={open}
       disabled={disabled} onClick={() => { closeOthers(); setOpen(!open); }}>
       <span className="text-sm external-picker-label">{current}</span><IconChevronDown size={12} />
@@ -54,14 +50,12 @@ export function ExternalPicker({ engine, kind, disabled, closeOthers }: {
       aria-checked={value === item.id} disabled={disabled}
       className={`composer-plus-item ${value === item.id ? "active" : ""}`}
       onClick={() => {
-        saveExternalOptions(engine, session, workspace, model
-          ? { ...selected, model: item.id || undefined }
-          : { ...selected, access: item.id === "read-only" ? "read-only" : "ask" });
+        saveExternalOptions(engine, session, workspace, { ...selected, model: item.id || undefined });
         setOpen(false);
       }}>
       <span className="flex-1 text-left">{item.label}</span>
       {value === item.id && <IconCheck size={13} />}
     </button>)}
-    {model && (failed || !models) && <small role="status">{t(failed ? "modelsFailed" : "loadingModels")}</small>}
+    {(failed || !models) && <small role="status">{t(failed ? "modelsFailed" : "loadingModels")}</small>}
   </AnchoredMenu>;
 }

@@ -1,3 +1,4 @@
+import { chatAccess } from "../agent-board/approvals";
 import { TRUSTED_CHAT_AGENT } from "@pi-desktop/agent-host";
 import type { ExternalAgent, ExternalOptions } from "@pi-desktop/shared";
 import { availableAgents, chatWorkspace, piDelegationHandler, delegateTool, externalTurn, startExternalChat } from "../agent-board/conversation";
@@ -133,6 +134,7 @@ export function registerAgentIpc({
   // runtime (issue #2289).
   const compactingSessions = new Set<string>();
   // Only interactive local PI turns may ask another provider for help.
+  const helperAccess = new Map<string, ExternalOptions["access"]>();
   const helperTurns = new Map<string, string>();
   let host: HostProcess | null = null;
   let sidecar: AgentSidecar | null = null;
@@ -246,7 +248,7 @@ export function registerAgentIpc({
     if (req.permissionMode !== undefined && !isPermissionCeiling(req.permissionMode)) {
       throw Object.assign(new Error("Invalid per-turn permission ceiling"), { errorCode: ErrorCodes.INVALID_ARGUMENT });
     }
-    const permissionCeiling = child ? "ask" : req.permissionMode;
+    const permissionCeiling = req.permissionMode;
     if (req.sessionId.startsWith("native-pi:")) {
       if (startGoal) rejectNativeAgentOperation(req.sessionId);
       if (permissionCeiling) {
@@ -321,6 +323,11 @@ export function registerAgentIpc({
         errorCode: ErrorCodes.NOT_FOUND,
       });
     }
+    // Only the host session and the caller's ceiling authorize automation.
+    // Never trust a renderer-provided option to increase permissions.
+    const storedAccess = !session.permissionMode || session.permissionMode === "inherit"
+      ? settings.defaultPermissionMode : session.permissionMode;
+    const access = chatAccess(storedAccess, permissionCeiling);
     if (background && (session.mode !== "agent" || settings.backgroundJobContinuationEnabled !== true || session.remoteWorkspace)) {
       throw Object.assign(new Error("Background continuation is no longer allowed"), { errorCode: "PERMISSION_DENIED" });
     }
@@ -361,7 +368,7 @@ export function registerAgentIpc({
         const history: UiMessage[] = session.messages ?? [];
         return await startExternalChat({
           sessionId: req.sessionId, turnId, project, dataDir, agent: external, history, host: owner,
-          options: req.externalOptions, images, promptText: appendPromptFallbackPaths(req.content, prepared),
+          options: { model: req.externalOptions?.model, access: req.externalOptions?.access === "read-only" ? "read-only" : access }, images, promptText: appendPromptFallbackPaths(req.content, prepared),
           emit: emitAgentEvent, finish: finishTurn,
           settled: (id, decision) => getAgentHostBridge()?.settleApproval(id, { decision }),
           runChild: child ? undefined : childSessions.run,
@@ -748,17 +755,18 @@ export function registerAgentIpc({
         emitAgentEvent({ sessionId: req.sessionId, turnId: durableTurnId, ts: Date.now(), event: { type: "message_end", message: completion } });
         if (getHost() !== host || getSidecar() !== sidecar || !isTurnDispatchable(req.sessionId, durableTurnId)) throw new Error("Background continuation dispatch expired");
       }
-      const helpers = !child && promptMode === "agent" && !session.remoteWorkspace && !session.scheduledRun &&
+      const helpers = access !== "read-only" && !child && promptMode === "agent" && !session.remoteWorkspace && !session.scheduledRun &&
         (!session.source || session.source === "desktop") && !sessionMessage && !modeOrigin && !background &&
         !preparedMode?.modeTurn && !isAutomationRequest(req) && !scheduledRunsBySession?.has(req.sessionId) &&
         typeof sidecar.setLocalTool === "function" ? availableAgents(dataDir) : [];
       if (helpers.length) {
-        for (const [id, turn] of helperTurns) if (activeTurns.get(id) !== turn) helperTurns.delete(id);
+        for (const [id, turn] of helperTurns) if (activeTurns.get(id) !== turn) { helperTurns.delete(id); helperAccess.delete(id); }
         helperTurns.set(req.sessionId, durableTurnId);
+        helperAccess.set(req.sessionId, access);
         const owner = host;
         const runtime = sidecar;
         runtime.setLocalTool("delegate_task", piDelegationHandler({
-          host: owner, dataDir, helperTurns, emit: emitAgentEvent, runChild: childSessions.run,
+          host: owner, dataDir, helperTurns, access: id => helperAccess.get(id), emit: emitAgentEvent, runChild: childSessions.run,
           current: (id, turn) => getHost() === owner && getSidecar() === runtime &&
             activeTurns.get(id) === turn && isTurnDispatchable(id, turn),
           settled: (id, decision) => getAgentHostBridge()?.settleApproval(id, { decision }),

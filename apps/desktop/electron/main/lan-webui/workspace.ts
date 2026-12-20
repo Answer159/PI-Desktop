@@ -648,8 +648,8 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
   async function createSession(request: LanRequest) {
     const { body } = request;
     const elevated = request.mobileControl === true && request.modeControl === true;
-    const permissionMode = body.permissionMode === undefined ? (elevated ? "auto" : "ask") : body.permissionMode;
-    const allowedModes = elevated ? ["inherit", "ask", "accept-edits", "auto"] : ["ask"];
+    const permissionMode = body.permissionMode === undefined ? "ask" : body.permissionMode;
+    const allowedModes = elevated ? ["inherit", "ask", "accept-edits", "auto", "read-only"] : ["ask"];
     if (!request.desktopLink && (typeof permissionMode !== "string" || !allowedModes.includes(permissionMode))) {
       throw new LanError(403, "FORBIDDEN");
     }
@@ -817,7 +817,7 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
 
   function permissionView(session: HostSession, modeControl: boolean) {
     const mode = session.permissionMode ?? "inherit";
-    const allowedModes = modeControl ? ["inherit", "ask", "accept-edits", "auto"] : ["ask"];
+    const allowedModes = modeControl ? ["inherit", "ask", "accept-edits", "auto", "read-only"] : mode === "read-only" ? [] : ["ask"];
     return { mode, allowedModes };
   }
 
@@ -826,7 +826,7 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
     const release = await deps.acquireSessionOperation(id);
     try {
       const local = await requireModelSession(id);
-      if (deps.assistantLink?.(id) && (!request.modeControl || resource === "permissions")) throw new LanError(403, "FORBIDDEN");
+      if (deps.assistantLink?.(id) && !request.modeControl) throw new LanError(403, "FORBIDDEN");
       const { body, method } = request;
       if (resource === "permissions") {
         const view = permissionView(local.session, request.modeControl === true);

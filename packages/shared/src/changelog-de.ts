@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.24.19",
+    date: "2026-12-20",
+    highlights: [
+      "PI, Codex und Claude Code teilen die Chatberechtigungen. Wähle Lesezugriff, Nachfragen, unterstützte Freigabe oder Vollautomatik.",
+      "Unterchats übernehmen die Rechte beim Start. Autorisierte Smartphones können den Modus wechseln.",
+    ],
+  },
+  {
     version: "0.24.18",
     date: "2026-12-20",
     highlights: [

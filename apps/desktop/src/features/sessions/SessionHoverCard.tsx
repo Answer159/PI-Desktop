@@ -98,6 +98,7 @@ export function SessionHoverCard({
 
   const modeKey = session.mode === "plan" ? "chat.modePlan"
     : session.mode === "goal" ? "chat.modeGoal"
+      : session.permissionMode === "read-only" ? "board:readOnly"
       : session.permissionMode === "auto" ? "chat.permissionAuto"
         : session.permissionMode === "accept-edits" ? "chat.permissionAcceptEdits"
           : session.permissionMode === "ask" ? "chat.permissionAsk" : "chat.modeAgent";

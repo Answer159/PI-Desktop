@@ -83,7 +83,7 @@ export async function claudePermission(ask: Ask, tool: string, input: Record<str
     const preview = tool === "Edit"
       ? "- " + String(input.old_string) + "\n+ " + String(input.new_string)
       : String(input.content);
-    action = { kind: "edit", description: tool + (input.replace_all ? " (all)" : "") + " " + input.file_path, preview };
+    action = { kind: "edit", files: [input.file_path], destructive: !!input.replace_all || (tool === "Edit" && !input.new_string), description: tool + (input.replace_all ? " (all)" : "") + " " + input.file_path, preview };
   }
   const allowed = action && await ask(action);
   return {
@@ -185,6 +185,8 @@ export async function codexTurn(run: Run, child: ChildProcessWithoutNullStreams)
             Array.isArray(item.changes) && item.changes.length && item.changes.every((change: any) => typeof change?.path === "string")) {
           edits.set(item.id, {
             kind: "edit",
+            files: item.changes.flatMap((c: any) => [c.path, ...[c.kind?.move_path, c.kind?.movePath].filter(Boolean)]),
+            destructive: item.changes.some((c: any) => !["add", "update"].includes(c.kind?.type) || c.kind.move_path || c.kind.movePath),
             description: item.changes.map((change: any) => (change.kind?.type ?? "edit") + " " + change.path +
               (change.kind?.move_path ? " → " + change.kind.move_path : "")).join("\n"),
             preview: item.changes.map((change: any) => change.diff).join("\n"),

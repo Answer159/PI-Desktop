@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.24.19",
+    date: "2026-12-20",
+    highlights: [
+      "PI, Codex et Claude Code partagent les droits par discussion. Choisissez la lecture seule ou la validation manuelle, assistée ou automatique.",
+      "Les sous-discussions héritent des droits au démarrage. Les téléphones autorisés peuvent changer le mode.",
+    ],
+  },
+  {
     version: "0.24.18",
     date: "2026-12-20",
     highlights: [

@@ -2,6 +2,31 @@ use super::*;
 use crate::db::migration_backup_path;
 use std::path::PathBuf;
 
+#[test]
+fn upgrade_permission_check_preserves_rows_and_opens_twice() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("pi.sqlite");
+    let db = crate::db::Database::open(&file).unwrap();
+    let id = crate::sessions::create_session(&db, None, Some("agent".into()), None, None, None).unwrap().id;
+    super::super::schema_rebuild::with_table_rebuild(db.conn(), || {
+        let tx = db.conn().unchecked_transaction()?;
+        let sql: String = tx.query_row("SELECT sql FROM sqlite_master WHERE name='sessions'", [], |row| row.get(0))?;
+        rebuild_sessions(&tx, &sql.replace(", 'read-only'", ""))?;
+        tx.pragma_update(None, "user_version", 35i64)?;
+        tx.commit()?;
+        Ok(())
+    }).unwrap();
+    assert!(db.conn().execute("UPDATE sessions SET permission_mode='read-only'", []).is_err());
+    drop(db);
+    let db = crate::db::Database::open(&file).unwrap();
+    assert_eq!(crate::sessions::session_permission_mode(&db, &id).unwrap().as_deref(), Some("inherit"));
+    db.conn().execute("UPDATE sessions SET permission_mode='read-only' WHERE id=?1", [&id]).unwrap();
+    drop(db);
+    let db = crate::db::Database::open(&file).unwrap();
+    assert_eq!(crate::sessions::session_permission_mode(&db, &id).unwrap().as_deref(), Some("read-only"));
+    assert!(migration_backup_path(&file, 35).exists());
+}
+
 fn fixture(check: &str) -> (tempfile::TempDir, Connection, PathBuf) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("pi.sqlite");

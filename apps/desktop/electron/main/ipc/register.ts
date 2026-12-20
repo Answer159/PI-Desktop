@@ -300,7 +300,7 @@ export function registerIpcHandlers(dependencies: RegisterIpcDependencies) {
     },
     async prompt(sessionId, agent, content) {
       const result = await invokeInternal(IPC.invoke.agentPrompt, [{
-        sessionId, content, permissionMode: "ask",
+        sessionId, content,
         ...(agent === "pi" ? {} : { [TRUSTED_CHAT_AGENT]: agent }),
       }]);
       if (!result.accepted) throw new Error("Child turn refused");

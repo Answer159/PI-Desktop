@@ -18,6 +18,29 @@ pub(super) fn widen_session_modes(tx: &Transaction<'_>) -> Result<()> {
         return Ok(());
     }
     let widened = legacy_check.replace_all(&sql, "");
+    rebuild_sessions(tx, &widened)
+}
+
+pub(super) fn migrate_permissions(conn: &Connection, path: &Path) -> Result<()> {
+    let backup = create_migration_backup(conn, path, 35)?;
+    super::schema_rebuild::with_table_rebuild(conn, || {
+        let tx = conn.unchecked_transaction()?;
+        let sql: String = tx.query_row(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='sessions'",
+            [],
+            |row| row.get(0),
+        )?;
+        let check = Regex::new(r"(?i)permission_mode\s+IN\s*\(\s*'inherit'\s*,\s*'ask'\s*,\s*'accept-edits'\s*,\s*'auto'\s*\)")?;
+        if check.is_match(&sql) {
+            let widened = check.replace(&sql, "permission_mode IN ('inherit', 'ask', 'accept-edits', 'auto', 'read-only')");
+            rebuild_sessions(&tx, &widened)?;
+        }
+        tx.pragma_update(None, "user_version", 36i64)?;
+        tx.commit().with_context(|| format!("commit schema v35 to v36; backup {} remains", backup.display()))
+    })
+}
+
+fn rebuild_sessions(tx: &Transaction<'_>, widened: &str) -> Result<()> {
     let columns_start = widened
         .find('(')
         .ok_or_else(|| anyhow!("unrecognized sessions table definition"))?;

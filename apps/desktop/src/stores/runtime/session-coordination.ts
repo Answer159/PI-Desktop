@@ -328,6 +328,14 @@ export function createSessionCoordination({
         projectPath: projectPath ?? undefined,
         ...(options.isolated ? { isolated: true } : {}),
       });
+      // The generic create RPC deliberately ignores permissionMode. Persist
+      // the selected policy before attachments or a first turn can use the row.
+      const requested = draftConfig?.permissionMode;
+      if (requested && requested !== created.session.permissionMode) {
+        const result = await api.configureSession(created.session.id, { mode: created.session.mode, permissionMode: requested });
+        if (result.session.permissionMode !== requested) throw new Error("Permission mode was not saved");
+        created = { ...created, session: result.session };
+      }
     } catch (error) {
       if (previousSessionId && runtime.navigationIntentIsCurrent(active)) {
         void get().selectSession(previousSessionId, {

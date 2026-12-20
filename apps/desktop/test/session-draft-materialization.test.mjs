@@ -77,6 +77,25 @@ test("first prompt during New Task creation uses the same durable row", async t 
   assert.equal(f.runtime.pendingNewSessionRequests.size, 0);
 });
 
+test("first chat applies the chosen permission before a file or prompt can use it", async t => {
+  const f = fixture(t);
+  f.set({ draftConfiguration: { mode: "agent", permissionMode: "read-only" } });
+  const saved = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  t.mock.method(api, "configureSession", async (id, config) => {
+    started.resolve([id, config]);
+    await saved.promise;
+    return { session: { id, ...config, title: "Task" } };
+  });
+  const pending = f.coordination.materializeDraftSession();
+  f.gate.resolve();
+  assert.deepEqual(await started.promise, ["created-1", { mode: "agent", permissionMode: "read-only" }]);
+  assert.notEqual(f.get().activeSessionId, "created-1");
+  saved.resolve();
+  await pending;
+  assert.equal(f.get().sessions[0].permissionMode, "read-only");
+});
+
 test("attaching a file before sending keeps the assistant, access and model on the new chat", async t => {
   const f = fixture(t);
   const workspace = f.get().workspace.path;

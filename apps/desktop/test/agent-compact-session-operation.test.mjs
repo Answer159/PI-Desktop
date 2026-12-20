@@ -4,6 +4,7 @@ import * as path from "node:path";
 import test from "node:test";
 import ts from "typescript";
 import * as agentHost from "@pi-desktop/agent-host";
+import * as approvals from "../electron/main/agent-board/approvals.ts";
 import * as conversation from "../electron/main/agent-board/conversation.ts";
 import { ErrorCodes } from "../../../packages/shared/src/errors.ts";
 import { IPC } from "../../../packages/shared/src/protocol.ts";
@@ -62,6 +63,7 @@ function buildHarness({ hostCall, sidecarCall, resolveSessionMessageInput }) {
   const agentIpc = load("../electron/main/ipc/agent-ipc.ts", {
     "@pi-desktop/agent-host": agentHost,
     "../agent-board/conversation": conversation,
+    "../agent-board/approvals": approvals,
     "@pi-desktop/shared": {
       IPC,
       ErrorCodes,

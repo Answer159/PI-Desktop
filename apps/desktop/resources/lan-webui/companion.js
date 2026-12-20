@@ -208,7 +208,7 @@ window.createLanCompanion = ({ t, api, newKey, permissionSelect, presentSheet, c
     return request("GET", path, undefined, ({ mode, allowedModes }) => {
       const nodes = [note(t("currentMode", { mode: t(`mode_${mode}`) }))];
       for (const choice of allowedModes) {
-        if (choice === mode || !["ask", "inherit", "accept-edits", "auto"].includes(choice)) continue;
+        if (choice === mode || !["ask", "inherit", "accept-edits", "auto", "read-only"].includes(choice)) continue;
         nodes.push(btn(t(`mode_${choice}`), () => panel(t("permissions"), [note(t("changeMode", { mode: t(`mode_${choice}`) })),
           btn(t("save"), () => request("POST", path, { mode: choice }, saved))])));
       }

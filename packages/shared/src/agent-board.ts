@@ -2,7 +2,7 @@ export type BoardEngine = "codex" | "claude";
 export const memberNames = { pi: "PI", codex: "Codex", claude: "Claude Code" } as const;
 export type ExternalAgent = BoardEngine;
 export type ExternalModel = { id: string; label: string };
-export type ExternalOptions = { model?: string; access: "ask" | "read-only" };
+export type ExternalOptions = { model?: string; access: Exclude<import("./types/permissions.js").PermissionMode, "inherit"> };
 export function validExternalModel(value: unknown): value is string {
   return typeof value === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_.:/+\[\]-]{0,127}$/.test(value);
 }

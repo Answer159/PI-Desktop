@@ -45,7 +45,8 @@ destination, chat as the home surface, tools and permissions inline.
   including in response to an @name in the current message. Each approved batch
   gives up to two helpers their respective tasks, without the transcript or
   recursive delegation. Each child has its own durable transcript and can edit
-  files and run commands in the same working folder under the ask ceiling.
+  files and run commands in the same working folder under the parent’s effective
+  permission at launch, including any narrower remote turn ceiling.
   The collapsed group surfaces pending decisions. Opening a child switches to
   its regular chat and keeps follow-ups separate from the original result.
   Stop cancels only the delegated turns owned by the parent. Desktop, the
@@ -53,7 +54,13 @@ destination, chat as the home surface, tools and permissions inline.
   Approval prompts are single-use, bound to the turn, and expire after two minutes.
   Mobile controllers with the Auto grant can answer them and select an assistant
   independently through the model catalog. Switching to an external assistant
-  forwards bounded visible history. Desktop keeps per-chat, per-assistant model and access choices.
+  forwards bounded visible history. Desktop keeps per-assistant model choices.
+  Local Agent chats share one persisted access mode across PI, Codex and Claude Code.
+  Read only blocks writes and delegation. Ask prompts for changes. Approve for me
+  accepts ordinary project edits but asks about sensitive edits, commands requiring
+  approval and delegation. Full auto permits edits, commands and delegation in
+  trusted projects without interactive approval. Existing OS and tool limits apply.
+  Mobile sessions default to Ask. Only devices granted mode control may enable automation.
   The attachment picker sends file references and supported images. Read-only turns cannot delegate.
   Replies retain attribution in the same
   transcript. Desktop installs verified native packages and initiates vendor sign-in.

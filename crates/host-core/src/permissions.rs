@@ -116,6 +116,24 @@ pub struct PermissionManager {
     next_sequence: u64,
 }
 
+pub fn ordinary_project_edit(path: Option<&str>, workspace: Option<&str>) -> bool {
+    let Some(path) = path else { return false };
+    let path = std::path::Path::new(path);
+    let local = if path.is_absolute() {
+        let Some(root) = workspace else { return false };
+        let Ok(local) = path.strip_prefix(root) else { return false };
+        local
+    } else { path };
+    !local.as_os_str().is_empty() && local.components().all(|part| {
+        let std::path::Component::Normal(name) = part else { return false };
+        let name = name.to_string_lossy().to_ascii_lowercase();
+        !name.starts_with(['.', ' ']) && !name.ends_with(['.', ' ']) && !name.contains(':')
+            && !["credentials", "secret", "id_rsa", "id_ed25519"].iter().any(|prefix| name.starts_with(prefix))
+            && !matches!(name.as_str(), "node_modules" | "package.json" | "makefile" | "dockerfile")
+            && !matches!(name.rsplit('.').next(), Some("pem" | "key" | "pfx" | "p12" | "exe" | "cmd" | "bat" | "ps1" | "sh"))
+    })
+}
+
 impl PermissionManager {
     pub fn tool_risk_with_declared(tool_name: &str, declared: Option<&str>) -> Risk {
         match tool_name {
@@ -202,6 +220,10 @@ impl PermissionManager {
             requires_external_path_permission,
             plan_safe_actions,
         } = params;
+        if permission_mode == "read-only" &&
+            !matches!(tool_name, "Read" | "Glob" | "Grep" | "ScheduledTaskList") {
+            return Some(PermissionDecision::Deny);
+        }
         // The contract modes' tool allowlist is authoritative. This check
         // intentionally precedes low-risk classification, auto, grants, and
         // scratch paths, and covers Goal as well as Plan (D198).

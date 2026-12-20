@@ -63,7 +63,11 @@ test("disk metadata and project line ranges remain distinct in a mixed prompt", 
 });
 
 test("selection records reject forged paths, another project, remote context, and redirected files", async t => {
-  const { data, project, other, path, root } = await fixture(t);
+  const { data, project, other, path: original, root } = await fixture(t);
+  const folder = join(root, "selection");
+  await mkdir(folder);
+  const path = join(folder, "picked.bin");
+  await rename(original, path);
   const [reference] = await referenceComposerFiles(data, "source", project, [path]);
   const resolve = (projectPath, source = path, id = reference.localReference) => resolveComposerFileReference(data, projectPath, source, id);
   await assert.rejects(resolve(other), /does not belong/);
@@ -73,7 +77,18 @@ test("selection records reject forged paths, another project, remote context, an
   const moved = join(root, "moved.bin");
   await rename(path, moved);
   await assert.rejects(resolve(project), /Referenced file is unavailable/);
-  await symlink(moved, path);
+  try {
+    await symlink(moved, path);
+  } catch (error) {
+    if (process.platform !== "win32" || error.code !== "EPERM") throw error;
+    // Windows without Developer Mode can redirect the same file via a directory junction.
+    const replacement = join(root, "replacement");
+    await mkdir(replacement);
+    await rename(moved, join(replacement, "picked.bin"));
+    await rename(folder, join(root, "original"));
+    await symlink(replacement, folder, "junction");
+  }
+  assert.notEqual(await realpath(path), path);
   await assert.rejects(resolve(project), /Referenced file is unavailable/);
 });
 

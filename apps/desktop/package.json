@@ -1,6 +1,6 @@
 {
   "name": "@pi-desktop/desktop",
-  "version": "0.24.16",
+  "version": "0.24.17",
   "desktopName": "pi-desktop.desktop",
   "private": true,
   "description": "PI-Desktop Electron application",
@@ -35,6 +35,7 @@
     "dist:linux": "pnpm run build:deps && pnpm run bundle:runtime && electron-vite build && node ../../scripts/build-desktop-release.mjs linux"
   },
   "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.321",
     "@picovoice/pvrecorder-node": "1.2.9",
     "transcribe-cpp": "0.2.2",
     "electron-updater": "^6.8.9"
@@ -84,6 +85,7 @@
     "unified": "^11.0.5",
     "vite": "^7.3.6",
     "ws": "8.21.1",
+    "zod": "4.4.3",
     "zustand": "^5.0.15"
   },
   "build": {
@@ -294,6 +296,7 @@
       ]
     },
     "asarUnpack": [
+      "node_modules/@anthropic-ai/claude-agent-sdk-*/**",
       "node_modules/transcribe-cpp/**/*.node",
       "node_modules/transcribe-cpp/**/bin/**",
       "node_modules/@transcribe-cpp/**",

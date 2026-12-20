@@ -54,6 +54,9 @@ export type LanSessionUsage = {
 };
 
 export interface LanConversation {
+  parentId?: string;
+  textOnly?: boolean;
+  children?: import("./agent-board.js").AssistantThread[];
   session: LanSession;
   usage?: LanSessionUsage;
   messages: LanPage<LanMessage>;
@@ -90,7 +93,8 @@ export interface LanInterface {
   name: string;
 }
 export interface LanAdminView {
-  cloud?: { ready: boolean; bound: boolean; online: boolean };
+  cloud?: { ready: boolean; bound: boolean; online: boolean; mobileUrl?: string };
+  caFingerprint?: string;
   /** Saved preference; a failed bind can leave the service enabled but not running. */
   enabled: boolean;
   running: boolean;
@@ -106,7 +110,7 @@ export interface LanAdminView {
 }
 export type LanAdminAction =
   | { kind: "cloud"; enabled: boolean }
-  | { kind: "state" | "stop" }
+  | { kind: "state" | "stop" | "exportCa" }
   | { kind: "issueCode"; grant?: "standard" | "controls" | "modes" }
   | { kind: "start"; address: string; port: number }
   | { kind: "revoke"; id: string }

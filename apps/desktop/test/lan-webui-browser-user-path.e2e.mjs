@@ -360,6 +360,48 @@ test("a phone pairs with a formatted paste, uses projects and conversations, and
   assert.equal(server.devices().length, 0, "browser sign-out revoked its device");
 });
 
+test("phone opens a collapsed child, sends only there and returns to its parent", { timeout: 60_000 }, async t => {
+  const script = String.raw`(async () => {
+    const wait = async check => {
+      const deadline = performance.now() + 10000;
+      while (!check()) {
+        if (performance.now() > deadline) throw Error("Missing " + check);
+        await new Promise(requestAnimationFrame);
+      }
+    };
+    await wait(() => document.getElementById("pair-code")?.value === window.__code);
+    document.querySelector('.pair button[type="submit"]').click();
+    await wait(() => document.getElementById("app").dataset.view === "home");
+    location.hash = "#/s/s-a1";
+    const threads = () => document.querySelector(".assistant-threads");
+    await wait(threads);
+    if (threads().open) throw Error("Expected collapsed");
+    threads().querySelector("summary").click();
+    threads().querySelector("button").click();
+    await wait(() => location.hash === "#/s/s-child" && !threads() && document.getElementById("composer-input"));
+    const input = document.getElementById("composer-input");
+    input.value = "Review changes";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    document.querySelector(".composer .send").click();
+    await wait(() => document.querySelector(".composer .stop"));
+    document.querySelector(".header .back").click();
+    await wait(threads);
+    return JSON.stringify({ collapsed: !threads().open, parent: location.hash, fits: document.documentElement.scrollWidth <= innerWidth });
+  })()`;
+  const { result, fake } = await runPhone(t, script, { scan: true, mobileControl: "modes", prepare(f) {
+    f.sessions.push({ id: "s-child", title: "Claude review", projectPath: "/work/a", mode: "agent", updatedAt: "2026-11-01" });
+    const handle = f.workspace.handle.bind(f.workspace);
+    f.workspace.handle = async (req, key) => {
+      const value = await handle(req, key);
+      if (req.path === "/v1/sessions/s-a1") value.children = [{id:"s-child", title:"Claude review", status:"completed"}];
+      if (req.path === "/v1/sessions/s-child") Object.assign(value, { parentId:"s-a1", canSelectModel:false, textOnly:true });
+      return value;
+    };
+  } });
+  assert.deepEqual(result, { collapsed: true, parent: "#/s/s-a1", fits: true });
+  assert.deepEqual(fake.turns.map(item => item.params.sessionId), ["s-child"]);
+});
+
 test("late history stays with its chat while the current chat can page through a refresh", { timeout: 60_000 }, async (t) => {
   const script = String.raw`(async () => {
     const wait = async (check) => {

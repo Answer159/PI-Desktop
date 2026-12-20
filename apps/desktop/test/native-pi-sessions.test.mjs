@@ -208,6 +208,7 @@ test("unknown or delayed durable acknowledgements never insert a duplicate rende
 
 const { default: ts } = await import("typescript");
 const sharedForIpc = await import("@pi-desktop/shared");
+const lanPorts = await import("../electron/main/lan-webui/ports.ts");
 const { readFileSync } = await import("node:fs");
 const nodePath = await import("node:path");
 
@@ -242,6 +243,8 @@ function forkHarness({ host, sidecar, activeTurns = new Map() }) {
     "node:path": nodePath,
     "node:fs": { mkdirSync() {} },
     "@pi-desktop/shared": sharedForIpc,
+    "../lan-webui/ports": lanPorts,
+    "../mixai/session-billing": { readMixaiSessionBilling: () => assert.fail("Unexpected account request") },
     "../importers": { convertSession() {}, scanAllSources() {}, scanModelConfigs() {} },
     "../services/session-collaboration": { readSessionCollaboration() {} },
     "../services/session-search": { localNativeProjectPaths, searchSessionsAcrossSources },

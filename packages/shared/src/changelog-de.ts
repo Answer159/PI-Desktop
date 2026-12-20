@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.24.17",
+    date: "2026-12-20",
+    highlights: [
+      "PI bleibt die Standardauswahl. Oben im Chat kannst du zu Codex oder Claude Code wechseln und erhältst Hilfe bei Installation und Anmeldung.",
+      "Öffne einen Unterchat, um den Fortschritt zu prüfen, nachzufragen oder Änderungen zu genehmigen. Das geht auch per Smartphone im lokalen Netzwerk.",
+    ],
+  },
+  {
     version: "0.24.16",
     date: "2026-12-18",
     highlights: [

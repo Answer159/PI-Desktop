@@ -108,3 +108,83 @@ test('account binding routes all seven mobile commands through the session works
   assert.ok(f.calls.some(([channel,args])=>channel==='configure' && args[1].permissionMode==='auto'));
   assert.equal(replies.size,7);assert.equal(replies.get('approvals').result.items[0].id,'open-1');assert.equal(replies.get('usage').result.totalTokens,42);
 });
+
+test("child sessions stay under their parent and use the assigned assistant and mobile grant", async t => {
+  const { TRUSTED_CHAT_AGENT } = await import("@pi-desktop/agent-host");
+  const { createLanWorkspace } = await import("../electron/main/lan-webui/workspace.ts");
+  const f = desktop();
+  f.sessions.push({ id: "child", projectPath: "/work/a", mode: "agent", title: "Check UI", updatedAt: "2026-11-01" });
+  const workspace = createLanWorkspace({
+    ...f.workspaceDeps, availableAgents: () => ["claude"],
+    assistantLink: id => id === "child" ? { parentId: "s-a1", agent: "claude", status: "completed" } : undefined,
+    organization: { read: () => structuredClone(f.meta) }, notifyDesktop() {},
+  });
+  t.after(() => { workspace.dispose(); f.workspace.dispose(); });
+  const call = (path, body, modeControl = true) => workspace.handle({
+    method: body ? "POST" : "GET", path: "/v1/sessions" + path, mobileControl: true, modeControl,
+    deviceId: "phone", query: new URLSearchParams(), body: body ?? {},
+  }, null);
+  assert.equal((await call("")).items.some(item => item.id === "child"), false);
+  assert.equal((await call("/s-a1")).children[0].id, "child");
+  assert.equal((await call("/child")).parentId, "s-a1");
+  assert.equal((await call("/child", undefined, false)).session.readOnly, true);
+  await assert.rejects(call("/child/turns", { text: "change" }, false), e => e.status === 403);
+  await call("/child/turns", { text: "change" });
+  assert.equal(f.turns[0].params[TRUSTED_CHAT_AGENT], "claude");
+  assert.equal(f.turns[0].params.sessionId, "child");
+  f.workspaceDeps.getBridge().agentHost.pendingApprovals = id => [{ id:"external:child", sessionId:id, kind:"tool" }];
+  assert.equal((await call("/s-a1")).children[0].status, "waiting");
+});
+
+test("mobile agent selection requires mode control, rejects stale changes and never reroutes another device", async t => {
+  const { TRUSTED_CHAT_AGENT } = await import("@pi-desktop/agent-host");
+  const { createLanWorkspace } = await import("../electron/main/lan-webui/workspace.ts");
+  const f = desktop();
+  const workspace = createLanWorkspace({
+    ...f.workspaceDeps, availableAgents: () => ["codex", "claude"],
+    organization: { read: () => structuredClone(f.meta) }, notifyDesktop() {},
+  });
+  t.after(() => { workspace.dispose(); f.workspace.dispose(); });
+  const call = (sub, body, extra = {}) => workspace.handle({
+    method: body ? "POST" : "GET", path: "/v1/sessions/s-a1/" + sub,
+    deviceId: "one", mobileControl: true, modeControl: true, query: new URLSearchParams(), body: body ?? {}, ...extra,
+  }, null);
+  const ordinary = await call("models", null, { modeControl: false });
+  assert.ok(!ordinary.items.some(item => item.modelId === "claude"));
+  const models = await call("models");
+  assert.deepEqual(models.items.filter(item => item.providerLabel === "Agent").map(item => item.label), ["Codex", "Claude Code"]);
+  const { providerId, modelId } = models.items.find(item => item.modelId === "claude");
+  const choice = { providerId, modelId, revision: models.revision };
+  await assert.rejects(call("model", choice, { modeControl: false }), error => error.status === 403);
+  await assert.rejects(call("model", choice, { requireActive() { throw Error("revoked"); } }), /revoked/);
+  await call("model", choice);
+  await assert.rejects(call("model", choice), error => error.status === 409);
+  assert.equal((await call("models")).selected.modelId, "claude");
+  assert.notEqual((await call("models", null, { deviceId: "two" })).selected?.modelId, "claude");
+  await assert.rejects(call("turns", { text: "test", images: ["invalid"] }), error => error.status === 400);
+  await call("turns", { text: "ask", queue: true });
+  assert.equal(f.turns[0].params[TRUSTED_CHAT_AGENT], "claude");
+  assert.equal(f.turns[0].params.admission, "reject_if_busy");
+  assert.equal(f.turns[0].params.input.text, "ask");
+  f.activeTurns.clear();
+  await call("model", { providerId, modelId: "pi", revision: (await call("models")).revision });
+  await call("turns", { text: "/codex ordinary" });
+  assert.equal(f.turns[1].params[TRUSTED_CHAT_AGENT], undefined);
+  const agent = f.workspaceDeps.getBridge().agentHost;
+  const item = { id: "external:mock", kind: "tool", turnId: "t", sessionId: "s-a1",
+    summary: "test command", allowedDecisions: ["allow-once", "deny"] };
+  agent.pendingApprovals = () => [item];
+  const answer = { approvalId: item.id, decision: "allow-once" };
+  assert.deepEqual((await call("approvals", null, { modeControl: false })).items, []);
+  await assert.rejects(call("approvals", answer, { modeControl: false }), e => e.status === 404);
+  assert.equal((await call("approvals")).items[0].summary, item.summary);
+  await assert.rejects(call("approvals", answer, { requireActive() { throw Error("revoked"); } }), /revoked/);
+  agent.respondApproval = async (_principal, value) => {
+    assert.equal(value.approvalId, item.id);
+    assert.equal(value.decision, "allow-once");
+    agent.pendingApprovals = () => [];
+    return { status: "resolved" };
+  };
+  assert.deepEqual(await call("approvals", answer), { ok: true });
+  await assert.rejects(call("approvals", answer), e => e.status === 404);
+});

@@ -1,4 +1,4 @@
-import type { LanAdminAction, LanAdminView, LanCatalogChangedEvent, ReviewContextLines, ReviewContextResult, ReviewTurnsPage, ReviewChangesPage } from "@pi-desktop/shared";
+import type { AgentSetup, AgentSetupAction, ExternalAgent, BoardAction, BoardTask, LanAdminAction, LanAdminView, LanCatalogChangedEvent, ReviewContextLines, ReviewContextResult, ReviewTurnsPage, ReviewChangesPage } from "@pi-desktop/shared";
 import type { IagentImageSelection, IagentLoginResult, IagentStatus, IagentUpdate } from "@pi-desktop/shared";
 type ClipboardDirectoryPaste = {
   items: Array<{ kind: "directory"; path: string; name: string } | { kind: "file"; name: string }>;
@@ -975,6 +975,9 @@ export const api = {
   testNetworkProxy: (settings: unknown) =>
     invoke<{ ok: boolean; error?: string }>(IPC.invoke.networkProxyTest, settings),
   /** Desktop administration of the LAN WebUI (pairing, devices, listener). */
+  agentSetup: (action: AgentSetupAction) => invoke<AgentSetup>(IPC.invoke.agentSetup, action),
+  agentBoard: (action: BoardAction) =>
+    invoke<BoardTask[]>(IPC.invoke.agentBoard, action),
   remoteComputersOpen: () => invoke<void>(IPC.invoke.remoteComputersOpen),
   lanWebUiAdmin: (action: LanAdminAction) => invoke<LanAdminView>(IPC.invoke.lanWebUiAdmin, action),
   /** Organization edits made from a paired browser; apply, then acknowledge. */
@@ -1273,8 +1276,10 @@ export const api = {
     invoke<{ messages: UiMessage[] }>(IPC.invoke.sessionActivateRevision, input),
   steer: (req: AgentSteerRequest) =>
     invoke<AgentPromptResponse>(IPC.invoke.agentSteer, req),
-  prompt: (req: AgentPromptRequest) =>
-    invoke<AgentPromptResponse>(IPC.invoke.agentPrompt, req),
+  prompt: ({ external, ...req }: AgentPromptRequest & { external?: ExternalAgent }) =>
+    external
+      ? invoke<AgentPromptResponse>(IPC.invoke.agentChat, external, req)
+      : invoke<AgentPromptResponse>(IPC.invoke.agentPrompt, req),
   speechStatus: () => invoke<SpeechStatus>(IPC.invoke.speechGetStatus),
   speechTranscribe: (req: SpeechTranscribeRequest) =>
     invoke<{ text: string }>(IPC.invoke.speechTranscribe, req),
@@ -1316,7 +1321,7 @@ export const api = {
       ...(projectPath === undefined ? {} : { projectPath }),
     }),
   resolvePermission: (resolution: ToolPermissionResolution) =>
-    invoke(IPC.invoke.toolResolvePermission, resolution),
+    invoke(resolution.requestId.startsWith("external:") ? IPC.invoke.agentApprove : IPC.invoke.toolResolvePermission, resolution),
   resolveAskTool: (resolution: AskToolResolution) =>
     invoke(IPC.invoke.askToolResolve, resolution),
   pendingInteractive: (sessionId: string) =>

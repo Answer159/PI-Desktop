@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.24.17",
+    date: "2026-12-20",
+    highlights: [
+      "O PI continua como padrão. Mude para o Codex ou Claude Code no topo da conversa e siga as instruções para instalar e entrar.",
+      "Expanda uma conversa secundária para acompanhar o progresso, fazer perguntas ou aprovar alterações, inclusive pelo celular na rede local.",
+    ],
+  },
+  {
     version: "0.24.16",
     date: "2026-12-18",
     highlights: [

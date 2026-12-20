@@ -13,6 +13,7 @@ import type { ApprovalPort, PendingToolRequest } from "./approvals.js";
 import {
   MemoryQueueStore,
   TRUSTED_MODE_ORIGIN,
+  TRUSTED_CHAT_AGENT,
   TRUSTED_BACKGROUND_CONTINUATION,
   type Clock,
   type IdSource,
@@ -515,6 +516,19 @@ describe("AgentHost turns", () => {
     await expect(host.enqueueTurn(owner, params)).rejects.toMatchObject({ code: "AGENT_BUSY" });
     expect(runtime.prompts).toHaveLength(1);
     expect(JSON.parse(JSON.stringify(params))[TRUSTED_BACKGROUND_CONTINUATION]).toBeUndefined();
+  });
+
+  it("keeps a trusted chat agent on the admitted turn without queuing or accepting it from JSON", async () => {
+    const { host, runtime } = build({ permissionMode: "ask" });
+    const params = { [TRUSTED_CHAT_AGENT]: "claude" as const, sessionId: "s1",
+      input: { text: "compare" }, context: { requestId: "chat-1" } };
+    const started = await host.startTurn(controller, params);
+    expect(runtime.prompts[0]![TRUSTED_CHAT_AGENT]).toBe("claude");
+    expect(runtime.prompts[0]!.effectivePermissionMode).toBe("ask");
+    expect(JSON.parse(JSON.stringify(params))[TRUSTED_CHAT_AGENT]).toBeUndefined();
+    host.ingest(envelope("s1", started.turn.id, { type: "agent_start" }));
+    await expect(host.startTurn(controller, { ...params, admission: "queue", context: { requestId: "chat-2" } }))
+      .rejects.toMatchObject({ code: "AGENT_BUSY" });
   });
 
   it("passes a trusted mode origin to the runtime and never queues a mode continuation", async () => {

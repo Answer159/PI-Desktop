@@ -246,6 +246,13 @@
 }
 
 /* A fixed light quiet zone keeps the code readable in both themes. */
+#phone-connect-title { overflow-wrap: anywhere; }
+.lan-dialog[aria-labelledby="phone-connect-title"] .lan-pair-scan {
+  flex-direction: column;
+  text-align: center;
+}
+.lan-dialog[aria-labelledby="phone-connect-title"] .lan-pair-qr { width: 196px; }
+
 .lan-pair-qr rect { fill: var(--ds-qr-background); }
 .lan-pair-qr path { fill: var(--ds-qr-foreground); }
 

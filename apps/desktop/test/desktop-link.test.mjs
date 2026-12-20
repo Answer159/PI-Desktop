@@ -82,9 +82,11 @@ test("account binding delivers only supported local conversations and forgets re
   const link = createDesktopLink(()=>host,fixture.workspace,()=>{});
   t.after(()=>{link.dispose();fixture.workspace.dispose()});
   await link.set(true);
+  assert.equal(link.view().mobileUrl, "https://imixai.xyz/remote-computers?device=device");
   const until = Date.now()+5000;
   while (link.view().bound && Date.now()<until) await sleep(20);
   assert.equal(link.view().bound,false);
+  assert.equal(link.view().mobileUrl, undefined);
   assert.equal(values.has("mixai:desktop-link:v1"),false);
   assert.ok(replies.get("roots").result.items.length > 0);
   assert.ok(Array.isArray(replies.get("expand").result.items));

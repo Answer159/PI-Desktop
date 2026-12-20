@@ -110,6 +110,7 @@ export default defineConfig({
         // (D387); Electron main never calls it, and its transpiled dist
         // breaks the main bundle's esbuild transform.
         external: [
+          "@anthropic-ai/claude-agent-sdk",
           "original-fs",
           "electron-updater",
           "jiti",

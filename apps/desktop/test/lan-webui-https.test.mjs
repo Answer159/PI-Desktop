@@ -1,3 +1,4 @@
+import { X509Certificate } from "node:crypto";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -50,13 +51,17 @@ test("bundled HTTPS edge forwards traffic and releases only its own listener", {
   const { desktop } = await import("./helpers/lan-webui-fixture.mjs");
   const { createLanWebUiService } = await import("../electron/main/lan-webui/service.ts");
   const fixture = desktop();
-  const service = createLanWebUiService({ workspace: fixture.workspaceDeps, dataDir: dir, assets: () => new Map(), sendToRenderer() {}, log() {} });
+  let exported;
+  const service = createLanWebUiService({ exportCa: async der => { exported = der; }, workspace: fixture.workspaceDeps, dataDir: dir, assets: () => new Map(), sendToRenderer() {}, log() {} });
   t.after(async () => { await service.dispose(); fixture.workspace.dispose(); });
   const state = await service.admin({ kind: "start", ...binding });
   assert.equal(state.error, null);
   assert.equal(state.origin, `https://${address}:${binding.port}`);
   assert.equal(state.directoryLink, directoryLink(dir, binding));
   const ca = await readFile(join(dir, "Caddy/pki/authorities/local/root.crt"));
+  assert.equal(state.caFingerprint, new X509Certificate(ca).fingerprint256);
+  await service.admin({ kind: "exportCa" });
+  assert.deepEqual(exported, new X509Certificate(ca).raw);
   const call = (path, headers = {}, body) => new Promise((resolve, reject) => {
     const req = request(state.origin + path, { ca, agent: false, method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", ...headers } }, res => {
       res.resume(); res.on("end", () => resolve({ status: res.statusCode, cookie: res.headers["set-cookie"]?.[0] }));
@@ -77,6 +82,8 @@ test("bundled HTTPS edge forwards traffic and releases only its own listener", {
   assert.equal((await call("/v1/me", auth)).status, 401);
   const stopped = await service.admin({ kind: "stop" });
   assert.equal(stopped.origin, null);
+  assert.equal(stopped.caFingerprint, undefined);
+  assert.equal((await service.admin({ kind: "exportCa" })).error, "NOT_RUNNING");
   assert.equal(stopped.directoryLink, null);
   await assert.rejects(call("/v1/me"));
 });

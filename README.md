@@ -4,9 +4,9 @@
 
 # PI-Desktop
 
-### [↓ Download for Windows x64 · 立即下载](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.16/PI-Desktop-Setup-0.24.16.exe)
+### [↓ Download for Windows x64 · 立即下载](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe)
 
-**v0.24.16** · EXE · 115 MiB · [SHA-256 checksum](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.16/PI-Desktop-Setup-0.24.16.exe.sha256) · [Release notes](https://github.com/Answer159/PI-Desktop/releases/tag/v0.24.16)
+**v0.24.17** · Windows x64 · EXE · [SHA-256 checksum](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe.sha256) · [Release notes](https://github.com/Answer159/PI-Desktop/releases/tag/v0.24.17)
 
 This installer is unsigned. Windows may show an unknown publisher warning.
 
@@ -19,6 +19,7 @@ This installer is unsigned. Windows may show an unknown publisher warning.
 This version adds account-based remote workspaces, LAN pairing links, media transfer and local model configuration import. The WAN client requires a compatible New API gateway with the desktop relay enabled. The gateway is distributed separately.
 
 - For Windows x64 LAN HTTPS packaging, place the extracted `caddy.exe` from [Caddy v2.10.2](https://github.com/caddyserver/caddy/releases/tag/v2.10.2) beside `apps/desktop/resources/caddy/win32-x64/Caddy-LICENSE.txt`. The executable used for testing has SHA-256 `586d4a4cd74bdfd2951b6b81766a32904ffa69c4f1c3d521da3870a2120f1d31`.
+- For local transcription on Windows x64, verify that `@transcribe-cpp/win32-x64-cpu-vulkan` and `@koromix/koffi-win32-x64` are included. If the packager skips optional dependencies, copy both locked packages with their scopes to `win-unpacked/resources/node_modules/` and build NSIS with `--prepackaged` pointing to that `win-unpacked` directory.
 - Before running local TLS fixture tests, [generate a disposable localhost certificate and key](scripts/e2e/fixtures/certificates/README.md). Test keys, build artifacts and upstream release automation are omitted from this snapshot.
 
 <div align="center">
@@ -39,7 +40,7 @@ Local-first · Model-agnostic · Plugin-powered · macOS / Windows / Linux
 
 <br />
 
-**[Download for Windows x64](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.16/PI-Desktop-Setup-0.24.16.exe)** ·
+**[Download for Windows x64](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe)** ·
 [MixAI](https://imixai.xyz/) ·
 [Documentation](docs/index.md) ·
 [Build a Plugin](docs/plugin-development.md) ·
@@ -398,22 +399,26 @@ You can:
 
 ---
 
-## Continue from your phone in development builds
+## Agent board and phone access (development version)
 
-The LAN WebUI is available in development builds while real-device acceptance is pending.
+Open **Agent board** in the sidebar to find PI sessions by project or task, check requests waiting for input and return to a conversation. A waiting parent shows its reported subagents. For an independent task, choose Codex or Claude Code, enter a prompt and select a trusted folder in the system dialog. The board checks local tools and sign-in. Click Install to download and verify the official platform binary directly into PI’s private tools directory. No separate Node.js or npm installation is required. Click Sign in, complete authorization in the browser and return to Check again. The bundled Claude runtime works without a separate installation when available. Provider charges can apply. These tasks do not use your PI model selection.
 
-Leave PI-Desktop running and pick up the same work from a phone, tablet, or another computer's browser on the same network.
+Tasks start read-only. **Allow project changes** permits unattended operations within the selected engine's policy. Codex uses workspace-write and Claude receives file editing tools. Use separate worktrees for writes that could conflict. Results are saved locally until dismissed, limited to four concurrent tasks, 24 cards, 30 minutes per task and the last 64,000 output characters. Stopping does not undo previous edits.
 
-* Turn on **Settings → System → LAN WebUI** — it is off by default
-* Pair a browser by scanning a QR code or entering a one-time 6-digit code
-* Browse, search, and organize projects and sessions
-* Start a new session, send messages, queue prompts, or stop generation
-* Switch the model for the next turn and answer the agent's ordinary questions
-* Remove a paired device or turn the service off at any time
+Start a local Agent chat and type normally. PI is selected by default. To continue the same chat with Codex or Claude Code, click the assistant name at the top. If needed, click **Install**, then **Sign in**. Try asking for a welcome.txt file in an empty folder. Review the proposed path or command and allow once or deny. Requests expire after two minutes. Safe reads can run automatically. Commands can affect files outside the project. Stopping does not undo previous actions.
 
-Tool permissions and Plan / Goal approvals stay on Desktop. Using the WebUI never switches the project or session open on Desktop.
+For occasional help, ask in plain language or type `@codex`, `@claude` or `@pi`. The current assistant decides when to ask others and can send two separate tasks in parallel. Review the recipients and text before sharing. Each helper receives its own assignment and uses its own quota. PI, Codex and Claude Code can edit files and run commands in their own chats. They work in the same project folder as the parent, so assign separate files when working in parallel.
 
-> **LAN only.** Traffic uses plain HTTP on your local network. PI-Desktop never opens router ports or sets up a tunnel.
+Expand **Subagents** above the message box to see progress. Open a chat to review requests, stop that assistant or ask a follow-up. Choose **Back to main chat** to return. On a phone, expand **Assistant chats** on the local network or **Tasks** in Remote Computers. The parent receives the answer to the initial assignment. Later messages stay in the child chat. Stopping the parent also stops its outstanding assignments. This does not revert saved changes.
+
+Switching to an external assistant shares the current text prompt and up to 24 recent visible messages (24,000 history characters). External turns accept text only. PI saves attributed replies in the session. Interrupted work never resumes automatically.
+
+### Connect a phone
+
+* **Online** — In Settings → System → Remote computers, bind this computer and choose **Show QR code**. Scan with the phone camera and sign in with the same MixAI account. The QR code selects a device and grants no access. Keep PI running. The web client uses the gateway for setup and tries WebRTC directly. Relay remains available if the network blocks direct connections. No local CA is required.
+* **Local network only** — On Windows x64 with bundled Caddy, enable LAN WebUI on a private interface. Export the public certificate and transfer it over a trusted channel. Verify the SHA-256 fingerprint on the desktop before installing the CA. This grants device-wide trust, so remove it when no longer needed. Open the displayed HTTPS address and enter a new six-digit pairing code. Never bypass a certificate warning or forward the port to the internet.
+
+Tool decisions require a separate mobile control grant. The phone supports single-use allow or deny for eligible PI tool requests. With the additional **Controls including Auto** grant, use the session model menu to select an installed assistant or return to PI. You can also type an @name in your message for one-time help. Open Approvals on the phone to approve or reject individual actions. The first decision on either device closes that request. This grant also permits switching to Auto, so reserve it for trusted devices. The choice applies to this pairing or linked account and session. Installation, login and standalone board tasks stay on Desktop.
 
 ---
 
@@ -571,7 +576,7 @@ the provider’s advanced model settings. See [account and catalog behavior](doc
 
 ### 01
 
-**[Download for Windows x64](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.16/PI-Desktop-Setup-0.24.16.exe)**
+**[Download for Windows x64](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe)**
 
 Install PI-Desktop
 
@@ -612,13 +617,13 @@ Agent / Plan / Goal
 
 <div align="center">
 
-### [Download for Windows x64 →](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.16/PI-Desktop-Setup-0.24.16.exe)
+### [Download for Windows x64 →](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe)
 
 </div>
 
 ### Packages
 
-[PI-Desktop-Setup-0.24.16.exe](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.16/PI-Desktop-Setup-0.24.16.exe) · [SHA-256 checksum](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.16/PI-Desktop-Setup-0.24.16.exe.sha256)
+[PI-Desktop-Setup-0.24.17.exe](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe) · [SHA-256 checksum](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe.sha256)
 
 This repository currently publishes Windows x64 installers. Check [Releases](https://github.com/Answer159/PI-Desktop/releases) for updates to this distribution.
 
@@ -769,7 +774,7 @@ See [LICENSE](LICENSE) for details. MixAI Desktop builds on the [iAgent fork](ht
 
 <br />
 
-**[Download for Windows x64](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.16/PI-Desktop-Setup-0.24.16.exe)** ·
+**[Download for Windows x64](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe)** ·
 [Documentation](docs/index.md) ·
 [Build a Plugin](docs/plugin-development.md)
 

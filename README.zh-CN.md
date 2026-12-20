@@ -4,9 +4,9 @@
 
 # PI-Desktop
 
-### [↓ 立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.16/PI-Desktop-Setup-0.24.16.exe)
+### [↓ 立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe)
 
-**v0.24.16** · EXE · 115 MiB · [SHA-256 校验文件](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.16/PI-Desktop-Setup-0.24.16.exe.sha256) · [版本说明](https://github.com/Answer159/PI-Desktop/releases/tag/v0.24.16)
+**v0.24.17** · Windows x64 · EXE · [SHA-256 校验文件](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe.sha256) · [版本说明](https://github.com/Answer159/PI-Desktop/releases/tag/v0.24.17)
 
 此安装包未签名，Windows 可能会提示未知发布者。
 
@@ -27,7 +27,7 @@ QQ 交流群：116098473
 
 <br />
 
-**[立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.16/PI-Desktop-Setup-0.24.16.exe)** ·
+**[立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe)** ·
 [MixAI 官网](https://imixai.xyz/) ·
 [使用文档](docs/zh-CN/index.md) ·
 [插件开发](docs/plugin-development.md) ·
@@ -386,22 +386,34 @@ PI-Desktop 围绕：
 
 ---
 
-## 在开发版中用手机继续工作
+## 多 Agent 看板与手机连接（开发版）
 
-局域网 WebUI 可在开发版使用，正在等待实体设备验收。
+从侧栏打开「多 Agent 看板」，可按项目或任务搜索 PI 会话，查看待审批、待答复和运行中的任务。主会话等待子 Agent 时会显示上报的子任务。点击卡片返回对应会话。
 
-让 PI-Desktop 保持运行，就能在同一网络下的手机、平板或其他电脑浏览器上继续同一份工作。
+选择 Codex 或 Claude Code，输入任务并在系统窗口选择可信目录，即可独立运行。看板会检测安装和登录状态。可以直接安装官方程序，通过浏览器登录。显示「PI 内置」的 Claude Code 可以直接登录。外部任务使用各自服务的额度，可能产生费用。默认只读，勾选「允许修改项目」后可在引擎许可范围内无人值守修改文件。并行修改建议选用不同的工作树，停止任务不会撤销已有改动。
 
-* 在 **设置 → 系统 → 局域网 WebUI** 中开启，默认关闭
-* 扫描二维码或输入一次性 6 位配对码完成配对
-* 浏览、搜索和整理 Project 与 Session
-* 新建 Session、发送消息、排队 Prompt、停止生成
-* 为下一轮切换模型，回答 Agent 的普通提问
-* 随时移除已配对设备或关闭服务
+外部任务保存在本机直至移除，最多同时运行 4 个、保留 24 张卡片。单个任务上限 30 分钟，保留最近 64,000 个输出字符。
 
-工具权限与 Plan / Goal 审批仍只在桌面端处理。在 WebUI 中的操作不会切换桌面端当前打开的 Project 或 Session。
+### 第一次在聊天里改文件
 
-> **仅限局域网。** 流量在本地网络以明文 HTTP 传输；PI-Desktop 不会自动打开路由器端口或建立隧道。
+1. 打开 PI，选择你要修改的项目文件夹。第一次体验可新建一个空文件夹，避免误改已有文件。新对话默认使用 PI，单独用 PI 无需安装其他程序。
+2. 点会话顶部的 **PI**，就能看到 Codex 和 Claude Code。平时直接聊天即可。
+3. 找到 Codex 或 Claude Code。显示「未安装」就点 **一键安装**。PI 下载对应系统的官方程序，校验后放到自己的工具目录。无需安装 Node.js、npm 或输入命令。下载可能持续几分钟，请保持联网。若失败，请检查磁盘剩余空间和网络，重新点击安装，勿绕过证书或安全警告。
+4. 显示已安装或 PI 内置后，点 **登录**，在浏览器完成对应服务的授权。回到 PI 后会自动检测登录状态。不要把密码或验证码发到聊天里。服务可能要求单独的订阅或可用额度。
+5. 在会话顶部选择刚登录的助手。可以发送「请新建一个名为 欢迎.txt 的文件，里面写上你好，然后确认文件已经创建」。检查审批卡片显示的文件夹、文件名和操作。符合预期才点 **允许一次**。看不懂命令时点 **拒绝**，让助手先用日常语言说明用途和影响。
+6. 临时需要帮忙，直接说「请帮我再找人检查一下」，也可以输入 `@` 选择助手，例如「请 @codex 检查测试，@claude 看看界面」。当前助手根据任务决定是否分工，可以同时请两位助手帮忙。你确认后才会发送卡片中列出的任务。每个助手只接收自己分到的任务，在独立的子会话里工作。PI、Codex 和 Claude Code 都能修改文件、执行命令。它们共用当前项目文件夹，建议分开修改不同文件。
+7. 点输入框上方折叠的 **子 Agent** 查看进度。打开其中一项就能查看操作、处理审批、停止这个助手或单独追问，点 **返回主会话** 回去。局域网手机端点 **子会话**，在线远程页面点 **任务**。主助手会收到最初任务的结果，之后的独立追问留在子会话里。停止主任务也会停止还在执行的委派任务。
+
+安全读取可直接进行。外部助手请求修改文件或执行需要审批的命令时，电脑和获授权的手机可以任选一处答复。每次决定只对当前操作有效，超过两分钟未处理会拒绝。命令可能影响项目之外的文件。停止任务不会自动撤销已经完成的操作。
+
+切换助手沿用原会话。切到外部助手后，输入仅支持文本，当前提问与最近最多 24 条可见对话（历史文本最多 24,000 个字符）会发给所选服务。参与者分别使用各自额度。带来源的回复写入原会话。重启不会自动重跑中断的任务。
+
+### 连接手机
+
+* **联网扫码**。在「设置 → 系统 → 远程电脑」绑定本机，点击「显示二维码」，手机相机扫码后登录同一个 MixAI 账号。二维码仅定位设备，不能代替登录。连接需要网关在线，网页会尝试 WebRTC 直连，失败时使用中继，无需安装本地证书。
+* **纯局域网**。Windows x64 内置 Caddy 的版本可在「局域网 WebUI」选择私网地址并开启服务。导出公开 CA 证书，通过可信渠道传送到手机，核对桌面显示的 SHA-256 指纹，确认一致后再安装和信任。系统信任影响整台设备，停用时请移除。手机直接访问桌面显示的 HTTPS 地址，输入新生成的六位配对码。请勿跳过证书警告或把端口映射到公网。
+
+使用期间请保持 PI 运行。额外授予移动控制后，手机可以对符合条件的 PI 工具请求单次允许或拒绝。授予「移动控制（含全自动）」后，在手机上打开同一会话，点模型菜单里的 **Agent** 选择助手或切回 PI。也可以直接输入 `@codex`、`@claude` 或 `@pi` 请它临时帮忙。看到等待审批时点「查看请求」或「审批」，核对后单次允许或拒绝。电脑和手机任一端答复，另一端会同步清除该请求。此授权同时包含切换全自动模式的能力，只应授予自己信任的设备。看不到选项时先确认电脑已登录对应助手，并检查配对或绑定时授予的权限。选择按配对设备或绑定账号及会话保存。安装、登录和独立看板任务在电脑端操作。
 
 ---
 
@@ -551,7 +563,7 @@ Execution
 
 ### 01
 
-**[立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.16/PI-Desktop-Setup-0.24.16.exe)**
+**[立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe)**
 
 安装 PI-Desktop
 
@@ -592,13 +604,13 @@ Agent / Plan / Goal
 
 <div align="center">
 
-### [立即下载 Windows x64 安装包 →](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.16/PI-Desktop-Setup-0.24.16.exe)
+### [立即下载 Windows x64 安装包 →](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe)
 
 </div>
 
 ### 安装包
 
-[PI-Desktop-Setup-0.24.16.exe](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.16/PI-Desktop-Setup-0.24.16.exe) · [SHA-256 校验文件](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.16/PI-Desktop-Setup-0.24.16.exe.sha256)
+[PI-Desktop-Setup-0.24.17.exe](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe) · [SHA-256 校验文件](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe.sha256)
 
 本仓库当前提供 Windows x64 安装包。请在[发布页](https://github.com/Answer159/PI-Desktop/releases)获取本分支的更新。
 
@@ -748,7 +760,7 @@ PI-Desktop 使用 **GNU Lesser General Public License v3.0**。
 
 <br />
 
-**[立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.16/PI-Desktop-Setup-0.24.16.exe)** ·
+**[立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe)** ·
 [Documentation](docs/index.md) ·
 [Build a Plugin](docs/plugin-development.md)
 

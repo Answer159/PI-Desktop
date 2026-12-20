@@ -40,6 +40,16 @@ function harness(allowed = true, childSource = child, esm = false) {
   return { sidecar, calls, execute };
 }
 
+it("preserves the originating turn when forwarding local assistant requests", async () => {
+  const { sidecar } = harness();
+  sidecar.setLocalTool("delegate_task", async ({ turnId }) => ({ ok: true, content: turnId }));
+  const result = await sidecar.call("tools.execute", {
+    method: "tools.execute",
+    params: { sessionId: "chat", turnId: "original", toolCallId: "call", mode: "agent", toolName: "delegate_task", args: {} },
+  });
+  expect(result).toEqual({ ok: true, content: "original" });
+});
+
 it("denied video requests never reach the paid handler", async () => {
   const { sidecar, calls, execute } = harness(false);
   const generate = vi.fn(async () => ({ ok: true, content: "video" }));

@@ -1028,6 +1028,11 @@ function turnAbortedError(message: string): Error {
 }
 
 const CONTEXT_COMPACTION_TOOL_NAME = "new_context";
+const DELEGATION_TOOL_NAMES: ReadonlySet<string> = new Set([
+  SUBAGENT_TOOL_NAME, SUBAGENT_WAIT_TOOL_NAME, SUBAGENT_LIST_TOOL_NAME,
+  SUBAGENT_STOP_TOOL_NAME, SUBAGENT_SEND_TOOL_NAME, "delegate_task",
+]);
+
 /**
  * Tools a codemode script never calls: tool discovery, user interaction, mode
  * and stage control, context control, and delegation lifecycle all belong to
@@ -1040,11 +1045,7 @@ const CODEMODE_EXCLUDED_TOOL_NAMES: ReadonlySet<string> = new Set([
   ...MODE_TRANSITION_TOOL_NAMES,
   COMPLETE_STAGE_TOOL_NAME,
   CONTEXT_COMPACTION_TOOL_NAME,
-  SUBAGENT_TOOL_NAME,
-  SUBAGENT_WAIT_TOOL_NAME,
-  SUBAGENT_LIST_TOOL_NAME,
-  SUBAGENT_STOP_TOOL_NAME,
-  SUBAGENT_SEND_TOOL_NAME,
+  ...DELEGATION_TOOL_NAMES,
 ]);
 /** Tools the read-only contract level may execute, besides plan-safe plugins. */
 const CONTRACT_ALLOWED_TOOL_NAMES = new Set([...CONTRACT_CORE_TOOL_NAMES, CONTEXT_COMPACTION_TOOL_NAME]);
@@ -4529,11 +4530,7 @@ Do not invent objections or turn speculative risks into blockers. Stop when the 
       // The whole delegation lifecycle stays in the core set rather than the
       // on-demand catalog: a capability the model has to go looking for is one
       // it will not use, and delegation is worth the extra schemas per request.
-      name === SUBAGENT_TOOL_NAME ||
-      name === SUBAGENT_WAIT_TOOL_NAME ||
-      name === SUBAGENT_LIST_TOOL_NAME ||
-      name === SUBAGENT_STOP_TOOL_NAME ||
-      name === SUBAGENT_SEND_TOOL_NAME ||
+      DELEGATION_TOOL_NAMES.has(name) ||
       // A stage's completion must never hide behind ToolSearch.
       name === COMPLETE_STAGE_TOOL_NAME ||
       // Codemode is opt-in; once enabled it is declared up front.

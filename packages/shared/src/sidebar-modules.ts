@@ -13,6 +13,7 @@ import type {
  */
 export const SIDEBAR_MODULES = [
   { id: "newTask", group: "navigation" },
+  { id: "agentBoard", group: "navigation" },
   { id: "scheduled", group: "navigation" },
   { id: "pluginMarket", group: "navigation" },
   { id: "remoteComputers", group: "navigation" },

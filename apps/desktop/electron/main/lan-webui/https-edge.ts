@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { randomUUID, X509Certificate } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { get } from "node:https";
 import { isIPv4 } from "node:net";
@@ -118,7 +118,13 @@ export async function startHttpsEdge(binding: LanBinding, upstream: number, onLo
         request.on("close", () => { clearTimeout(timer); resolve(false); });
         request.on("error", () => resolve(false));
       });
-      if (matches && !ended) { ready = true; return { origin, stop }; }
+      if (matches && !ended) {
+        // Capture only the public certificate that verified this launch.
+        const certificate = new X509Certificate(ca);
+        if (!certificate.ca) throw new Error("Invalid local CA");
+        ready = true;
+        return { origin, stop, certificate };
+      }
       await delay(100);
     }
     throw new Error("HTTPS proxy unavailable");

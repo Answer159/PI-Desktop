@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.24.17",
+    date: "2026-12-20",
+    highlights: [
+      "Varsayılan seçenek PI olarak kalır. Sohbetin üst kısmından Codex veya Claude Code’a geçebilir, kurulum ve oturum açma adımlarını izleyebilirsiniz.",
+      "İlerlemeyi görmek, soru sormak veya değişiklikleri onaylamak için alt sohbeti genişletin. Bunları yerel ağdaki telefonunuzdan da yapabilirsiniz.",
+    ],
+  },
+  {
     version: "0.24.16",
     date: "2026-12-18",
     highlights: [

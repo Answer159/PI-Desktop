@@ -129,6 +129,14 @@ export function LanWebUiSection() {
           </>
         ) : null}
 
+        {running && view?.caFingerprint && (
+          <SettingsRow nested title={t("certificate")} description={t("certificateHelp")}>
+            <Button disabled={busy} size="sm" onClick={() => void run({ kind: "exportCa" })}>{t("exportCa")}</Button>
+          </SettingsRow>
+        )}
+        {running && view?.caFingerprint && (
+          <code className="lan-address-url">SHA-256 · {view.caFingerprint}</code>
+        )}
         {running && !localOnly ? <p className="lan-address-hint">{t("networkHint")}</p> : null}
         {!pairing && (portErrorText || errorText) ? (
           <p id={portErrorId} className="lan-error" role="alert">{portErrorText || errorText}</p>

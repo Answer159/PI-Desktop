@@ -1,3 +1,6 @@
+import { TRUSTED_CHAT_AGENT } from "@pi-desktop/agent-host";
+import { memberNames as agentLabels, restoreAgent, type AssistantLink, type AssistantThread, type ExternalAgent } from "@pi-desktop/shared";
+import { existsSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { lstat, open } from "node:fs/promises";
 import { join } from "node:path";
 import { diagnostics, remoteUpdater, reviewGit } from "./remote-tools";
@@ -38,6 +41,7 @@ export type LanBridge = {
     respondApproval(principal: Principal, input: RacpApprovalResponse): Promise<RacpApprovalResult>;
     startTurn(principal: Principal, params: {
       sessionId: string;
+      [TRUSTED_CHAT_AGENT]?: ExternalAgent;
       admission: "queue" | "reject_if_busy";
       idempotencyKey?: string;
       input: { text: string; attachments?: AgentPromptAttachment[] };
@@ -51,6 +55,9 @@ export type LanBridge = {
   pendingInteractiveRequests(sessionId: string): Promise<{ asks: unknown[]; permissions: unknown[] }>;
 };
 export type LanWorkspaceDeps = {
+  availableAgents?(): ExternalAgent[];
+  assistantLink?(id: string): AssistantLink | undefined;
+  childProject?(id: string, path?: string): string | null | undefined;
   dataDir?: string;
   pluginLoaded?(id: string): boolean;
   skillReadable?(path: string): Promise<boolean>;
@@ -114,6 +121,40 @@ function oneOrganizeField(body: Record<string, unknown>): ["name", string] | ["p
 }
 
 export function createLanWorkspace(deps: LanWorkspaceDeps) {
+  const agentProvider = "pi-desktop:agent";
+  // Never let one controller change another device's agent or the Desktop default.
+  const preferenceFile = deps.dataDir && join(deps.dataDir, "mobile-agents.json");
+  const choices = new Map<string, ExternalAgent>();
+  if (preferenceFile && existsSync(preferenceFile)) {
+    try {
+      for (const [key, value] of Object.entries(JSON.parse(readFileSync(preferenceFile, "utf8")))) {
+        const agent = restoreAgent(value);
+        if (agent !== "pi") choices.set(key, agent);
+      }
+    } catch { /* Ignore damaged preferences. */ }
+  }
+  function agentKey(request: LanRequest, sessionId: string) {
+    return createHash("sha256").update(JSON.stringify([!!request.desktopLink, request.deviceId, sessionId])).digest("hex");
+  }
+  function selectedAgent(request: LanRequest, sessionId: string) {
+    if (!request.mobileControl || !request.modeControl) return;
+    const link = deps.assistantLink?.(sessionId);
+    if (link) return link.agent === "pi" ? undefined : link.agent;
+    return choices.get(agentKey(request, sessionId));
+  }
+  function saveChoice(request: LanRequest, sessionId: string, agent?: ExternalAgent) {
+    const key = agentKey(request, sessionId);
+    if (choices.get(key) === agent) return;
+    if (preferenceFile) {
+      const next = Object.fromEntries(choices);
+      if (agent) next[key] = agent;
+      else delete next[key];
+      writeFileSync(preferenceFile + ".tmp", JSON.stringify(next), { mode: 0o600 });
+      renameSync(preferenceFile + ".tmp", preferenceFile);
+    }
+    if (agent) choices.set(key, agent);
+    else choices.delete(key);
+  }
   const videos = deps.dataDir ? createRemoteVideos(deps.dataDir) : undefined;
   const failed = new Set<string>();
   const update = remoteUpdater(deps);
@@ -187,7 +228,8 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
 
   /** `undefined` = not attributable (hidden); `null` = temporary. */
   function projectOf(session: HostSession, index: Map<string, ProjectGroupRecord>): string | null | undefined {
-    const path = session.projectPath?.trim();
+    const parentProject = deps.childProject?.(session.id, session.projectPath ?? undefined);
+    const path = parentProject === undefined ? session.projectPath?.trim() : parentProject;
     if (!path) return null;
     return index.get(normalizeProjectKey(path))?.id;
   }
@@ -242,7 +284,7 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
     const label = projectId === null ? null : projectLabels(list, meta).get(projectId) ?? null;
     const group = projectId === null ? undefined : list.find((candidate) => candidate.id === projectId);
     const projectArchived = group !== undefined && projectView(group, meta).archived;
-    return { session, view: sessionView(session, projectId, meta, label, projectArchived), projectArchived, group };
+    return { session, view: sessionView(session, projectId, meta, label, projectArchived), projectArchived, group, sessions, list };
   }
 
   function projectLabels(list: ProjectGroupRecord[], meta: LanMeta): Map<string, string> {
@@ -295,6 +337,7 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
     const q = (query.get("q") ?? "").trim();
     const items: LanSession[] = [];
     for (const session of sessions) {
+      if (deps.assistantLink?.(session.id) && !q && !archivedOnly && !activity) continue;
       const projectId = projectOf(session, index);
       if (projectId === undefined) continue;
       if (!everywhere && projectId !== (wantTemporary ? null : requested)) continue;
@@ -429,7 +472,7 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
     return { items, nextCursor: detail.hasMoreBefore && start > 0 ? String(start) : null };
   }
 
-  async function conversation(sessionId: string, includeUsage: boolean, cursor: string | null): Promise<LanConversation> {
+  async function conversation(sessionId: string, includeUsage: boolean, cursor: string | null, request: LanRequest): Promise<LanConversation> {
     const local = await requireLocalSession(sessionId);
     const { session, view } = local;
     const [messages, pending, usage, inherited] = await Promise.all([
@@ -446,7 +489,23 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
       id: entry.id,
       text: clip(entry.content, 2000),
     }));
+    const chatAgent = selectedAgent(request, sessionId);
+    const link = deps.assistantLink?.(sessionId);
+    const children: AssistantThread[] = [];
+    const index = rootIndex(local.list);
+    for (const item of local.sessions) {
+      const child = deps.assistantLink?.(item.id);
+      if (!child || child.parentId !== sessionId || projectOf(item, index) !== view.projectId) continue;
+      const running = deps.activeTurns.has(item.id);
+      const waiting = running && deps.getBridge()?.agentHost.pendingApprovals(item.id).some(a => a.sessionId === item.id);
+      children.push({ id: item.id, title: item.title ?? "", agent: child.agent,
+        status: waiting ? "waiting" : running ? "running" : child.status });
+    }
+    if (link && !(request.mobileControl && request.modeControl)) view.readOnly = true;
     return {
+      ...(chatAgent || (link && link.agent !== "pi") ? { textOnly: true } : {}),
+      ...(children.length ? { children } : {}),
+      ...(link ? { parentId: link.parentId } : {}),
       session: { ...view, status: waiting ? "waiting" : view.status },
       usage,
       messages,
@@ -454,8 +513,8 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
       activeTurnId: deps.activeTurns.get(sessionId) ?? null,
       waiting,
       queue,
-      modelLabel: session.modelId || inherited?.modelId || null,
-      canSelectModel: !modelRestriction(local),
+      modelLabel: link ? agentLabels[link.agent] : chatAgent ? agentLabels[chatAgent] : session.modelId || inherited?.modelId || null,
+      canSelectModel: !link && !modelRestriction(local),
     };
   }
 
@@ -507,16 +566,29 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
     };
   }
 
-  async function requireModelSession(sessionId: string) {
+  async function requireModelSession(sessionId: string, request?: LanRequest) {
     const local = await requireLocalSession(sessionId);
     const denied = modelRestriction(local);
     if (denied) throw new LanError(409, denied);
-    return { ...local, modelRevision: revision(sessionId, local.view.projectId, modelPrecondition(local)) };
+    return { ...local, modelRevision: revision(sessionId, local.view.projectId, modelPrecondition(local), request && selectedAgent(request, sessionId)) };
   }
 
-  async function listSessionModels(sessionId: string): Promise<LanModelCatalog> {
-    const local = await requireModelSession(sessionId);
+  async function listSessionModels(sessionId: string, request: LanRequest): Promise<LanModelCatalog> {
+    const local = await requireModelSession(sessionId, request);
+    if (deps.assistantLink?.(sessionId)) throw new LanError(409, "READ_ONLY");
     const items = await readLanModelOptions(host(), deps.readCachedModels, deps.managedModels);
+    if (request.mobileControl && request.modeControl) {
+      const current = selectedAgent(request, sessionId);
+      const agents = [...(deps.availableAgents?.() ?? [])];
+      if (current && !agents.includes(current)) agents.push(current);
+      for (const modelId of agents) {
+        items.push({ providerId: agentProvider, providerLabel: "Agent", modelId, label: agentLabels[modelId] });
+      }
+      if (current) {
+        items.unshift({ providerId: agentProvider, providerLabel: "Agent", modelId: "pi", label: "PI" });
+        return { items, selected: { providerId: agentProvider, modelId: current }, revision: local.modelRevision };
+      }
+    }
     const active = local.session.modelId ? local.session
       : await inheritedChatModel(host(), deps.managedModels, local.session.providerId).catch(() => undefined);
     const selected = items.find(({ providerId, modelId }) =>
@@ -525,6 +597,7 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
   }
 
   async function setSessionModel(sessionId: string, request: LanRequest) {
+    if (deps.assistantLink?.(sessionId)) throw new LanError(409, "READ_ONLY");
     const { body } = request;
     const { providerId, modelId, revision: expectedRevision } = body;
     if (Object.keys(body).length !== 3 || typeof providerId !== "string" || !providerId ||
@@ -533,20 +606,31 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
 
     const release = await deps.acquireSessionOperation(sessionId);
     try {
-      const before = await requireModelSession(sessionId);
+      const before = await requireModelSession(sessionId, request);
       if (expectedRevision !== before.modelRevision) throw new LanError(409, "CONFLICT");
-      const options = await readLanModelOptions(host(), deps.readCachedModels, deps.managedModels, providerId);
-      if (!options.some((option) => option.modelId === modelId)) throw new LanError(409, "MODEL_UNAVAILABLE");
+      if (providerId === agentProvider) {
+        if (!request.mobileControl || !request.modeControl) throw new LanError(403, "FORBIDDEN");
+        if (modelId !== "pi" && !deps.availableAgents?.().some(agent => agent === modelId)) throw new LanError(409, "MODEL_UNAVAILABLE");
+      } else {
+        const options = await readLanModelOptions(host(), deps.readCachedModels, deps.managedModels, providerId);
+        if (!options.some((option) => option.modelId === modelId)) throw new LanError(409, "MODEL_UNAVAILABLE");
+      }
       const runtime = bridge();
       const pending = await runtime.pendingInteractiveRequests(sessionId);
-      const local = await requireModelSession(sessionId);
+      const local = await requireModelSession(sessionId, request);
       if (expectedRevision !== local.modelRevision) throw new LanError(409, "CONFLICT");
       if (pending.asks.length || pending.permissions.length || sessionBusy(sessionId)) throw new LanError(409, "MODEL_BUSY");
       request.requireActive?.();
+      if (providerId === agentProvider) {
+        saveChoice(request, sessionId, modelId === "pi" ? undefined : modelId as ExternalAgent);
+        emit({ sessionId });
+        return { ok: true };
+      }
       // The Host repeats the scope/model comparison under its write lock.
       await deps.invoke(deps.channels.sessionConfigure, [sessionId, {
         mode: "agent", providerId, modelId, expectedAgentModel: modelPrecondition(local),
       }]);
+      saveChoice(request, sessionId);
       deps.notifyDesktop();
       emit({ sessionId });
       return { ok: true };
@@ -639,6 +723,12 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
     // wins (and is seen here) or finds this session busy.
     if (archivedNow(local)) throw new LanError(409, "ARCHIVED");
     request.requireActive?.();
+    if (deps.assistantLink?.(sessionId) && !(request.mobileControl && request.modeControl)) throw new LanError(403, "FORBIDDEN");
+    const chatAgent = selectedAgent(request, sessionId);
+    if (chatAgent) {
+      if (modelRestriction(local) || !deps.availableAgents?.().includes(chatAgent)) throw new LanError(409, "MODEL_UNAVAILABLE");
+      if (body.images !== undefined || body.video !== undefined) throw new LanError(400, "INVALID_ARGUMENT");
+    }
     let attachments: AgentPromptAttachment[] | undefined;
     if (body.video !== undefined) {
       if (!videos || body.images !== undefined) throw new LanError(400, "INVALID_ARGUMENT");
@@ -678,7 +768,8 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
     try {
       const result = await bridge().agentHost.startTurn(principal, {
         sessionId,
-        admission: body.queue === true ? "queue" : "reject_if_busy",
+        ...(chatAgent ? { [TRUSTED_CHAT_AGENT]: chatAgent } : {}),
+        admission: !chatAgent && body.queue === true ? "queue" : "reject_if_busy",
         ...(key ? { idempotencyKey: `lan:${deviceId}:${key}` } : {}),
         input: { text, ...(attachments ? { attachments } : {}) },
         context: { requestId: `lan-${Date.now().toString(36)}` },
@@ -735,6 +826,7 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
     const release = await deps.acquireSessionOperation(id);
     try {
       const local = await requireModelSession(id);
+      if (deps.assistantLink?.(id) && (!request.modeControl || resource === "permissions")) throw new LanError(403, "FORBIDDEN");
       const { body, method } = request;
       if (resource === "permissions") {
         const view = permissionView(local.session, request.modeControl === true);
@@ -752,7 +844,8 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
         return { ok: true };
       }
       const agent = bridge().agentHost;
-      const pending = agent.pendingApprovals(id).filter(a => a.kind === "tool" && a.sessionId === id);
+      const pending = agent.pendingApprovals(id).filter(a => a.kind === "tool" && a.sessionId === id &&
+        (!a.id.startsWith("external:") || request.modeControl === true));
       if (method === "GET") return { items: pending.map(({ id, turnId, summary, toolName, allowedDecisions }) => ({
         id, turnId, summary, toolName, allowedDecisions: allowedDecisions.filter(d => d === "allow-once" || d === "deny"),
       })) };
@@ -832,8 +925,8 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
       if (method === "GET") {
         if (resource === "projects" && !id) return listProjects(query);
         if (resource === "sessions" && !id) return listSessions(query);
-        if (resource === "sessions" && id && !sub) return conversation(id, query.get("usage") !== "0", request.desktopLink ? query.get("cursor") : null);
-        if (resource === "sessions" && id && sub === "models" && parts.length === 4) return listSessionModels(id);
+        if (resource === "sessions" && id && !sub) return conversation(id, query.get("usage") !== "0", request.desktopLink ? query.get("cursor") : null, request);
+        if (resource === "sessions" && id && sub === "models" && parts.length === 4) return listSessionModels(id, request);
         if (resource === "sessions" && id && sub === "history") {
           await requireLocalSession(id);
           return history(id, query.get("cursor"));
@@ -920,6 +1013,8 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
           return;
       }
       emitSoon(sessionId);
+      const link = deps.assistantLink?.(sessionId);
+      if (link) emitSoon(link.parentId);
     },
 
     dispose(): void {

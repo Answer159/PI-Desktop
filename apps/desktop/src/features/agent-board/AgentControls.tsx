@@ -24,7 +24,8 @@ const useSetup = create<{
       const status = await api.agentSetup(action);
       set({ status, checked: Date.now(), pending: undefined });
     } catch {
-      set({ failed: action.kind, pending: undefined });
+      set({ failed: action.kind, pending: undefined,
+        ...(action.kind === "detect" ? { status: undefined, checked: undefined } : {}) });
     }
   },
 }));
@@ -50,7 +51,7 @@ export function useAssistantHints(current?: ChatAgent) {
     if (!current) return [];
     return (["pi", ...engines] as const)
       .filter(id => id !== current && (id === "pi" ||
-        (status && status[id].source !== "absent" && status[id].auth !== "signedOut")))
+        (status && !status[id].unavailable && status[id].source !== "absent" && status[id].auth !== "signedOut")))
       .map(name => ({ name, description: labels[name] + " · " + t("askForHelp"), helper: true }));
   }, [current, status, t]);
 }
@@ -64,17 +65,20 @@ export function AgentSetupPanel() {
       const absent = state?.source === "absent";
       return <div key={engine}>
         <strong>{labels[engine]}</strong>
-        <span>{state ? t(state.source) : t("detect")}{state && !absent && " · " + t(state.auth)}</span>
-        {(absent || state?.source === "bundled") &&
-          <Button type="button" disabled={!!pending} onClick={() => void perform({ kind: "install", engine })}>{t("install")}</Button>}
-        {state && !absent && <Button type="button" disabled={!!pending} onClick={() => void perform({ kind: "login", engine })}>
+        <span>{state ? t(state.source) : t(failed ? "unavailable" : "detect")}
+          {state && !absent && " · " + t(state.unavailable ? "unavailable" : state.auth)}</span>
+        {(absent || state?.unavailable || state?.source === "bundled") &&
+          <Button type="button" disabled={!!pending} onClick={() => void perform({ kind: "install", engine })}>
+            {t(state?.unavailable ? "repair" : "install")}
+          </Button>}
+        {state && !absent && !state.unavailable && <Button type="button" disabled={!!pending} onClick={() => void perform({ kind: "login", engine })}>
           {t(state.auth === "ready" ? "relogin" : "login")}
         </Button>}
       </div>;
     })}
     <Button type="button" variant="ghost" disabled={!!pending} onClick={() => void perform({ kind: "detect" })}>{t("refresh")}</Button>
     <small role="status">{pending ? t(pending.kind === "login" ? "authorize" : pending.kind === "install" ? "installing" : "detect")
-      : failed ? t(failed === "install" ? "installFailed" : "error") : t("setupHint")}</small>
+      : failed ? t(failed === "detect" ? "detectFailed" : failed === "install" ? "installFailed" : "error") : t("setupHint")}</small>
   </section>;
 }
 
@@ -91,23 +95,25 @@ function AssistantDialog({ agent, change, close }: {
         <h2 id="assistant-title">{t("assistant")}</h2>
         {(["pi", ...engines] as const).map(id => {
           const health = id === "pi" ? undefined : status?.[id];
-          const missing = health?.source === "absent";
+          const needsInstall = health?.source === "absent" || health?.unavailable;
           const login = health?.auth === "signedOut";
           return <div key={id} className="assistant-option" data-assistant={id}>
-            <Button type="button" variant="ghost" aria-pressed={id === agent} disabled={id !== "pi" && (!health || missing || login || !!pending)}
+            <Button type="button" variant="ghost" aria-pressed={id === agent} disabled={id !== "pi" && (!health || needsInstall || login || !!pending)}
               onClick={() => { change(id); close(); }}>
               {labels[id]}
               {agent === id && <IconCheck size={15} aria-hidden />}
             </Button>
-            {id === "pi" ? <small>{t("default")}</small> : missing || login ?
+            {id === "pi" ? <small>{t("default")}</small> : needsInstall || login ?
               <Button type="button" size="sm" disabled={!!pending}
-                onClick={() => void perform({ kind: missing ? "install" : "login", engine: id })}>
-                {t(missing ? "install" : "login")}
-              </Button> : <small>{health ? t(health.auth) : t("detect")}</small>}
+                onClick={() => void perform({ kind: needsInstall ? "install" : "login", engine: id })}>
+                {t(health?.unavailable ? "repair" : needsInstall ? "install" : "login")}
+              </Button> : <small>{health ? t(health.auth) : t(failed ? "unavailable" : "detect")}</small>}
           </div>;
         })}
         <p role="status">{pending ? t(pending.kind === "login" ? "authorize" : pending.kind === "install" ? "installing" : "detect")
-          : failed ? t(failed === "install" ? "installFailed" : "error") : t("delegateHint")}</p>
+          : failed ? t(failed === "detect" ? "detectFailed" : failed === "install" ? "installFailed" : "error") : t("delegateHint")}</p>
+        {(failed || engines.some(id => status?.[id].unavailable)) &&
+          <Button type="button" disabled={!!pending} onClick={() => void perform({ kind: "detect" })}>{t("refresh")}</Button>}
         <Button type="button" variant="ghost" onClick={close}>{t("close")}</Button>
       </div>
     </OverlayBackdrop>

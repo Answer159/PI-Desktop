@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { getModuleDirectory } from "../module-path";
 import { createWindowRendererCrashLoopFallback } from "./renderer-crash-loop-window";
 import {
+  APP_ID,
   APP_NAME,
   builtinWindowBackground,
   encodeStartupAnimationArgument,
@@ -286,6 +287,14 @@ export async function createWindow({
     },
   });
   const window = windowState.mainWindow;
+  if (process.platform === "win32") {
+    const icon = windowsIconPath();
+    if (icon) {
+      // Frameless windows can otherwise inherit the shell's generic taskbar icon.
+      window.setAppDetails({ appId: APP_ID, appIconPath: icon, appIconIndex: 0 });
+      window.setIcon(icon);
+    }
+  }
   installEditableContextMenu(window);
   installMaximizedWindowGuard(window, process.platform);
   const setNativeMinimumSize = (width: number, height: number) => {

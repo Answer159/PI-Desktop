@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.24.18",
+    date: "2026-12-20",
+    highlights: [
+      "Wähle Modelle und Berechtigungen für Codex und Claude Code getrennt. Über das Plus kannst du Dateien und Bilder anhängen.",
+      "Wenn ein Assistent nicht startet, bleibt der andere verfügbar. Prüfe erneut oder repariere das Tool in PI. Die Anzeige des Windows-Taskleistensymbols wurde verbessert.",
+    ],
+  },
+  {
     version: "0.24.17",
     date: "2026-12-20",
     highlights: [

@@ -1,5 +1,5 @@
 import { TRUSTED_CHAT_AGENT } from "@pi-desktop/agent-host";
-import type { ExternalAgent } from "@pi-desktop/shared";
+import type { ExternalAgent, ExternalOptions } from "@pi-desktop/shared";
 import { availableAgents, chatWorkspace, piDelegationHandler, delegateTool, externalTurn, startExternalChat } from "../agent-board/conversation";
 import { backgroundContinuationOrigin, backgroundCompletionMessage } from "../runtime/background-continuations";
 import { expandMcpInvocation } from "../composer-mcp";
@@ -221,16 +221,17 @@ export function registerAgentIpc({
     });
   }
 
-  handle(IPC.invoke.agentPrompt, async (req: AgentPromptRequest & { [TRUSTED_CHAT_AGENT]?: ExternalAgent }) => {
+  handle(IPC.invoke.agentPrompt, async (req: AgentPromptRequest & { [TRUSTED_CHAT_AGENT]?: ExternalAgent; externalOptions?: ExternalOptions }) => {
     const external = req[TRUSTED_CHAT_AGENT];
     const child = childSessions?.link(req.sessionId);
     if (child && (child.agent !== (external ?? "pi") || req.startGoal || req.sessionMessageId)) {
       throw new Error("Use the assigned assistant in this child session");
     }
     if (external && (req.sessionId.startsWith("native-pi:") || req.startGoal || req.sessionMessageId ||
-        req.attachments?.length || req.voiceOrigin || req.truncateFromMessageId || req.truncateBefore !== undefined ||
-        typeof req.content !== "string" || !req.content.trim() || req.content.length > 64000)) {
-      throw new Error("External agents require a text prompt in a local chat");
+        (req.attachments !== undefined && (!Array.isArray(req.attachments) || req.attachments.length > 32)) ||
+        req.voiceOrigin || req.truncateFromMessageId || req.truncateBefore !== undefined ||
+        typeof req.content !== "string" || (!req.content.trim() && !req.attachments?.length) || req.content.length > 64000)) {
+      throw new Error("Invalid external agent prompt or attachments");
     }
     // Set only on an in-process request built by the Agent Host bridge for a
     // Host-started mode run turn; a renderer or plugin request never has it.
@@ -331,10 +332,23 @@ export function registerAgentIpc({
       }
       const owner = host;
       const project = await chatWorkspace(owner, req.sessionId, session, dataDir);
+      const prepared = await preparePromptAttachments(
+        dataDir, req.sessionId, session.projectPath || undefined, req.attachments ?? [], true, req.content,
+      );
+      const images = prepared.flatMap(({ inlineData, message }) => {
+        if (!inlineData) return [];
+        if (!message.mimeType || !["image/png", "image/jpeg", "image/webp", "image/gif"].includes(message.mimeType)) {
+          throw new Error("Use a PNG, JPEG, WebP or GIF image");
+        }
+        return [{ mimeType: message.mimeType, data: inlineData }];
+      });
+      if (images.reduce((total, image) => total + image.data.length, 0) > 32 * 1024 * 1024) {
+        throw new Error("Too many images in one message");
+      }
       // A cached PI runtime would otherwise resume without the external messages.
       await sidecar.call("agent.disposeSession", { sessionId: req.sessionId });
       const turn = await owner.call<{ turnId: string; permissionCeiling?: unknown }>("session.beginTurn", {
-        sessionId: req.sessionId, providerId: "external-agent", modelId: external,
+        sessionId: req.sessionId, providerId: "external-agent", modelId: req.externalOptions?.model ?? external,
         ...turnCeilingParams(permissionCeiling),
       });
       const turnId = turn.turnId;
@@ -347,11 +361,13 @@ export function registerAgentIpc({
         const history: UiMessage[] = session.messages ?? [];
         return await startExternalChat({
           sessionId: req.sessionId, turnId, project, dataDir, agent: external, history, host: owner,
+          options: req.externalOptions, images, promptText: appendPromptFallbackPaths(req.content, prepared),
           emit: emitAgentEvent, finish: finishTurn,
           settled: (id, decision) => getAgentHostBridge()?.settleApproval(id, { decision }),
           runChild: child ? undefined : childSessions.run,
           current: () => getHost() === owner && activeTurns.get(req.sessionId) === turnId,
           user: { id: durableUserMessageId(req.messageId, history), role: "user", turnId,
+            ...(prepared.length ? { attachments: prepared.map(item => item.message) } : {}),
             content: req.content, createdAt: new Date().toISOString(), status: "complete" },
         });
       } catch (error) {

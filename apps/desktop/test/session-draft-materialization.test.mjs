@@ -9,6 +9,10 @@ const { createSessionCoordination } = await import("../src/stores/runtime/sessio
 const { createSessionSlice } = await import("../src/stores/slices/session-slice.ts");
 const { createQueueSlice } = await import("../src/stores/slices/queue-slice.ts");
 
+const { draftChoice, externalOptions, rememberAgent, savedAgent, saveExternalOptions, selectDraftAgent } =
+  await import("../src/features/agent-board/preference.ts");
+const { promptAttachmentsFromDraft } = await import("../src/stores/helpers/store-helpers.ts");
+
 function fixture(t) {
   const gate = Promise.withResolvers();
   let created = 0;
@@ -50,7 +54,7 @@ function fixture(t) {
     flushPendingSessionConfiguration: coordination.flushPendingSessionConfiguration,
     recordSubmittedInput: async () => {}, insertOptimisticUserMessage: runtime.insertOptimisticUserMessage,
     retractOptimisticUserMessage: runtime.retractOptimisticUserMessage,
-    promptAttachmentsFromDraft: () => [], withoutRecordKey,
+    promptAttachmentsFromDraft, withoutRecordKey,
     sessionTranscriptCache: runtime.sessionTranscriptCache,
     submittedComposerDrafts: runtime.submittedComposerDrafts,
     viewingSessionIdForPrompt: () => null,
@@ -71,6 +75,29 @@ test("first prompt during New Task creation uses the same durable row", async t 
   assert.deepEqual(f.get().sessions.map(session => session.id), ["created-1"]);
   assert.equal(f.get().activeSessionId, "created-1");
   assert.equal(f.runtime.pendingNewSessionRequests.size, 0);
+});
+
+test("attaching a file before sending keeps the assistant, access and model on the new chat", async t => {
+  const f = fixture(t);
+  const workspace = f.get().workspace.path;
+  const options = { access: "read-only", model: "sonnet" };
+  selectDraftAgent(workspace, "claude");
+  saveExternalOptions("claude", null, workspace, options);
+  f.gate.resolve();
+  const id = await f.coordination.materializeDraftSession();
+  t.after(() => rememberAgent(id, "pi"));
+  assert.equal(savedAgent(id), "claude");
+  assert.equal(draftChoice(workspace), "pi");
+  assert.deepEqual(externalOptions("claude", id, workspace), options);
+  assert.equal(externalOptions("codex", id, workspace).access, "ask");
+  await f.get().sendPrompt("look", {
+    text: "look", external: "claude",
+    fileReferences: [{ name: "shot.png", path: "attachments/shot.png", kind: "image" }],
+  });
+  const [sent] = api.prompt.mock.calls[0].arguments;
+  assert.equal(sent.sessionId, id);
+  assert.deepEqual(sent.externalOptions, options);
+  assert.equal(sent.attachments[0].path, "attachments/shot.png");
 });
 
 test("overlapping first inputs share one creation result", async t => {

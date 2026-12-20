@@ -1,3 +1,4 @@
+import { draftChoice, externalOptions, rememberAgent, saveExternalOptions, selectDraftAgent } from "../../features/agent-board/preference";
 import type {
   ContextCompactionRecord,
   SessionDetail,
@@ -353,7 +354,20 @@ export function createSessionCoordination({
     if (pending) {
       return await pending;
     }
-    const request = persistSessionAndSelect({ intent });
+    const workspace = state.workspace?.path ?? "";
+    const assistant = draftChoice(workspace);
+    const request = persistSessionAndSelect({ intent }).then(id => {
+      // Picking, dropping or pasting a file may create the session before Send.
+      if (id && assistant !== "pi") {
+        rememberAgent(id, assistant);
+        for (const engine of ["codex", "claude"] as const) {
+          saveExternalOptions(engine, id, workspace, externalOptions(engine, null, workspace));
+          saveExternalOptions(engine, null, workspace, { access: "ask" });
+        }
+        if (draftChoice(workspace) === assistant) selectDraftAgent(workspace, "pi");
+      }
+      return id;
+    });
     runtime.pendingNewSessionRequests.set(scopeKey, request);
     try {
       return await request;

@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.24.18",
+    date: "2026-12-20",
+    highlights: [
+      "Codex 和 Claude Code 可分別選擇模型與操作權限，也能用加號加入檔案與圖片。",
+      "一個助手無法啟動時，另一個仍可使用。可重新偵測或在 PI 內修復。改善 Windows 工作列圖示顯示。",
+    ],
+  },
+  {
     version: "0.24.17",
     date: "2026-12-20",
     highlights: [

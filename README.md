@@ -4,9 +4,9 @@
 
 # PI-Desktop
 
-### [↓ Download for Windows x64 · 立即下载](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe)
+### [↓ Download for Windows x64 · 立即下载](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.18/PI-Desktop-Setup-0.24.18.exe)
 
-**v0.24.17** · Windows x64 · EXE · [SHA-256 checksum](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe.sha256) · [Release notes](https://github.com/Answer159/PI-Desktop/releases/tag/v0.24.17)
+**v0.24.18** · Windows x64 · EXE · [SHA-256 checksum](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.18/PI-Desktop-Setup-0.24.18.exe.sha256) · [Release notes](https://github.com/Answer159/PI-Desktop/releases/tag/v0.24.18)
 
 This installer is unsigned. Windows may show an unknown publisher warning.
 
@@ -40,7 +40,7 @@ Local-first · Model-agnostic · Plugin-powered · macOS / Windows / Linux
 
 <br />
 
-**[Download for Windows x64](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe)** ·
+**[Download for Windows x64](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.18/PI-Desktop-Setup-0.24.18.exe)** ·
 [MixAI](https://imixai.xyz/) ·
 [Documentation](docs/index.md) ·
 [Build a Plugin](docs/plugin-development.md) ·
@@ -411,7 +411,7 @@ For occasional help, ask in plain language or type `@codex`, `@claude` or `@pi`.
 
 Expand **Subagents** above the message box to see progress. Open a chat to review requests, stop that assistant or ask a follow-up. Choose **Back to main chat** to return. On a phone, expand **Assistant chats** on the local network or **Tasks** in Remote Computers. The parent receives the answer to the initial assignment. Later messages stay in the child chat. Stopping the parent also stops its outstanding assignments. This does not revert saved changes.
 
-Switching to an external assistant shares the current text prompt and up to 24 recent visible messages (24,000 history characters). External turns accept text only. PI saves attributed replies in the session. Interrupted work never resumes automatically.
+On desktop, select the model and permissions below the composer. Each chat remembers these choices separately for Codex and Claude Code. **Ask first** is the default. **Read only** blocks writes, elevated commands and delegation. Use **+** to attach files or images. The selected service receives the prompt, references to the selected files, supported images and up to 24 recent visible messages (24,000 history characters). If a tool fails to start, check again or repair the private copy in PI. PI saves attributed replies in the session. Interrupted work never resumes automatically.
 
 ### Connect a phone
 
@@ -576,7 +576,7 @@ the provider’s advanced model settings. See [account and catalog behavior](doc
 
 ### 01
 
-**[Download for Windows x64](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe)**
+**[Download for Windows x64](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.18/PI-Desktop-Setup-0.24.18.exe)**
 
 Install PI-Desktop
 
@@ -617,13 +617,13 @@ Agent / Plan / Goal
 
 <div align="center">
 
-### [Download for Windows x64 →](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe)
+### [Download for Windows x64 →](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.18/PI-Desktop-Setup-0.24.18.exe)
 
 </div>
 
 ### Packages
 
-[PI-Desktop-Setup-0.24.17.exe](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe) · [SHA-256 checksum](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe.sha256)
+[PI-Desktop-Setup-0.24.18.exe](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.18/PI-Desktop-Setup-0.24.18.exe) · [SHA-256 checksum](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.18/PI-Desktop-Setup-0.24.18.exe.sha256)
 
 This repository currently publishes Windows x64 installers. Check [Releases](https://github.com/Answer159/PI-Desktop/releases) for updates to this distribution.
 
@@ -774,7 +774,7 @@ See [LICENSE](LICENSE) for details. MixAI Desktop builds on the [iAgent fork](ht
 
 <br />
 
-**[Download for Windows x64](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.17/PI-Desktop-Setup-0.24.17.exe)** ·
+**[Download for Windows x64](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.18/PI-Desktop-Setup-0.24.18.exe)** ·
 [Documentation](docs/index.md) ·
 [Build a Plugin](docs/plugin-development.md)
 

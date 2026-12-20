@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.24.18",
+    date: "2026-12-20",
+    highlights: [
+      "Choisissez le modèle et les autorisations de chaque assistant. Ajoutez des fichiers et des images avec le bouton + dans Codex et Claude Code.",
+      "Si un assistant ne démarre pas, l’autre reste disponible. Relancez la détection ou réparez l’outil dans PI. L’icône de la barre des tâches Windows a été améliorée.",
+    ],
+  },
+  {
     version: "0.24.17",
     date: "2026-12-20",
     highlights: [

@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.24.18",
+    date: "2026-12-20",
+    highlights: [
+      "Choose models and permissions separately for Codex and Claude Code. Use the plus button to attach files and images.",
+      "If one assistant fails to start, the other stays available. Retry detection or repair the tool in PI. Improved the Windows taskbar icon.",
+    ],
+  },
+  {
     version: "0.24.17",
     date: "2026-12-20",
     highlights: [

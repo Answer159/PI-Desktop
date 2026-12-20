@@ -11,6 +11,8 @@ import type { BoardTask } from "@pi-desktop/shared";
 
 export type Run = Pick<BoardTask, "engine" | "prompt" | "project" | "editable"> & {
   dataDir?: string;
+  model?: string;
+  images?: { mimeType: string; data: string }[];
   /** Present only for a supervised chat, never for autonomous board tasks. */
   ask?: Ask;
   delegate?: ReturnType<typeof import("./conversation").delegateTool> & { execute(input: unknown): Promise<string> };
@@ -160,6 +162,7 @@ export async function codexTurn(run: Run, child: ChildProcessWithoutNullStreams)
           ...(delegate ? { dynamicTools: [{
             name: delegate.name, description: delegate.description, inputSchema: delegate.parameters,
           }] } : {}),
+          ...(run.model ? { model: run.model } : {}),
           cwd: run.project, ephemeral: true, approvalPolicy: run.ask ? "untrusted" : "never",
           ...(run.ask ? { approvalsReviewer: "user" } : {}),
           sandbox: !run.ask && run.editable ? "workspace-write" : "read-only",
@@ -168,7 +171,10 @@ export async function codexTurn(run: Run, child: ChildProcessWithoutNullStreams)
         thread = msg.result?.thread?.id;
         if (typeof thread !== "string" || !thread) throw new Error("Invalid Codex thread");
         send({ id: 3, method: "turn/start", params: {
-          threadId: thread, input: [{ type: "text", text: run.prompt, text_elements: [] }],
+          threadId: thread, input: [
+            { type: "text", text: run.prompt, text_elements: [] },
+            ...(run.images ?? []).map(image => ({ type: "image", url: "data:" + image.mimeType + ";base64," + image.data })),
+          ],
         } });
       } else if (msg.id === 3 && typeof msg.result?.turn?.id === "string") {
         activeTurn = msg.result.turn.id;
@@ -203,6 +209,20 @@ export async function codexTurn(run: Run, child: ChildProcessWithoutNullStreams)
   }
 }
 
+async function* claudeInput(text: string, images: NonNullable<Run["images"]>):
+  AsyncGenerator<import("@anthropic-ai/claude-agent-sdk").SDKUserMessage> {
+  yield {
+    type: "user", parent_tool_use_id: null,
+    message: { role: "user", content: [
+      { type: "text", text },
+      ...images.map(({ mimeType, data }) => ({
+        type: "image" as const,
+        source: { type: "base64" as const, media_type: mimeType as "image/png" | "image/jpeg" | "image/webp" | "image/gif", data },
+      })),
+    ] },
+  };
+}
+
 export async function runEngine(run: Run) {
   run.controller.signal.throwIfAborted();
   const executable = locateEngine(run.engine, run.dataDir)?.file;
@@ -229,8 +249,9 @@ export async function runEngine(run: Run) {
   if (ask) tools.push("Edit", "Write", "Bash", ...(process.platform === "win32" ? ["PowerShell"] : []));
   else if (run.editable) tools.push("Edit", "Write");
   const stream = query({
-    prompt: run.prompt,
+    prompt: run.images?.length ? claudeInput(run.prompt, run.images) : run.prompt,
     options: {
+      ...(run.model ? { model: run.model } : {}),
       pathToClaudeCodeExecutable: executable,
       cwd: run.project, abortController: run.controller, persistSession: false,
       settingSources: [], strictMcpConfig: true, mcpServers: server ? { pi: server } : {},

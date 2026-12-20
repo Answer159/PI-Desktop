@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.24.18",
+    date: "2026-12-20",
+    highlights: [
+      "Codex와 Claude Code의 모델과 권한을 각각 선택할 수 있습니다. + 버튼으로 파일과 이미지를 첨부하세요.",
+      "한 도구가 시작되지 않아도 다른 도구는 계속 사용할 수 있습니다. PI에서 다시 확인하거나 복구하세요. Windows 작업 표시줄 아이콘을 개선했습니다.",
+    ],
+  },
+  {
     version: "0.24.17",
     date: "2026-12-20",
     highlights: [

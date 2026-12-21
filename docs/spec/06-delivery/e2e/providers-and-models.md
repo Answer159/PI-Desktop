@@ -18,8 +18,12 @@ Render the normal Composer toolbar for an active remote session that denies Stop
   default, choose the local service's published image model, and dismiss a
   simulated startup update with Later. Open MixAI in the home sidebar and
   test registration. Sign in to the fixture account and wait for the catalog
-  to sync. Select the fixture model under `oai`, submit one turn, then select
-  the same model under `ccmax` and submit another turn. Add a website key
+  to sync. Open Settings → Models, choose the 1M context and 128k output
+  presets for the first group, type 500000 for context, save and refresh.
+  Verify the model picker shows 500K, the output stays at 128000 and the
+  other group's identically named model retains its defaults. Submit one turn
+  with that model under each group. Verify the first request carries the
+  selected output cap. Reopen the editor and restore defaults. Add a website key
   to the fixture, sync, select its image model and sign out. Verify the
   Codex and agent import shortcuts are visible and intercept the browser
   links to MixAI, Claude and Gemini without contacting those services.

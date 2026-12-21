@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.24.21",
+    date: "2026-12-21",
+    highlights: [
+      "Unter Einstellungen → Modelle lassen sich Kontextfenster und maximale Ausgabe pro synchronisiertem MixAI-Modell festlegen.",
+      "Wählen Sie eine Vorgabe oder geben Sie eine Tokenzahl ein. Die Werte bleiben lokal nach Synchronisierung und Neustart erhalten.",
+    ],
+  },
+  {
     version: "0.24.20",
     date: "2026-12-20",
     highlights: [

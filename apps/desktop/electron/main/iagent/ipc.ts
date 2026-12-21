@@ -14,5 +14,6 @@ export function registerIagentIpc(registrar: IpcRegistrar, iagent: IagentIntegra
   handle(IPC.invoke.iagentConfirm, iagent.confirm);
   handle(IPC.invoke.iagentLogout, iagent.logout);
   handle(IPC.invoke.iagentRefresh, () => iagent.refresh(true));
+  if (iagent.setModelLimits) handle(IPC.invoke.mixaiSetModelLimits, iagent.setModelLimits);
   handle(IPC.invoke.iagentSetImageModel, iagent.setImageModel);
 }

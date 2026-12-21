@@ -1,10 +1,10 @@
 import {
   ErrorCodes, MIXAI_INFERENCE_BASE_URL,
   type IagentLoginResult, type IagentStatus, type IagentUpdate, type MixaiLoginError,
-  type IagentImageSelection,
+  type IagentImageSelection, type MixaiModelLimits,
 } from "@pi-desktop/shared";
 import type { IagentIntegration } from "../iagent/integration.ts";
-import { project, providerId, type Snapshot } from "./catalog.ts";
+import { parseModelLimits, project, providerId, withModelLimits, type Snapshot } from "./catalog.ts";
 import { createMixaiAccount } from "./account.ts";
 import { createMixaiClient, type HostCall, MixaiError, object, positiveId } from "./client.ts";
 import { createMixaiTokens, type SessionKey, type TokenTarget } from "./tokens.ts";
@@ -54,10 +54,24 @@ export function createMixaiIntegration(options: {
 
   const secretRef = "mixai:catalog-preview:v1";
   let loadedFor: number | undefined;
+  let limits: MixaiModelLimits[] = [];
+  const limitsRef = (userId: number) => "mixai:model-limits:v1:" + userId;
 
   async function restorePreview(userId: number) {
     if (loadedFor === userId) return;
     clearCatalog();
+    // Keep private account preferences separate from the expiring catalog preview.
+    const stored = await options.call<{ value?: string }>("secrets.getForRuntime", { secretRef: limitsRef(userId) });
+    if (stored.value) {
+      try {
+        const rows: unknown = JSON.parse(stored.value);
+        if (!Array.isArray(rows)) throw new MixaiError("protocol");
+        limits = rows.map(parseModelLimits);
+      } catch {
+        // Invalid local preferences must not prevent loading the account's live catalog.
+        options.onBackgroundError?.("catalog");
+      }
+    }
     loadedFor = userId;
     try {
       const { value } = await options.call<{ value?: string }>("secrets.getForRuntime", { secretRef });
@@ -257,6 +271,7 @@ export function createMixaiIntegration(options: {
 
   function clearCatalog() {
     loadedFor = undefined;
+    limits = [];
     retryAt = 0;
     snapshots.clear();
     failedGroups.clear();
@@ -308,8 +323,32 @@ export function createMixaiIntegration(options: {
       }
       return publish();
     }),
-    providers: () => catalog().filter(({ choices }) => choices.length > 0).map(({ provider }) => provider),
-    modelChoices: (id) => snapshots.get(id)?.choices ?? [],
+    providers: () => catalog()
+      .filter(({ choices }) => choices.length > 0)
+      .map(({ provider }) => withModelLimits(provider, limits)),
+    modelChoices: (id) => {
+      const snapshot = snapshots.get(id);
+      if (!snapshot) return [];
+      if (!limits.length) return snapshot.choices;
+      const { models } = withModelLimits(snapshot.provider, limits);
+      const byId = new Map(models.map(model => [model.id, model]));
+      return snapshot.choices.map(choice => {
+        const binding = byId.get(choice.modelId);
+        return binding ? {
+          ...choice, contextWindow: binding.contextWindow, maxTokens: binding.maxTokens,
+        } : choice;
+      });
+    },
+    setModelLimits: input => exclusive(async () => {
+      const row = parseModelLimits(input);
+      const { user, expired } = await account.status();
+      if (!user || expired || user.id !== loadedFor ||
+          !snapshots.get(row.providerId)?.choices.some(choice => choice.modelId === row.modelId)) throw unavailable();
+      const next = limits.filter(item => item.providerId !== row.providerId || item.modelId !== row.modelId);
+      if (row.contextWindow || row.maxTokens) next.push(row);
+      await options.call("secrets.set", { secretRef: limitsRef(user.id), value: JSON.stringify(next) });
+      limits = next;
+    }),
     resolveChat: (id, modelId) => exclusive(async () => {
       const previous = snapshots.get(id);
       const { user, expired } = await account.status();
@@ -322,7 +361,7 @@ export function createMixaiIntegration(options: {
       const provider = snapshot.responses.has(modelId)
         ? { ...snapshot.provider, vendorKey: "openai", apiStyle: "responses", protocol: "responses" }
         : snapshot.provider;
-      return { provider, modelId, value: snapshot.key };
+      return { provider: withModelLimits(provider, limits), modelId, value: snapshot.key };
     }),
     resolveMedia: media,
     async imageEndpoint(_edit, choice) {

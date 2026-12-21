@@ -36,6 +36,7 @@ import {
 import { copyProviderConfiguration, type ProviderCopyDraft } from "./provider-copy";
 import { useMixaiStatus } from "./useMixaiStatus";
 import { useImageDiscovery } from "./useImageDiscovery";
+import { MixaiModelLimitsCard } from "./MixaiModelLimitsCard";
 import { ImageGenerationModelRow } from "./ImageGenerationModelRow";
 import { AccountShortcuts } from "./AccountShortcuts";
 import { OAuthLoginDialog } from "./OAuthLoginDialog";
@@ -466,6 +467,17 @@ export function ModelConfigPage() {
           />
         </div>
       </section>
+
+      <MixaiModelLimitsCard
+        providers={providers}
+        defaultProviderId={settings.defaultProviderId}
+        defaultModelId={settings.defaultModelId}
+        onSave={async (limits) => {
+          await api.mixaiSetModelLimits(limits);
+          await refreshProviders();
+          showToast(t("settings.providerUpdated"), { variant: "success" });
+        }}
+      />
 
       <AccountShortcuts vendors={vendors} onLogin={startLogin} busy={!!login} />
       <section className="settings-card-block">

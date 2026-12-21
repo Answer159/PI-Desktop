@@ -31,6 +31,14 @@ export type IagentChatPrice = {
   }>;
 };
 
+/** Omitted limits follow the catalog independently. */
+export type MixaiModelLimits = {
+  providerId: string;
+  modelId: string;
+  contextWindow?: number;
+  maxTokens?: number;
+};
+
 export type IagentImageSelection = {
   accountId: number;
   groupId: number;

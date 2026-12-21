@@ -1,8 +1,8 @@
 import {
   CATALOG_DEFAULT_CONTEXT_WINDOW, CATALOG_DEFAULT_MAX_TOKENS, MIXAI_INFERENCE_BASE_URL,
-  type ModelInfo, type ProviderPublic,
+  type ModelInfo, type ProviderPublic, type MixaiModelLimits,
 } from "@pi-desktop/shared";
-import { MixaiError, mixaiScope, object } from "./client.ts";
+import { MixaiError, mixaiScope, object, positiveId } from "./client.ts";
 import type { SessionKey, TokenTarget } from "./tokens.ts";
 
 const nonChat = /(?:embed(?:ding)?|rerank|moderation|whisper|transcri|\btts\b|\bspeech\b|gpt[-_. ]?image|dall[-_. ]?e|imagen|(?:qwen|z|wan[\d.]+)[-_. ]?(?:image|t2i)|\bflux[-.]|midjourney|grok[-_. ]?imagine|\bsora\b|\bveo\b)/i;
@@ -10,6 +10,30 @@ const nonChat = /(?:embed(?:ding)?|rerank|moderation|whisper|transcri|\btts\b|\b
 export function providerId(userId: number, target: TokenTarget) {
   const slot = target.id ? "key:" + target.id : encodeURIComponent(target.group || "default");
   return `${mixaiScope}:${userId}:${slot}`;
+}
+
+export function parseModelLimits(input: unknown): MixaiModelLimits {
+  const { providerId, modelId, contextWindow, maxTokens } = object(input);
+  if (typeof providerId !== "string" || typeof modelId !== "string" ||
+      (contextWindow !== undefined && !positiveId(contextWindow)) ||
+      (maxTokens !== undefined && !positiveId(maxTokens))) throw new MixaiError("protocol");
+  return { providerId, modelId, contextWindow, maxTokens };
+}
+
+export function withModelLimits(provider: ProviderPublic, limits: MixaiModelLimits[]) {
+  if (!limits.length) return provider;
+  const byId = new Map(limits.filter(row => row.providerId === provider.id).map(row => [row.modelId, row]));
+  if (!byId.size) return provider;
+  const models = provider.models.map(binding => {
+    const row = byId.get(binding.id);
+    if (!row) return binding;
+    return {
+      ...binding,
+      ...(row.contextWindow ? { contextWindow: row.contextWindow, contextWindowSource: "user" as const } : {}),
+      ...(row.maxTokens ? { maxTokens: row.maxTokens, maxTokensSource: "user" as const } : {}),
+    };
+  });
+  return { ...provider, models };
 }
 
 export function project(data: unknown, userId: number, target: TokenTarget, session: SessionKey, now: number) {

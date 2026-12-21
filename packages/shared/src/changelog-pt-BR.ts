@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.24.21",
+    date: "2026-12-21",
+    highlights: [
+      "Em Configurações → Modelos, ajuste a janela de contexto e a saída máxima de cada modelo MixAI sincronizado.",
+      "Escolha um valor predefinido ou digite o número de tokens. As configurações locais são mantidas ao sincronizar ou reiniciar.",
+    ],
+  },
+  {
     version: "0.24.20",
     date: "2026-12-20",
     highlights: [

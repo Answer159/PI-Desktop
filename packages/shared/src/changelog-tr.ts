@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.24.21",
+    date: "2026-12-21",
+    highlights: [
+      "Ayarlar → Modeller bölümünde eşitlenen her MixAI modeli için bağlam penceresini ve en fazla çıktı miktarını ayarlayın.",
+      "Bir hazır değer seçin veya belirteç sayısını girin. Yerel ayarlar eşitleme ve yeniden başlatma sonrasında korunur.",
+    ],
+  },
+  {
     version: "0.24.20",
     date: "2026-12-20",
     highlights: [

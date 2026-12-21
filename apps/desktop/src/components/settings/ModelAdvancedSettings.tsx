@@ -54,6 +54,41 @@ export type ModelAdvancedSettingsProps = {
   updateBinding: (id: string, patch: Partial<ModelBinding>) => void;
 };
 
+export function ModelTokenLimits({
+  binding, followsCatalog, updateBinding,
+}: Pick<ModelAdvancedSettingsProps, "binding" | "followsCatalog" | "updateBinding">) {
+  const { t } = useTranslation();
+  return (
+    <div className="provider-chosen-limits">
+      <TokenLimitField
+        label={t("settings.contextWindow")}
+        // A catalog window keeps following models.dev until the user
+        // pins a number; the mark beside the label says so.
+        hint={followsCatalog ? t("settings.contextWindowCatalogHint") : undefined}
+        presets={CONTEXT_WINDOW_PRESETS}
+        value={binding.contextWindow}
+        onChange={(tokens) =>
+          updateBinding(binding.id, {
+            contextWindow: tokens,
+            contextWindowSource: "user",
+          })
+        }
+      />
+      <TokenLimitField
+        label={t("settings.maxOutput")}
+        presets={MAX_OUTPUT_PRESETS}
+        value={binding.maxTokens}
+        onChange={(tokens) =>
+          updateBinding(binding.id, {
+            maxTokens: tokens,
+            maxTokensSource: "user",
+          })
+        }
+      />
+    </div>
+  );
+}
+
 export function ModelAdvancedSettings({
   id,
   hidden,
@@ -109,33 +144,11 @@ export function ModelAdvancedSettings({
             }
           />
         </label>
-        <div className="provider-chosen-limits">
-          <TokenLimitField
-            label={t("settings.contextWindow")}
-            // A catalog window keeps following models.dev until the user
-            // pins a number; the mark beside the label says so.
-            hint={followsCatalog ? t("settings.contextWindowCatalogHint") : undefined}
-            presets={CONTEXT_WINDOW_PRESETS}
-            value={binding.contextWindow}
-            onChange={(tokens) =>
-              updateBinding(binding.id, {
-                contextWindow: tokens,
-                contextWindowSource: "user",
-              })
-            }
-          />
-          <TokenLimitField
-            label={t("settings.maxOutput")}
-            presets={MAX_OUTPUT_PRESETS}
-            value={binding.maxTokens}
-            onChange={(tokens) =>
-              updateBinding(binding.id, {
-                maxTokens: tokens,
-                maxTokensSource: "user",
-              })
-            }
-          />
-        </div>
+        <ModelTokenLimits
+          binding={binding}
+          followsCatalog={followsCatalog}
+          updateBinding={updateBinding}
+        />
       </section>
 
       <section className="provider-advanced-section provider-chosen-thinking">
@@ -385,7 +398,7 @@ function TokenLimitField({ label, hint, presets, value, onChange }: TokenLimitFi
           inputMode="numeric"
           aria-label={label}
           className="provider-limit-input"
-          value={value}
+          value={value || ""}
           onChange={(event) => onChange(Number(event.target.value) || 0)}
         />
       </div>

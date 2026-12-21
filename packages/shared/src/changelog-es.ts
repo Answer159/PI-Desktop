@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.24.21",
+    date: "2026-12-21",
+    highlights: [
+      "En Ajustes → Modelos puedes configurar la ventana de contexto y la salida máxima de cada modelo sincronizado de MixAI.",
+      "Elige un valor predefinido o escribe el número de tokens. Los ajustes locales se conservan al sincronizar o reiniciar.",
+    ],
+  },
+  {
     version: "0.24.20",
     date: "2026-12-20",
     highlights: [

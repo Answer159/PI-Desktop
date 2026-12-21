@@ -2,7 +2,7 @@ export const PROTOCOL_VERSION = 11 as const;
 export const SCHEMA_VERSION = 16 as const;
 export const APP_ID = "net.aiuo.pi-desktop";
 export const APP_NAME = "PI-Desktop";
-export const APP_VERSION = "0.24.20";
+export const APP_VERSION = "0.24.21";
 
 export const APP_MENU_COMMANDS = [
   "newTask",
@@ -320,6 +320,7 @@ export const IPC = {
     iagentConfirm: "pi-desktop/iagent/confirm",
     iagentLogout: "pi-desktop/iagent/logout",
     iagentRefresh: "pi-desktop/iagent/refresh",
+    mixaiSetModelLimits: "pi-desktop/mixai/set-model-limits",
     iagentSetImageModel: "pi-desktop/iagent/set-image-model",
     providersReorder: "pi-desktop/providers/reorder",
     providersCreate: "pi-desktop/providers/create",

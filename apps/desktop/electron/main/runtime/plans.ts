@@ -241,6 +241,10 @@ function finishTurn(
             sendToRenderer(IPC.event.notificationChanged, {
               notification: result.notification,
             });
+          } else if (result.ok && reason === "completed" && !createNotification &&
+              options.createNotification === undefined && !wasPlanSubmission && !isQuitting()) {
+            // A visible chat needs a transient alert, never a durable unread row.
+            sendToRenderer(IPC.event.toast, { completedSessionId: id });
           }
           if (result.recovered && (!interruptionError || ownsLiveTurn())) {
             // Settle the renderer's streaming row the same way a final

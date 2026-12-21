@@ -4193,7 +4193,10 @@ Transient, non-blocking feedback for completed actions and failures that have no
 - `ToastHost` (in `components/Toast.tsx`) renders the stack; mounted once per shell branch in `App.tsx`
 - Each card: 16px variant icon (semantic tint) · message · X dismiss button
 - Surface: `bg-elevated-opaque` + 1px `border-subtle` + `shadow-dialog`, radius-md-plus — same floating family as menus; metrics in [07-ui-design-system.md §11.8](07-ui-design-system.md#118-toast)
-- The host remains portaled to `document.body` for global stacking, but AppShell
+- Session alerts and completed board tasks use a second stack 16px from the
+  bottom right of the viewport. Chat alerts open their session. A visible
+  chat completion does not create an unread notification.
+- For ordinary toasts the host remains portaled to `document.body`, and AppShell
   anchors its horizontal center and width to the live `.main-pane` bounds. A
   docked or resized work panel and a reopened sidebar therefore cannot be
   covered by the toast stack. Settings and any shell without a main-content
@@ -4207,6 +4210,8 @@ State lives in the app store (`useAppStore`):
 showToast(message: string, options?: {
   variant?: "info" | "success" | "warning" | "error"; // default "info"
   duration?: number; // ms; default 4000 (error 8000); 0 = sticky
+  sessionId?: string; // opens this chat on activation
+  corner?: boolean; // bottom right, defaults to true for session alerts
 });
 dismissToast(id: number); // ToastHost internal / tests
 ```

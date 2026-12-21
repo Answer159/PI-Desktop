@@ -35,21 +35,22 @@ function deferred() {
 const SESSION = "s1";
 const FIRST_TURN = "initial";
 
-function fixture({ onTurnEnded } = {}) {
+function fixture({ onTurnEnded, focused = false } = {}) {
   const activeTurns = new Map([[SESSION, FIRST_TURN]]);
   const persistedQueue = new Map();
   const prompts = [];
   const writes = [];
   const announcements = [];
   const rendererEvents = [];
+  const toasts = [];
   const appends = [];
   const outboxWrites = [];
   let quitting = false;
 
   const coordination = createSessionCoordination({
     activeTurns,
-    getMainWindow: () => null,
-    getViewingSessionId: () => null,
+    getMainWindow: () => focused ? { isDestroyed: () => false, isVisible: () => true, isFocused: () => true } : null,
+    getViewingSessionId: () => focused ? SESSION : null,
   });
 
   const host = {
@@ -136,6 +137,7 @@ function fixture({ onTurnEnded } = {}) {
     logger: { app() {} },
     sendToRenderer(channel, envelope) {
       if (channel === IPC.event.agentMessage) rendererEvents.push(envelope);
+      if (channel === IPC.event.toast) toasts.push(envelope);
     },
     coordination,
     scheduledRunsBySession: new Map(),
@@ -211,6 +213,7 @@ function fixture({ onTurnEnded } = {}) {
     prompts,
     announcements,
     rendererEvents,
+    toasts,
     appends,
     outboxWrites,
     writes,
@@ -221,6 +224,20 @@ function fixture({ onTurnEnded } = {}) {
     },
   };
 }
+
+test("a focused chat gets one transient completion after settlement, never for a stop or suppressed turn", async () => {
+  for (const status of ["completed", "aborted", "error", "suppressed"]) {
+    const f = fixture({ focused: true });
+    const pending = status === "suppressed"
+      ? f.finishTurn(SESSION, "completed", undefined, { turnId: FIRST_TURN, createNotification: false })
+      : f.finish(status);
+    await setImmediate();
+    assert.deepEqual(f.toasts, []);
+    f.writes[0].resolve({ ok: true });
+    await pending;
+    assert.deepEqual(f.toasts, status === "completed" ? [{ completedSessionId: SESSION }] : []);
+  }
+});
 
 for (const errorCode of ["AGENT_SIDECAR_CRASHED", "AGENT_SIDECAR_OOM"]) {
   test(`a crashed turn publishes its recovered reply and one ${errorCode} card before releasing the queue`, async () => {

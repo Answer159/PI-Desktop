@@ -5,13 +5,16 @@ import { resolveExternalPermission } from "./approvals";
 import { createSetup } from "./setup";
 import { stopExternalChats } from "./conversation";
 import { listAgentModels } from "./models";
-import { IPC, isExternalAgent, validExternalModel } from "@pi-desktop/shared";
+import { IPC, isExternalAgent, validExternalModel, type BoardEngine } from "@pi-desktop/shared";
 import { onConfirmedQuit } from "../bootstrap/confirmed-quit";
 import type { IpcRegistrar } from "../ipc/types";
 import { runEngine } from "./engines";
 import { createBoard } from "./tasks";
 
-export function registerAgentBoard(registrar: IpcRegistrar, dataDir: string, prompt: (req: object) => Promise<unknown>) {
+export function registerAgentBoard(
+  registrar: IpcRegistrar, dataDir: string, prompt: (req: object) => Promise<unknown>,
+  onCompleted: (engine: BoardEngine) => void,
+) {
   const setup = createSetup(dataDir);
   registrar.handleWithEvent(IPC.invoke.agentApprove, async (event, resolution) => {
     registrar.assertMainWindowSender(event);
@@ -51,7 +54,7 @@ export function registerAgentBoard(registrar: IpcRegistrar, dataDir: string, pro
       properties: ["openDirectory"],
     });
     if (!selection.canceled) return selection.filePaths[0];
-  }, run => runEngine({ ...run, dataDir }), join(dataDir, "agent-board.json"));
+  }, run => runEngine({ ...run, dataDir }), join(dataDir, "agent-board.json"), onCompleted);
   registrar.handleWithEvent(IPC.invoke.agentBoard, async (event, action) => {
     registrar.assertMainWindowSender(event);
     if (event.senderFrame !== event.sender.mainFrame) throw new Error("Main frame required");

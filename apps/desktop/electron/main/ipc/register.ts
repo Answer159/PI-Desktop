@@ -309,7 +309,8 @@ export function registerIpcHandlers(dependencies: RegisterIpcDependencies) {
     abort: (sessionId, turnId) => invokeInternal(IPC.invoke.agentAbort, [{ sessionId, turnId }]),
     changed: () => sendToRenderer(IPC.event.sessionsChanged, { reason: "session.collaboration" }),
   });
-  registerAgentBoard(registrar, dataDir, (request) => invokeInternal(IPC.invoke.agentPrompt, [request]));
+  registerAgentBoard(registrar, dataDir, (request) => invokeInternal(IPC.invoke.agentPrompt, [request]),
+    completedBoardEngine => sendToRenderer(IPC.event.toast, { completedBoardEngine }));
   registerAppIpc({
     registrar,
     getHost,

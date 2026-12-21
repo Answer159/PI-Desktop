@@ -493,6 +493,18 @@ test("Codex requests are limited to the active thread and turn and show the actu
   assert.deepEqual(answers, ["Check", "accept", "decline", "decline", "decline", "decline"]);
 });
 
+test("independent tasks only notify after successful execution", async () => {
+  const completed = [];
+  const board = createBoard(async () => "project", async run => {
+    if (run.engine === "claude") throw new Error("unavailable");
+  }, undefined, engine => completed.push(engine));
+  await board.handle(action);
+  await board.handle({ ...action, engine: "claude" });
+  await new Promise(resolve => setImmediate(resolve));
+  board.dispose();
+  assert.deepEqual(completed, ["codex"]);
+});
+
 test("board restart restores history without replaying interrupted work", async t => {
   const dir = await mkdtemp(join(tmpdir(), "pi-board-history-"));
   t.after(() => rm(dir, { recursive: true, force: true }));

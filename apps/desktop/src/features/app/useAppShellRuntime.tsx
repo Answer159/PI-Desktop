@@ -21,6 +21,7 @@ import { composerSuggestion } from "../chat/composer/plugins/suggestion-bridge";
 import { usePluginBrowseState } from "../plugins/browse-state";
 import { subscribeRemoteInteractions } from "../../lib/remote-interactions";
 import { startModesSync } from "../modes/modes-sync";
+import { showHostToast } from "../../stores/runtime/notification-runtime";
 import { playNotificationChime } from "../../lib/notification-sound";
 import {
   clampSidebarWidth,
@@ -697,8 +698,7 @@ export function useAppShellRuntime() {
     const offTodosChanged = api.onTodosChanged((snapshot) =>
       useAppStore.getState().applyTodosChanged(snapshot),
     );
-    // Host-pushed toasts (plugin runtime etc.) are informational.
-    const offToast = api.onToast((message) => showToast(message));
+    const offToast = api.onToast((toast) => showHostToast(useAppStore.getState, toast));
     const offNotificationSound = api.onNotificationSound(playNotificationChime);
     // The first plaintext hop to an endpoint the user typed. The shell owns the
     // wording, and recording `insecureNoticeAcknowledged` keeps it to once; a
@@ -813,6 +813,10 @@ export function useAppShellRuntime() {
         failed ? "notifications.failedTitle" : "notifications.completedTitle",
         { sessionTitle: notification.sessionTitle },
       );
+      if (document.hasFocus()) {
+        showToast(title, { sessionId: notification.sessionId, variant: failed ? "error" : "success", sound: false });
+        return;
+      }
       const body = failed
         ? notification.errorCode
           ? t("notifications.failedBodyWithCode", { code: notification.errorCode })

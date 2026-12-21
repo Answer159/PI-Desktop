@@ -66,6 +66,7 @@ export type ToastItem = {
   sound: boolean;
   /** Optional conversation opened when the user activates the toast. */
   sessionId?: string;
+  corner?: boolean;
 };
 
 export type ToastOptions = {
@@ -74,6 +75,8 @@ export type ToastOptions = {
   duration?: number;
   /** Suppress the default soft chime when another notification surface already played it. */
   sound?: boolean;
+  /** Use the bottom-right stack. Defaults to true for session alerts. */
+  corner?: boolean;
   /** Make the toast message an explicit conversation-navigation action. */
   sessionId?: string;
 };

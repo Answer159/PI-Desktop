@@ -197,6 +197,21 @@
   pointer-events: none;
 }
 
+.toast-viewport.toast-corner {
+  inset: auto 16px 16px auto;
+  transform: none;
+  align-items: flex-end;
+  flex-direction: column;
+}
+
+.toast-corner .toast-message {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  white-space: pre-line;
+}
+
 /*
   Persistent update notices live in the main pane's top safe area. Keeping
   them opposite the bottom composer prevents multi-line drafts and update

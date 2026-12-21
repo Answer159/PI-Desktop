@@ -766,6 +766,8 @@ function normalizePlansChangedEvent(value: unknown): PlanningStateEvent {
   };
 }
 
+export type HostToast = { message: string } | { completedSessionId: string } | { completedBoardEngine: BoardTask["engine"] };
+
 export const api = {
   getVersion: () => invoke<AppVersionInfo>(IPC.invoke.appGetVersion),
   health: () => invoke<HostHealth>(IPC.invoke.appHealth),
@@ -789,7 +791,7 @@ export const api = {
   showNativeNotification: (input: {
     id: string;
     sessionId: string;
-    kind: "task" | "interactive";
+    kind: "task" | "interactive" | "board";
     title: string;
     body: string;
     /** Durable task timestamp used by Main to reject pre-dismissal replays. */
@@ -2132,10 +2134,10 @@ export const api = {
       listener(payload as TrustedExtensionStatusEvent),
     );
   },
-  onToast: (listener: (message: string) => void) => {
+  onToast: (listener: (toast: HostToast) => void) => {
     if (!window.piDesktop?.on) return () => undefined;
     return window.piDesktop.on(IPC.event.toast, (payload) =>
-      listener((payload as { message: string }).message),
+      listener(payload as HostToast),
     );
   },
   onInsecureEndpointNotice: (listener: (payload: { host: string }) => void) => {

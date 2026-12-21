@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.24.22",
+    date: "2026-12-21",
+    highlights: [
+      "Preview and download Codex images in chat, including when you reopen a conversation.",
+      "Approve for me now uses Codex review without repeated prompts. Manual-only requests are declined. Full auto approves supported actions directly.",
+      "Task completions and approval requests appear in the lower right. Click a chat alert to return to its conversation.",
+    ],
+  },
+  {
     version: "0.24.21",
     date: "2026-12-21",
     highlights: [

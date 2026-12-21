@@ -276,6 +276,7 @@ export function createInteractionSlice({
             duration,
             sound: options?.sound !== false,
             sessionId: options?.sessionId,
+            corner: options?.corner ?? !!options?.sessionId,
           },
         ];
         return { toasts: next.slice(-TOAST_STACK_LIMIT) };

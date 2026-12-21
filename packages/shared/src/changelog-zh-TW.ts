@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.24.22",
+    date: "2026-12-21",
+    highlights: [
+      "Codex 產生的圖片可在對話中預覽及下載，重新開啟對話後仍可查看。",
+      "修正 Codex 自動審核時重複詢問的問題。需要手動確認的操作會被拒絕。全自動模式會直接核准支援的操作。",
+      "工作完成或等待核准時，視窗右下角會顯示提醒。點選對話提醒即可返回對應的對話。",
+    ],
+  },
+  {
     version: "0.24.21",
     date: "2026-12-21",
     highlights: [

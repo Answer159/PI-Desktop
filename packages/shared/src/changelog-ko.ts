@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.24.22",
+    date: "2026-12-21",
+    highlights: [
+      "대화를 다시 열어도 Codex가 생성한 이미지를 미리 보고 다운로드할 수 있습니다.",
+      "Codex 자동 검토에서 반복해서 승인을 요청하던 문제를 해결했습니다. 수동 확인이 필요한 요청은 거절됩니다. 완전 자동 모드는 지원되는 작업을 바로 승인합니다.",
+      "작업 완료 및 승인 요청 알림이 오른쪽 아래에 표시됩니다. 대화 알림을 클릭하면 해당 대화로 돌아갑니다.",
+    ],
+  },
+  {
     version: "0.24.21",
     date: "2026-12-21",
     highlights: [

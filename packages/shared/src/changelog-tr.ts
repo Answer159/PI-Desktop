@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.24.22",
+    date: "2026-12-21",
+    highlights: [
+      "Codex görsellerini sohbeti yeniden açtıktan sonra da önizleyebilir ve indirebilirsiniz.",
+      "Codex otomatik incelemede tekrar tekrar onay istemez. Elle onay gerektiren istekler reddedilir. Tam otomatik mod desteklenen işlemleri doğrudan onaylar.",
+      "Tamamlanan görevler ve onay istekleri sağ altta görünür. Sohbete dönmek için bildirime tıklayın.",
+    ],
+  },
+  {
     version: "0.24.21",
     date: "2026-12-21",
     highlights: [

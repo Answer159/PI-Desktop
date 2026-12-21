@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.24.22",
+    date: "2026-12-21",
+    highlights: [
+      "Veja e baixe imagens do Codex mesmo depois de reabrir a conversa.",
+      "A revisão automática do Codex não pede mais confirmações repetidas. Solicitações que exigem confirmação manual são recusadas. O modo totalmente automático aprova diretamente as ações compatíveis.",
+      "Tarefas concluídas e pedidos de aprovação aparecem no canto inferior direito. Clique no aviso para voltar à conversa.",
+    ],
+  },
+  {
     version: "0.24.21",
     date: "2026-12-21",
     highlights: [

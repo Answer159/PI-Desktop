@@ -1,6 +1,4 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, realpath, writeFile } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { imageOutputDirectory, saveGeneratedImage } from "./image-output.ts";
 import { createImageBinding, generateImageBatch, type ImageEndpoint, type ImageOperationMetadata } from "@pi-desktop/agent-runtime";
 import type { ImageApi, ImageModel } from "@earendil-works/pi-ai";
 import type { VendorOAuth } from "../oauth";
@@ -148,18 +146,8 @@ export function createImageGenerationTool(options: {
         return failure("IMAGE_AUTH_UNSUPPORTED", "The selected account has no supported image operation.");
       throw error;
     }
-    const { path } = await host.call<{ path: string }>("session.getScratchPath", { sessionId });
-    const root = resolve(options.dataDir, "scratch");
-    const within = (base: string, target: string) => {
-      const rel = relative(base, target);
-      return !!rel && !rel.startsWith("..") && !isAbsolute(rel);
-    };
-    if (typeof path !== "string" || !within(root, resolve(path)))
-      return failure("INVALID_ARGUMENT", "Invalid image output directory.");
-    await mkdir(path, { recursive: true });
-    const realRoot = await realpath(root);
-    const realDir = await realpath(path);
-    if (!within(realRoot, realDir))
+    const realDir = await imageOutputDirectory(host, options.dataDir, sessionId);
+    if (!realDir)
       return failure("INVALID_ARGUMENT", "Invalid image output directory.");
     signal.throwIfAborted();
     session ??= (await host.call<{ session?: { projectPath?: string } }>("session.get", {
@@ -187,8 +175,7 @@ export function createImageGenerationTool(options: {
         projectPath: session?.projectPath,
       }),
       save: async (image) => {
-        const target = join(realDir, `generated-${randomUUID()}.${image.extension}`);
-        await writeFile(target, image.bytes, { flag: "wx" });
+        const target = await saveGeneratedImage(realDir, image);
         try { options.preview?.(sessionId, toolCallId, image.bytes); }
         catch { /* A preview failure must not retry a paid generation. */ }
         return target;

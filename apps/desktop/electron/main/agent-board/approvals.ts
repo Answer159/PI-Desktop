@@ -71,6 +71,8 @@ export function requestApproval(context: {
       if (automatic) return Promise.resolve(inside);
       if (inside && !action.destructive) return Promise.resolve(true);
     } else if (automatic) return Promise.resolve(true);
+    // Codex has already routed eligible actions through native review. Never re-prompt on fallback.
+    if (assisted && context.engine === "codex") return Promise.resolve(false);
   }
   const requestId = "external:" + randomUUID();
   const toolCallId = randomUUID();

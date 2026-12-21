@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { toUnpackedAsarPath } from "../transcribe-native-library.ts";
 import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import type { AgentHealth, BoardEngine } from "@pi-desktop/shared";
+import { MAX_GENERATED_IMAGES, type AgentHealth, type BoardEngine } from "@pi-desktop/shared";
 import { delimiter, isAbsolute, join } from "node:path";
 import { createInterface } from "node:readline";
 import type { Ask, ToolAction } from "./approvals";
@@ -15,7 +15,8 @@ export type Run = Pick<BoardTask, "engine" | "prompt" | "project" | "editable"> 
   images?: { mimeType: string; data: string }[];
   /** Present only for a supervised chat, never for autonomous board tasks. */
   ask?: Ask;
-  autoReview?: boolean;
+  access?: import("@pi-desktop/shared").ExternalOptions["access"];
+  onImage?: (thread: string, item: import("./codex-images").CodexImage) => Promise<void>;
   onSteer?: (steer: (text: string, images: Run["images"]) => Promise<void>) => void;
   delegate?: ReturnType<typeof import("./conversation").delegateTool> & { execute(input: unknown): Promise<string> };
   controller: AbortController;
@@ -101,6 +102,8 @@ export async function claudePermission(ask: Ask, tool: string, input: Record<str
 export async function codexTurn(run: Run, child: ChildProcessWithoutNullStreams) {
   const { signal } = run.controller;
   const delegate = run.ask && run.delegate;
+  const assisted = run.access === "accept-edits";
+  const policy = assisted || run.access === "auto" ? "on-request" : "untrusted";
   const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
   let failed: Error | undefined;
   const stop = () => {
@@ -134,6 +137,23 @@ export async function codexTurn(run: Run, child: ChildProcessWithoutNullStreams)
     });
   });
   const edits = new Map<string, ToolAction>();
+  const images = new Set<string>();
+  const imageReads = new Set<number>();
+  const receiveImage = async (item: unknown) => {
+    if (!run.onImage || !item || typeof item !== "object" || !("type" in item) || item.type !== "imageGeneration" ||
+        !("status" in item) || !("id" in item) || typeof item.id !== "string" || !item.id ||
+        images.has(item.id) || images.size >= MAX_GENERATED_IMAGES) return;
+    images.add(item.id);
+    if (item.status === "completed" && "fileId" in item && item.fileId && !("savedPath" in item && item.savedPath)) {
+      imageReads.add(++requestId);
+      send({ id: requestId, method: "thread/images/read", params: {
+        threadId: thread, turnId: activeTurn, itemId: item.id, index: 0,
+      } });
+      return;
+    }
+    await run.onImage(thread, item);
+  };
+  let imageTimeout: ReturnType<typeof setTimeout> | undefined;
   let output = "";
   try {
     signal.throwIfAborted();
@@ -144,6 +164,7 @@ export async function codexTurn(run: Run, child: ChildProcessWithoutNullStreams)
     for await (const line of replies) {
       signal.throwIfAborted();
       const msg = JSON.parse(line);
+      if (closed && (msg.method || !imageReads.has(msg.id))) continue;
       if (msg.method && msg.id != null) {
         const args = msg.params;
         if (delegate && msg.method === "item/tool/call" && thread && activeTurn &&
@@ -180,6 +201,12 @@ export async function codexTurn(run: Run, child: ChildProcessWithoutNullStreams)
         pending = undefined;
         continue;
       }
+      if (imageReads.delete(msg.id)) {
+        const result = msg.result?.result ?? msg.result?.url;
+        await run.onImage?.(thread, { status: "completed", result });
+        if (closed && !imageReads.size) return;
+        continue;
+      }
       if (msg.error) throw new Error("Codex rejected request");
       if (msg.id === 1) {
         send({ method: "initialized" });
@@ -188,8 +215,9 @@ export async function codexTurn(run: Run, child: ChildProcessWithoutNullStreams)
             name: delegate.name, description: delegate.description, inputSchema: delegate.parameters,
           }] } : {}),
           ...(run.model ? { model: run.model } : {}),
-          cwd: run.project, ephemeral: true, approvalPolicy: run.ask ? "untrusted" : "never",
-          ...(run.ask ? { approvalsReviewer: run.autoReview ? "auto_review" : "user" } : {}),
+          cwd: run.project, ephemeral: true,
+          approvalPolicy: run.ask ? policy : "never",
+          ...(run.ask ? { approvalsReviewer: assisted ? "auto_review" : "user" } : {}),
           sandbox: !run.ask && run.editable ? "workspace-write" : "read-only",
         } });
       } else if (msg.id === 2) {
@@ -214,20 +242,34 @@ export async function codexTurn(run: Run, child: ChildProcessWithoutNullStreams)
             preview: item.changes.map((change: any) => change.diff).join("\n"),
           });
         }
-        if (msg.method === "item/agentMessage/delta" && typeof delta === "string") {
+        if (msg.method === "item/completed" && activeTurn && msg.params.turnId === activeTurn && item?.type === "imageGeneration") {
+          await receiveImage(item);
+        } else if (msg.method === "item/agentMessage/delta" && typeof delta === "string") {
           output = (output + delta).slice(-64000);
           run.publish(output);
         } else if (msg.method === "item/completed" && item?.type === "agentMessage") {
           output = item.text.slice(-64000);
           run.publish(output);
         } else if (msg.method === "turn/completed") {
+          if (turn?.id && turn.id !== activeTurn) continue;
+          if (activeTurn && turn?.id === activeTurn && Array.isArray(turn.items)) {
+            for (const entry of turn.items) await receiveImage(entry);
+          }
           if (turn?.status !== "completed") throw new Error("Codex turn failed");
-          return;
+          if (!imageReads.size) return;
+          // The turn is over. Only outstanding image responses may still arrive.
+          closed = true;
+          imageTimeout = setTimeout(() => lines.close(), 10000);
         }
       }
     }
+    if (closed && !signal.aborted) {
+      for (const _id of imageReads) await run.onImage?.(thread, { status: "completed" });
+      return;
+    }
     throw failed ?? new Error("Codex disconnected");
   } finally {
+    clearTimeout(imageTimeout);
     closed = true;
     pending?.reject(new Error("Codex turn ended"));
     signal.removeEventListener("abort", stop);

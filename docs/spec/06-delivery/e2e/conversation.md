@@ -1,5 +1,24 @@
 # E2E Scenarios: Conversation and Sessions
 
+## E2E-CODEX-images-and-approvals
+
+Select Codex in a local Agent session. With **Approve for me**, verify that a
+sandbox escalation enters native review and that a manual-only fallback does
+not open a PI approval card. With **Full auto**, run a command and delegate a
+task without a card. **Ask** still prompts and **Read only** disallows changes.
+Replay a completed generation, reopen the session and verify the same image
+can be previewed and downloaded once. Check that failed results show an error
+and that foreign threads and paths never supply previews.
+
+## E2E-CHAT-task-alerts
+
+Complete a task in the focused chat. Check for one bottom-right success card
+and no unread badge. Stop a task and verify no success card appears. Require
+tool approval and then plan approval. Each reminder should open the correct
+session on click. Verify a board task also reports success after its panel
+closes. Minimize the app and check native delivery. Ordinary clipboard
+confirmations should still appear at the top of the main pane.
+
 ## E2E-SUBAGENT-composer-presence
 
 Start delegates in a local session with the default **In transcript** style.

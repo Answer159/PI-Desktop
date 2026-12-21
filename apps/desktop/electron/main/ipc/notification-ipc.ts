@@ -145,7 +145,7 @@ export function registerNotificationIpc({
     async (input: {
       id?: string;
       sessionId?: string;
-      kind?: "task" | "interactive";
+      kind?: "task" | "interactive" | "board";
       title?: string;
       body?: string;
       createdAt?: string;
@@ -160,12 +160,12 @@ export function registerNotificationIpc({
       }
       const id = String(input.id ?? "");
       const sessionId = String(input.sessionId ?? "");
-      const kind = input.kind === "interactive" ? "interactive" : "task";
+      const kind = input.kind === "interactive" || input.kind === "board" ? input.kind : "task";
       const title = String(input.title ?? "").trim().slice(0, 100);
       const body = String(input.body ?? "").trim().slice(0, 240);
       const createdAt =
         typeof input.createdAt === "string" ? Date.parse(input.createdAt) : NaN;
-      if (!id || !sessionId || !title) return { shown: false };
+      if (!id || (kind !== "board" && !sessionId) || !title) return { shown: false };
 
       if (
         kind === "task" &&
@@ -180,7 +180,7 @@ export function registerNotificationIpc({
       const windowFocused = liveWindow && mainWindow.isFocused() === true;
       if (
         !shouldShowNativeNotification({
-          kind,
+          kind: kind === "board" ? "task" : kind,
           sessionId,
           viewingSessionId: getViewingSessionId(),
           windowVisible,
@@ -225,7 +225,7 @@ export function registerNotificationIpc({
           if (window.isMinimized()) window.restore();
           window.show();
           window.focus();
-          sendToRenderer(IPC.event.notificationActivated, { id, sessionId });
+          if (kind !== "board") sendToRenderer(IPC.event.notificationActivated, { id, sessionId });
         } finally {
           releaseNotification(true);
         }
@@ -234,6 +234,7 @@ export function registerNotificationIpc({
         notification.show();
       } catch {
         releaseNotification(false);
+        return { shown: false };
       }
       return { shown: true };
     },

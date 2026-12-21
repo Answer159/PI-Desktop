@@ -1,7 +1,26 @@
 import i18n from "i18next";
-import { api } from "../../lib/api";
+import { memberNames } from "@pi-desktop/shared";
+import { api, type HostToast } from "../../lib/api";
 import { playNotificationChime } from "../../lib/notification-sound";
 import type { StoreGet } from "../slices/types";
+
+export function showHostToast(get: StoreGet, toast: HostToast) {
+  if ("message" in toast) return get().showToast(toast.message);
+  if ("completedBoardEngine" in toast) {
+    const sessionTitle = memberNames[toast.completedBoardEngine];
+    const title = i18n.t("notifications.completedTitle", { sessionTitle });
+    playNotificationChime();
+    void api.showNativeNotification({
+      id: crypto.randomUUID(), kind: "board", sessionId: "", title, body: i18n.t("board:title"),
+    }).catch(() => ({ shown: false })).then(({ shown }) => {
+      if (!shown) get().showToast(title, { variant: "success", corner: true, sound: false });
+    });
+    return;
+  }
+  const sessionId = toast.completedSessionId;
+  const sessionTitle = get().sessions.find(session => session.id === sessionId)?.title || i18n.t("chat.untitledTask");
+  get().showToast(i18n.t("notifications.completedTitle", { sessionTitle }), { sessionId, variant: "success" });
+}
 
 export type InteractivePromptNotifier = (
   sessionId: string,
@@ -32,14 +51,15 @@ export function createInteractivePromptNotifier(
       body = i18n.t("notifications.planApprovalBody");
     }
     playNotificationChime();
-    if (kind === "ask") {
-      get().showToast(`${title}: ${body}`, {
-        variant: "info",
+    const showPrompt = () => {
+      get().showToast([title, body].join("\n"), {
+        variant: kind === "ask" ? "info" : "warning",
         duration: 8_000,
         sound: false,
         sessionId,
       });
-    }
+    };
+    if (kind === "ask") showPrompt();
     void api
       .showNativeNotification({
         id: crypto.randomUUID(),
@@ -48,6 +68,7 @@ export function createInteractivePromptNotifier(
         title,
         body,
       })
-      .catch(() => undefined);
+      .catch(() => ({ shown: false }))
+      .then(({ shown }) => { if (!shown && kind !== "ask") showPrompt(); });
   };
 }

@@ -104,6 +104,13 @@ function harness({ hostCall } = {}) {
   };
 }
 
+test("a board completion restores the window without navigating to a fictitious session", async () => {
+  const h = harness();
+  assert.deepEqual(await h.show({ id: "board-1", kind: "board", title: "Task finished" }), { shown: true });
+  FakeNotification.instances[0].emit("click");
+  assert.deepEqual(h.events, []);
+});
+
 test("duplicate task delivery is idempotent and read dismissal leaves a tombstone", async () => {
   const h = harness();
   const input = {

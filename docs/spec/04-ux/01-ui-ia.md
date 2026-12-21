@@ -57,8 +57,11 @@ destination, chat as the home surface, tools and permissions inline.
   forwards bounded visible history. Desktop keeps per-assistant model choices.
   Local Agent chats share one persisted access mode across PI, Codex and Claude Code.
   Read only blocks writes and delegation. Ask prompts for changes. Approve for me
-  uses native automatic review for Codex while keeping the sandbox and manual
-  delegation approval. Other assistants ask about sensitive edits and commands.
+  uses on-request native automatic review for Codex inside the sandbox. PI never
+  re-prompts for manual-only requests or delegation in that mode. Unsupported
+  actions are declined. Other assistants ask about sensitive edits, commands
+  and delegation. Completed Codex images appear in the standard image viewer
+  with a download action and are stored under session scratch.
   During a Codex chat, Send, Enter and Alt+Enter steer the active turn. Rejected
   input stays in the composer. Full auto permits edits, commands and delegation in
   trusted projects without interactive approval. Existing OS and tool limits apply.
@@ -519,6 +522,7 @@ shared capability contract:
 | Settings dialog | sidebar footer Settings, `Mod+,`, deep links | modal over the current page; waits behind the startup guide and announcement ([06-settings-ia](06-settings-ia.md) §1) |
 | Startup guide / announcement | first launch (once) or Settings → About / first launch of a release with an enabled announcement (once) | [05-onboarding](05-onboarding.md) §3–§5 |
 | Notification inbox | none (entry removed, issue #2431) | All/Unread views, task failure rows only (successful completions are hidden, D295), mark-all-read and clear actions (D130/D117) |
+| Task alerts | chat or board completion, tool or plan approval, questions | bottom right in the app, native reminders in the background. Click a chat alert to open its session |
 | Toasts | events (plugin toast, backend restored, copy) | top-center of the live main-content safe area; viewport fallback; 4s default, 8s for errors |
 | Project switcher | empty-home underlined project name | sidebar open projects + search + clone git project + open project |
 

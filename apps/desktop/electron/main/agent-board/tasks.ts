@@ -7,6 +7,7 @@ export function createBoard(
   choose: (engine: string, editable: boolean) => Promise<string | undefined>,
   execute: (run: Run) => Promise<void>,
   file?: string,
+  onCompleted?: (engine: BoardTask["engine"]) => void,
 ) {
   const tasks = new Map<string, BoardTask>();
   const active = new Map<string, AbortController>();
@@ -53,6 +54,7 @@ export function createBoard(
       clearTimeout(timer);
       active.delete(task.id);
       save();
+      if (!disposed && task.status === "completed") onCompleted?.(task.engine);
     });
   }
 

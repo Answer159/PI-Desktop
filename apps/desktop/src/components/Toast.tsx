@@ -220,11 +220,14 @@ export function ToastHost({ anchorElement }: ToastHostProps = {}) {
   // nothing rather than mounting the stack inside the shell it must outrank.
   if (!host) return null;
   return createPortal(
-    <div className="toast-viewport" aria-live="polite" style={viewportStyle}>
-      {toasts.map((item) => (
-        <ToastCard key={item.id} item={item} />
-      ))}
-    </div>,
+    <>
+      <div className="toast-viewport" aria-live="polite" style={viewportStyle}>
+        {toasts.map(item => !item.corner && <ToastCard key={item.id} item={item} />)}
+      </div>
+      <div className="toast-viewport toast-corner" aria-live="polite">
+        {toasts.map(item => item.corner && <ToastCard key={item.id} item={item} />)}
+      </div>
+    </>,
     host,
   );
 }

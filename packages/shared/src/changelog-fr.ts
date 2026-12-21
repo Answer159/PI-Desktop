@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.24.22",
+    date: "2026-12-21",
+    highlights: [
+      "Affichez et téléchargez les images de Codex, même après avoir rouvert la conversation.",
+      "La vérification automatique de Codex ne demande plus plusieurs confirmations. Les demandes exigeant une intervention manuelle sont refusées. Le mode entièrement automatique approuve directement les actions prises en charge.",
+      "Les tâches terminées et les demandes d’approbation apparaissent en bas à droite. Cliquez sur une alerte de conversation pour la rouvrir.",
+    ],
+  },
+  {
     version: "0.24.21",
     date: "2026-12-21",
     highlights: [

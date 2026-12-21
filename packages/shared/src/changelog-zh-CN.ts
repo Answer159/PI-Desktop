@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhCNEntries: ChangelogEntry[] = [
   {
+    version: "0.24.22",
+    date: "2026-12-21",
+    highlights: [
+      "Codex 生成的图片可以在对话中预览和下载，重新打开会话后仍可查看。",
+      "修复 Codex「帮我批准」反复弹窗的问题。需要人工确认的操作会被拒绝。「全自动」会直接批准支持的操作。",
+      "任务完成或等待审批时，窗口右下角会显示提醒。点击会话提醒可返回对应对话。",
+    ],
+  },
+  {
     version: "0.24.21",
     date: "2026-12-21",
     highlights: [

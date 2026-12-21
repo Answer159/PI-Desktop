@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.24.22",
+    date: "2026-12-21",
+    highlights: [
+      "Puedes ver y descargar las imágenes de Codex incluso al volver a abrir el chat.",
+      "La revisión automática de Codex ya no repite las solicitudes. Las que requieren confirmación manual se rechazan. El modo totalmente automático aprueba directamente las acciones compatibles.",
+      "Las tareas completadas y las solicitudes de aprobación aparecen abajo a la derecha. Pulsa un aviso del chat para volver a la conversación.",
+    ],
+  },
+  {
     version: "0.24.21",
     date: "2026-12-21",
     highlights: [

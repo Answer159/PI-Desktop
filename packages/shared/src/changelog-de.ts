@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.24.22",
+    date: "2026-12-21",
+    highlights: [
+      "Von Codex erstellte Bilder lassen sich auch nach erneutem Öffnen des Chats ansehen und herunterladen.",
+      "Die automatische Prüfung durch Codex fragt nicht mehr wiederholt nach. Anfragen mit zwingender manueller Bestätigung werden abgelehnt. Der vollautomatische Modus genehmigt unterstützte Aktionen direkt.",
+      "Abgeschlossene Aufgaben und ausstehende Genehmigungen erscheinen unten rechts. Ein Klick auf einen Chathinweis öffnet das Gespräch.",
+    ],
+  },
+  {
     version: "0.24.21",
     date: "2026-12-21",
     highlights: [

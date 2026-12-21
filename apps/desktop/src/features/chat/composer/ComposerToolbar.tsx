@@ -296,7 +296,7 @@ export function ComposerToolbar({
             className="send-btn"
             ariaLabel={modelReady ? t("chat.send") : t("settings.addProvider")}
             tooltip={
-              runActive
+              runActive && chatAgent !== "codex"
                 ? t("chat.sendWhileRunning", { shortcut: steeringShortcut })
                 : modelReady
                   ? t("chat.send")

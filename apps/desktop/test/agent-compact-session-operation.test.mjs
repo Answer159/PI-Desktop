@@ -83,7 +83,7 @@ function buildHarness({ hostCall, sidecarCall, resolveSessionMessageInput }) {
     "../runtime/goal-start": { goalPromptMode: () => null, goalStartRequested: () => false },
     "@pi-desktop/agent-runtime": { expandSlashInvocation: () => null, visionFromModelConfig: () => null },
     "../prompt-attachments": {
-      appendPromptFallbackPaths: () => [],
+      appendPromptFallbackPaths: content => content,
       durableUserMessageId: () => "user-message",
       preparePromptAttachments: async () => [],
     },
@@ -138,6 +138,35 @@ function buildHarness({ hostCall, sidecarCall, resolveSessionMessageInput }) {
 const compact = (h, req) => h.handlers.get(IPC.invoke.agentCompact)(req);
 const prompt = (h, req) => h.handlers.get(IPC.invoke.agentPrompt)(req);
 const abort = (h, req) => h.handlers.get(IPC.invoke.agentAbort)(req);
+
+test("the Codex start status lets the composer steer exactly its live desktop turn", async t => {
+  const messages = [], sent = [];
+  const finished = Promise.withResolvers();
+  const h = buildHarness({
+    hostCall: async () => ({ session: { messages } }),
+    sidecarCall: () => assert.fail("external steering must not enter PI"),
+  });
+  let status;
+  await conversation.startExternalChat({
+    sessionId: "external", turnId: "turn", agent: "codex", project: "repo",
+    user: { id: "initial", role: "user", content: "start" }, history: [],
+    host: { call: async (_, data) => messages.push(data.message) },
+    current: () => true, emit: ({ event }) => { if (event.type === "status") status = event.status; },
+    finish: () => finished.resolve(),
+  }, async run => {
+    run.onSteer(async content => sent.push(content));
+    await new Promise(resolve => run.controller.signal.addEventListener("abort", resolve, { once: true }));
+  });
+  t.after(() => { conversation.externalTurn("external")?.controller.abort(); return finished.promise; });
+  assert.equal(status?.currentTurnId, "turn");
+  const steer = expectedTurnId => h.handlers.get(IPC.invoke.agentSteer)({
+    sessionId: status.sessionId, expectedTurnId, content: "focus on the icon",
+  });
+  await assert.rejects(steer("old"));
+  assert.deepEqual(await steer(status.currentTurnId), { accepted: true, turnId: "turn" });
+  assert.deepEqual(sent, ["focus on the icon"]);
+  assert.equal(messages.at(-1).steering, true);
+});
 
 test("a prompt that queues behind compaction setup is refused by the compacting mark", async () => {
   let releaseSettings;

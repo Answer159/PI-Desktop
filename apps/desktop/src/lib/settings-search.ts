@@ -221,6 +221,8 @@ export const SETTINGS_NAV: SettingsNavEntry[] = [
     titleKey: "settings.configuration",
     group: "agent",
     keywordKeys: [
+      "settings.contextWindow",
+      "settings.maxOutput",
       "settings.providers",
       "settings.models",
       "settings.apiKey",

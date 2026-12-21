@@ -2,6 +2,22 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.24.21",
+    date: "2026-12-21",
+    highlights: [
+      "Em Configurações → Modelos, ajuste a janela de contexto e a saída máxima de cada modelo MixAI sincronizado.",
+      "Escolha um valor predefinido ou digite o número de tokens. As configurações locais são mantidas ao sincronizar ou reiniciar.",
+    ],
+  },
+  {
+    version: "0.24.20",
+    date: "2026-12-20",
+    highlights: [
+      "O Codex pode analisar pedidos de permissão automaticamente. Envie uma mensagem durante a execução para redirecionar a tarefa.",
+      "A barra de tarefas do Windows agora usa o ícone do PI-Desktop.",
+    ],
+  },
+  {
     version: "0.24.19",
     date: "2026-12-20",
     highlights: [

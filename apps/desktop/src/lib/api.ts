@@ -1,5 +1,5 @@
 import type { AgentSetup, AgentSetupAction, ExternalAgent, ExternalModel, ExternalOptions, BoardAction, BoardTask, LanAdminAction, LanAdminView, LanCatalogChangedEvent, ReviewContextLines, ReviewContextResult, ReviewTurnsPage, ReviewChangesPage } from "@pi-desktop/shared";
-import type { IagentImageSelection, IagentLoginResult, IagentStatus, IagentUpdate } from "@pi-desktop/shared";
+import type { MixaiModelLimits, IagentImageSelection, IagentLoginResult, IagentStatus, IagentUpdate } from "@pi-desktop/shared";
 type ClipboardDirectoryPaste = {
   items: Array<{ kind: "directory"; path: string; name: string } | { kind: "file"; name: string }>;
   token: string | null;
@@ -1005,6 +1005,7 @@ export const api = {
   iagentRefresh: () => invoke<IagentStatus>(IPC.invoke.iagentRefresh),
   listImageModels: (providerId: string) =>
     invoke<string[]>(IPC.invoke.providersListModels, { providerId, source: "images" }),
+  mixaiSetModelLimits: (input: MixaiModelLimits) => invoke<void>(IPC.invoke.mixaiSetModelLimits, input),
   iagentSetImageModel: (accountId: number, choice: Pick<IagentImageSelection, "groupId" | "model"> | null) =>
     invoke<IagentImageSelection | null>(IPC.invoke.iagentSetImageModel, { accountId, choice }),
   onIagentChanged: (listener: (update: IagentUpdate) => void) => {

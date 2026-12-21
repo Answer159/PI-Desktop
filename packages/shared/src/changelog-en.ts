@@ -2,6 +2,22 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.24.21",
+    date: "2026-12-21",
+    highlights: [
+      "In Settings → Models, set the context window and maximum output for each synced MixAI model.",
+      "Use presets or enter exact token counts. Your choices stay on this device across syncs and restarts.",
+    ],
+  },
+  {
+    version: "0.24.20",
+    date: "2026-12-20",
+    highlights: [
+      "Codex can review permission requests automatically in Approve for me mode. Send a message during a turn to redirect it.",
+      "The Windows taskbar now uses the PI-Desktop executable icon.",
+    ],
+  },
+  {
     version: "0.24.19",
     date: "2026-12-20",
     highlights: [

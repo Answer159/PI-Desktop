@@ -10,7 +10,13 @@ import type { HostProcess } from "../host-process";
 import type { FinishTurn } from "../runtime/plans";
 import { locateEngine, runEngine, type Run } from "./engines.ts";
 
-const live = new Map<string, { turnId: string; controller: AbortController }>();
+type LiveChat = {
+  turnId: string;
+  controller: AbortController;
+  project: string;
+  steer?: (message: UiMessage, content: string, images: Run["images"]) => Promise<void>;
+};
+const live = new Map<string, LiveChat>();
 
 export function externalTurn(sessionId: string) {
   return live.get(sessionId);
@@ -145,10 +151,14 @@ export async function startExternalChat(turn: Turn, execute: (input: Run) => Pro
   const append = (message: UiMessage) => host.call("session.appendMessage", { sessionId, turnId, message });
   await append(user);
   if (!turn.current()) throw new Error("Turn expired");
-  live.set(sessionId, { turnId, controller });
+  const chat: LiveChat = { turnId, controller, project };
+  live.set(sessionId, chat);
   emit({ type: "message_start", message: user });
   emit({ type: "message_end", message: user });
   emit({ type: "agent_start" });
+  if (agent === "codex") {
+    emit({ type: "status", status: { sessionId, isRunning: true, currentTurnId: turnId, pendingToolConfirmations: 0 } });
+  }
   const assistant: UiMessage = {
     id: randomUUID(), turnId, role: "assistant", createdAt: new Date().toISOString(), status: "streaming", content: "",
   };
@@ -166,6 +176,7 @@ export async function startExternalChat(turn: Turn, execute: (input: Run) => Pro
   const targets: ChatAgent[] = runChild ? [...availableAgents(dataDir).filter(id => id !== agent), "pi"] : [];
   const context = { sessionId, access: turn.options?.access, engine: agent, project, signal: controller.signal, current: turn.current, emit, settled: turn.settled };
   let lastUpdate = 0;
+  let saving: Promise<unknown> | undefined;
   let timedOut = false;
   const timer = setTimeout(() => { timedOut = true; controller.abort(); }, 30 * 60_000);
   async function complete() {
@@ -176,6 +187,22 @@ export async function startExternalChat(turn: Turn, execute: (input: Run) => Pro
         await execute({
           engine: agent, controller, project, dataDir, editable: false, prompt,
           model: turn.options?.model, images: turn.images,
+          autoReview: agent === "codex" && context.access === "accept-edits",
+          onSteer: agent !== "codex" ? undefined : send => {
+            chat.steer = async (message, content, images) => {
+              if (!turn.current() || controller.signal.aborted || saving) throw new Error("Steering unavailable");
+              await send(content, images);
+              const input = { ...message, turnId, steering: true };
+              saving = append(input);
+              try {
+                await saving;
+                emit({ type: "message_start", message: input });
+                emit({ type: "message_end", message: input });
+              } finally {
+                saving = undefined;
+              }
+            };
+          },
           ask: readOnly ? undefined : action => requestApproval(context, action),
           delegate: runChild ? {
             ...delegateTool(targets),
@@ -193,6 +220,7 @@ export async function startExternalChat(turn: Turn, execute: (input: Run) => Pro
         if (!controller.signal.aborted) answer = "";
       }
       if (!turn.current()) return;
+      if (saving) await saving;
       reason = controller.signal.aborted ? (timedOut ? "error" : "aborted") : answer ? "completed" : "error";
       const message: UiMessage = { ...assistant, content: answer || (reason === "aborted" ? "" : "Agent unavailable. Check sign-in and access."),
         status: reason === "completed" ? "complete" : reason };

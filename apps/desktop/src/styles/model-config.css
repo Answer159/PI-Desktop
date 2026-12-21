@@ -1172,6 +1172,16 @@
   white-space: nowrap;
 }
 
+.mixai-model-limits {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 0;
+}
+
+.mixai-model-limits .provider-limit-input,
 .provider-chosen-row-body .provider-limit-input {
   flex: 0 1 112px;
   width: 112px;

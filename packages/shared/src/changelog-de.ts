@@ -2,6 +2,22 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.24.21",
+    date: "2026-12-21",
+    highlights: [
+      "Unter Einstellungen → Modelle lassen sich Kontextfenster und maximale Ausgabe pro synchronisiertem MixAI-Modell festlegen.",
+      "Wählen Sie eine Vorgabe oder geben Sie eine Tokenzahl ein. Die Werte bleiben lokal nach Synchronisierung und Neustart erhalten.",
+    ],
+  },
+  {
+    version: "0.24.20",
+    date: "2026-12-20",
+    highlights: [
+      "Codex kann Berechtigungsanfragen automatisch prüfen. Senden Sie während der Ausführung eine Nachricht, um die Aufgabe anzupassen.",
+      "Die Windows-Taskleiste verwendet jetzt das Symbol der PI-Desktop-Anwendung.",
+    ],
+  },
+  {
     version: "0.24.19",
     date: "2026-12-20",
     highlights: [

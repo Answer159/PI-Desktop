@@ -69,6 +69,9 @@ test("Windows packages and windows use the canonical PI-Desktop icon", () => {
   assert.ok(windowsIcon.readUInt16LE(4) >= 4, "ICO must contain multiple sizes");
   assert.match(iconScriptSource, /windows_icon = BUILD \/ "icon\.ico"/);
   assert.match(iconScriptSource, /format="ICO"/);
+  assert.match(windowSource, /appIconPath: .*process\.execPath/);
+  assert.match(windowSource, /relaunchCommand:/);
+  assert.match(windowSource, /relaunchDisplayName: APP_NAME/);
   assert.match(windowSource, /function windowsIconPath\(\)/);
   assert.match(windowSource, /app\.isPackaged\s*\n?\s*\?\s*process\.resourcesPath/);
   assert.match(windowSource, /app-icon\.ico/);

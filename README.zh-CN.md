@@ -4,9 +4,9 @@
 
 # PI-Desktop
 
-### [↓ 立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.19/PI-Desktop-Setup-0.24.19.exe)
+### [↓ 立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.21/PI-Desktop-Setup-0.24.21.exe)
 
-**v0.24.19** · Windows x64 · EXE · [SHA-256 校验文件](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.19/PI-Desktop-Setup-0.24.19.exe.sha256) · [版本说明](https://github.com/Answer159/PI-Desktop/releases/tag/v0.24.19)
+**v0.24.21** · Windows x64 · EXE · [SHA-256 校验文件](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.21/PI-Desktop-Setup-0.24.21.exe.sha256) · [版本说明](https://github.com/Answer159/PI-Desktop/releases/tag/v0.24.21)
 
 此安装包未签名，Windows 可能会提示未知发布者。
 
@@ -27,7 +27,7 @@ QQ 交流群：116098473
 
 <br />
 
-**[立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.19/PI-Desktop-Setup-0.24.19.exe)** ·
+**[立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.21/PI-Desktop-Setup-0.24.21.exe)** ·
 [MixAI 官网](https://imixai.xyz/) ·
 [使用文档](docs/zh-CN/index.md) ·
 [插件开发](docs/plugin-development.md) ·
@@ -563,7 +563,7 @@ Execution
 
 ### 01
 
-**[立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.19/PI-Desktop-Setup-0.24.19.exe)**
+**[立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.21/PI-Desktop-Setup-0.24.21.exe)**
 
 安装 PI-Desktop
 
@@ -604,13 +604,13 @@ Agent / Plan / Goal
 
 <div align="center">
 
-### [立即下载 Windows x64 安装包 →](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.19/PI-Desktop-Setup-0.24.19.exe)
+### [立即下载 Windows x64 安装包 →](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.21/PI-Desktop-Setup-0.24.21.exe)
 
 </div>
 
 ### 安装包
 
-[PI-Desktop-Setup-0.24.19.exe](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.19/PI-Desktop-Setup-0.24.19.exe) · [SHA-256 校验文件](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.19/PI-Desktop-Setup-0.24.19.exe.sha256)
+[PI-Desktop-Setup-0.24.21.exe](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.21/PI-Desktop-Setup-0.24.21.exe) · [SHA-256 校验文件](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.21/PI-Desktop-Setup-0.24.21.exe.sha256)
 
 本仓库当前提供 Windows x64 安装包。请在[发布页](https://github.com/Answer159/PI-Desktop/releases)获取本分支的更新。
 
@@ -760,7 +760,7 @@ PI-Desktop 使用 **GNU Lesser General Public License v3.0**。
 
 <br />
 
-**[立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.19/PI-Desktop-Setup-0.24.19.exe)** ·
+**[立即下载 Windows x64 安装包](https://github.com/Answer159/PI-Desktop/releases/download/v0.24.21/PI-Desktop-Setup-0.24.21.exe)** ·
 [Documentation](docs/index.md) ·
 [Build a Plugin](docs/plugin-development.md)
 

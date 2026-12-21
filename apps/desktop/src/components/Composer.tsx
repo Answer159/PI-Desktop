@@ -340,7 +340,7 @@ export function Composer({
     activeSessionId ? savedAgent(activeSessionId) : draftChoice(localWorkspacePath));
   const chatAgent = allowAgentPicker ? activeSession?.assistantLink?.agent ?? sessionAgent : "pi";
   const external = chatAgent !== "pi" ? chatAgent : undefined;
-  const sendBlocked = inputBlocked || (Boolean(revisionPlan || external) && isRunning);
+  const sendBlocked = inputBlocked || (Boolean(revisionPlan || external === "claude") && isRunning);
   // Only the builtin Plan negotiates a proposal; Goal runs as a staged mode.
   const planningLive =
     isRunning && planningState === "planning" && mode === "plan";
@@ -476,7 +476,7 @@ export function Composer({
     invalidateComposerTransforms,
     sendBlocked,
     localCommandsAllowed: !external && localToolsAllowed && !approvalPending,
-    steeringAllowed: !external && sessionAllows(capabilitySession, "canSteer"),
+    steeringAllowed: external !== "claude" && sessionAllows(capabilitySession, "canSteer"),
     pasting,
     activeFileReferences,
     t,
@@ -504,7 +504,7 @@ export function Composer({
   // leave history browsing before the draft is cleared.
   const submitFromComposer = (steering?: boolean) => {
     inputHistory.exitBrowsing();
-    return submit(revisionPlan ? false : steering);
+    return submit(!revisionPlan && (steering || (external === "codex" && isRunning)));
   };
 
   // Keep the legacy listener for already-started or IPC-owned Dictation, but

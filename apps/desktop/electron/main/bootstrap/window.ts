@@ -290,8 +290,16 @@ export async function createWindow({
   if (process.platform === "win32") {
     const icon = windowsIconPath();
     if (icon) {
-      // Frameless windows can otherwise inherit the shell's generic taskbar icon.
-      window.setAppDetails({ appId: APP_ID, appIconPath: icon, appIconIndex: 0 });
+      // Windows groups taskbar buttons by relaunch identity, separate from WM_SETICON.
+      window.setAppDetails({
+        appId: APP_ID,
+        appIconPath: app.isPackaged ? process.execPath : icon,
+        appIconIndex: 0,
+        ...(app.isPackaged ? {
+          relaunchCommand: `"${process.execPath}"`,
+          relaunchDisplayName: APP_NAME,
+        } : {}),
+      });
       window.setIcon(icon);
     }
   }

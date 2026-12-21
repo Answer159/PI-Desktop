@@ -2,6 +2,22 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhCNEntries: ChangelogEntry[] = [
   {
+    version: "0.24.21",
+    date: "2026-12-21",
+    highlights: [
+      "在「设置 → 模型」中，可为每个同步的 MixAI 模型单独设置上下文窗口和最大输出。",
+      "支持预设和手动输入。设置保存在本机，同步或重启后仍然生效，也可以恢复默认值。",
+    ],
+  },
+  {
+    version: "0.24.20",
+    date: "2026-12-20",
+    highlights: [
+      "选择「帮我批准」后，Codex 会自动审核权限请求。运行中可直接发送消息调整任务。",
+      "修复了 Windows 任务栏可能显示默认图标的问题。",
+    ],
+  },
+  {
     version: "0.24.19",
     date: "2026-12-20",
     highlights: [

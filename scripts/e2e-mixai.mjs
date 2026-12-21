@@ -100,6 +100,7 @@ const server = createServer(async (req, res) => {
       assert.equal(pathname, "/v1/chat/completions");
       const payload = JSON.parse(await readBody(req));
       assert.equal(payload.model, model);
+      if (auth.group === "oai") assert.equal(payload.max_completion_tokens ?? payload.max_tokens, 128_000);
       routedGroups.push(auth.group);
       assert.equal(payload.stream, true);
       const base = { id: `fixture-${++replies}`, object: "chat.completion.chunk", model, created: 1800000000 };
@@ -278,6 +279,7 @@ try {
   };
   await waitFor(() => evaluate(`document.querySelector('${selector}')?.textContent.includes("自动选择")`), 10000, "automatic by default");
   assert.equal(await evaluate(`!!document.querySelector('input[autocomplete="username"]')`), false);
+  assert.equal(await evaluate('!!document.querySelector(".mixai-model-limits")'), false);
   await pickImage("studio-art");
   assert.equal((await invoke("settingsGet")).imageGeneration.providerId, local.id);
   assert.equal((await invoke("providersList")).providers[0].id, local.id);
@@ -317,8 +319,31 @@ try {
   await evaluate(`${button("关闭")}.click()`);
   assert.deepEqual(providers.filter(row => row.id !== local.id).map(({ name, models }) => [name, models.map(({ id }) => id)]),
     groupOrder.map((group) => [`MixAI · ${group}`, [model]]));
-  await evaluate('window.__PI_DESKTOP__.setPage("chat")');
   const composer = '.composer-input[contenteditable="true"]';
+  await evaluate('window.__PI_DESKTOP__.setSettingsTab("agent")');
+  const limits = ".mixai-model-limits";
+  const context = limits + ' input[aria-label="上下文窗口"]';
+  const outputLimit = limits + ' input[aria-label="最大输出"]';
+  const saveLimits = '[...document.querySelectorAll(".mixai-model-limits button")].find(b => b.textContent.trim() === "保存")';
+  await waitFor(() => evaluate(`!!document.querySelector('${context}')`), 10000, "MixAI context editor");
+  await evaluate(`document.querySelector('${limits} [aria-label="上下文窗口"] button[aria-label="1M"]').click()`);
+  await evaluate(`document.querySelector('${limits} [aria-label="最大输出"] button[aria-label="128k"]').click()`);
+  assert.equal(await evaluate(`document.querySelector('${context}').valueAsNumber`), 1_000_000);
+  assert.equal(await evaluate(`document.querySelector('${outputLimit}').valueAsNumber`), 128_000);
+  await evaluate(`document.querySelector('${context}').select()`);
+  await send("Input.insertText", { text: "-1" });
+  assert.equal(await evaluate(`${saveLimits}.disabled`), true);
+  await evaluate(`document.querySelector('${context}').select()`);
+  await send("Input.insertText", { text: "500000" });
+  await evaluate(`${saveLimits}.click()`);
+  await waitFor(async () => (await invoke("providersList")).providers[0].models[0].contextWindow === 500_000,
+    5000, "saved MixAI context");
+  await invoke("iagentRefresh");
+  const [edited, untouched] = (await invoke("providersList")).providers;
+  assert.equal(edited.models[0].contextWindow, 500_000);
+  assert.equal(edited.models[0].maxTokens, 128_000);
+  assert.deepEqual(untouched.models, providers[1].models);
+  await evaluate('window.__PI_DESKTOP__.setPage("chat")');
   await waitFor(() => evaluate(`!!document.querySelector(${JSON.stringify(composer)})`), 15_000, "agent composer");
   for (const [index, group] of groupOrder.entries()) {
     const turn = index + 1;
@@ -330,6 +355,7 @@ try {
     await evaluate(`${railItem}.click()`);
     const option = `[...document.querySelectorAll(".composer-model-option")].find((item) => item.title === ${JSON.stringify(model)})`;
     await waitFor(() => evaluate(`Boolean(${option})`), 10_000, "MixAI model in picker");
+    if (index === 0) assert.match(await evaluate(`${option}.querySelector(".composer-model-option-ctx").textContent`), /^500k$/i);
     await evaluate(`${option}.click()`);
     await evaluate(`if (document.querySelector(".composer-model-thinking-menu")) {
       document.querySelector(".composer-model-thinking-chip").click();
@@ -352,6 +378,10 @@ try {
   await evaluate(`${button("关闭")}.click()`);
   await evaluate('window.__PI_DESKTOP__.setSettingsTab("agent")');
   await waitFor(() => evaluate(`document.querySelectorAll('${selector}').length === 1`), 5000, "one image picker");
+  assert.equal(await evaluate(`document.querySelector('${context}').valueAsNumber`), 500_000);
+  await evaluate(`[...document.querySelectorAll('${limits} button')].find(b => b.textContent.trim() === "恢复默认值").click()`);
+  await waitFor(async () => (await invoke("providersList")).providers[0].models[0].contextWindowSource === "catalog",
+    5000, "restored MixAI defaults");
   await pickImage("Artwork");
   const pinned = await invoke("settingsGet");
   assert.equal(pinned.imageGeneration, null);
@@ -369,7 +399,7 @@ try {
   assert.deepEqual((await invoke("providersList")).providers.map(row => row.id), [local.id]);
   assert.equal((await invoke("settingsGet")).iagentImageGeneration, null);
   assert.deepEqual(faults, []);
-  console.log("PASS: startup update prompt, guest discovery, account shortcuts, home sign-in, streaming chat, image routing and logout");
+  console.log("PASS: startup update prompt, guest discovery, account shortcuts, home sign-in, model limits, streaming chat, image routing and logout");
 } catch (error) {
   console.error("Fixture requests", requests, faults);
   if (ws?.readyState === WebSocket.OPEN) console.error(await screen().catch(() => ""));

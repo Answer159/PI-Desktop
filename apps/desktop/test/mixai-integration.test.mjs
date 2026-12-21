@@ -223,6 +223,49 @@ test("login proves identity and projects chat models with one reusable token", a
   assert.notEqual(restarted.providers()[0].id, provider.id);
 });
 
+test("MixAI limits survive refresh, preview and chat resolution only for the selected account and model", async () => {
+  const f = fixture();
+  const service = f.integration();
+  await login(service);
+  const [provider] = service.providers();
+  const target = { providerId: provider.id, modelId: "fixture-chat" };
+  await service.setModelLimits({ ...target, contextWindow: 1_000_000 });
+  await service.refresh(true);
+  const [binding] = service.providers()[0].models;
+  assert.equal(binding.contextWindow, 1_000_000);
+  assert.equal(binding.contextWindowSource, "user");
+  assert.equal(binding.maxTokensSource, "catalog");
+  assert.equal(service.modelChoices(provider.id)[0].contextWindow, 1_000_000);
+  await service.setModelLimits({ ...target, contextWindow: 312_345, maxTokens: 128_000 });
+  const restarted = f.integration();
+  await restarted.status();
+  assert.equal(restarted.providers()[0].models[0].contextWindow, 312_345);
+  const chat = await restarted.resolveChat(provider.id, target.modelId);
+  assert.equal(chat.provider.models[0].contextWindow, 312_345);
+  assert.equal(chat.provider.models[0].maxTokens, 128_000);
+  assert.equal(chat.provider.models[0].maxTokensSource, "user");
+  for (const input of [{ contextWindow: -1 }, { maxTokens: 0 }, { contextWindow: 1.2 },
+    { modelId: "unknown" }, { providerId: "unknown" }]) {
+    await assert.rejects(restarted.setModelLimits({ ...target, ...input }));
+  }
+  assert.equal(restarted.providers()[0].models[0].maxTokens, 128_000);
+  await restarted.logout();
+  f.setUser(2);
+  await login(restarted, 2);
+  assert.deepEqual(restarted.providers()[0].models, provider.models);
+  await assert.rejects(restarted.setModelLimits(target));
+  await restarted.logout();
+  f.setUser(1);
+  await login(restarted);
+  assert.equal(restarted.providers()[0].models[0].contextWindow, 312_345);
+  await restarted.setModelLimits(target);
+  assert.deepEqual(restarted.providers()[0].models, provider.models);
+  f.secrets.set("mixai:model-limits:v1:1", "broken");
+  const recovered = f.integration();
+  assert.equal((await recovered.refresh(true)).sync, "ready");
+  assert.deepEqual(recovered.providers()[0].models, provider.models);
+});
+
 test("2FA challenge is opaque and expired sessions remove the model catalog", async () => {
   const f = fixture();
   f.requireChallenge();

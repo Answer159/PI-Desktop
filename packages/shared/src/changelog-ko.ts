@@ -2,6 +2,22 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.24.21",
+    date: "2026-12-21",
+    highlights: [
+      "설정 → 모델에서 동기화된 MixAI 모델별로 컨텍스트 창과 최대 출력을 지정할 수 있습니다.",
+      "프리셋을 선택하거나 토큰 수를 직접 입력하세요. 기기에 저장한 설정은 동기화하거나 다시 시작해도 유지됩니다.",
+    ],
+  },
+  {
+    version: "0.24.20",
+    date: "2026-12-20",
+    highlights: [
+      "Codex에서 권한 요청을 자동으로 검토할 수 있습니다. 실행 중에 메시지를 보내 작업 방향을 바꿀 수 있습니다.",
+      "Windows 작업 표시줄에 기본 아이콘이 표시되는 문제를 수정했습니다.",
+    ],
+  },
+  {
     version: "0.24.19",
     date: "2026-12-20",
     highlights: [

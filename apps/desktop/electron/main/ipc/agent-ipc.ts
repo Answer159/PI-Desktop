@@ -165,6 +165,28 @@ export function registerAgentIpc({
         errorCode: ErrorCodes.TURN_NOT_FOUND,
       });
     }
+    const chat = externalTurn(req.sessionId);
+    if (chat) {
+      if (!chat.steer || chat.turnId !== req.expectedTurnId || voiceOrigin || req.content.length > 64000 ||
+          (req.attachments !== undefined && (!Array.isArray(req.attachments) || req.attachments.length > 32))) {
+        throw Object.assign(new Error("Invalid external steering request"), { errorCode: ErrorCodes.INVALID_ARGUMENT });
+      }
+      const prepared = await preparePromptAttachments(
+        dataDir, req.sessionId, chat.project, req.attachments ?? [], true, req.content,
+      );
+      const session = await host.call<{ session?: { messages?: UiMessage[] } }>("session.get", {
+        id: req.sessionId, messageLimit: 1,
+      });
+      if (chat !== externalTurn(req.sessionId) || !isTurnDispatchable(req.sessionId, req.expectedTurnId)) {
+        throw Object.assign(new Error("The target turn has ended"), { errorCode: ErrorCodes.TURN_NOT_FOUND });
+      }
+      await chat.steer({
+        id: durableUserMessageId(req.messageId, session.session?.messages ?? []),
+        role: "user", content: req.content, createdAt: new Date().toISOString(), status: "complete",
+        ...(prepared.length ? { attachments: prepared.map(item => item.message) } : {}),
+      }, appendPromptFallbackPaths(req.content, prepared), externalImages(prepared));
+      return { accepted: true, turnId: chat.turnId };
+    }
     const context = await sidecar.call<{ projectPath?: string; remoteWorkspace?: unknown; supportsVision: boolean }>(
       "agent.steeringContext", { sessionId: req.sessionId, expectedTurnId: req.expectedTurnId },
     );
@@ -342,16 +364,7 @@ export function registerAgentIpc({
       const prepared = await preparePromptAttachments(
         dataDir, req.sessionId, session.projectPath || undefined, req.attachments ?? [], true, req.content,
       );
-      const images = prepared.flatMap(({ inlineData, message }) => {
-        if (!inlineData) return [];
-        if (!message.mimeType || !["image/png", "image/jpeg", "image/webp", "image/gif"].includes(message.mimeType)) {
-          throw new Error("Use a PNG, JPEG, WebP or GIF image");
-        }
-        return [{ mimeType: message.mimeType, data: inlineData }];
-      });
-      if (images.reduce((total, image) => total + image.data.length, 0) > 32 * 1024 * 1024) {
-        throw new Error("Too many images in one message");
-      }
+      const images = externalImages(prepared);
       // A cached PI runtime would otherwise resume without the external messages.
       await sidecar.call("agent.disposeSession", { sessionId: req.sessionId });
       const turn = await owner.call<{ turnId: string; permissionCeiling?: unknown }>("session.beginTurn", {
@@ -1174,4 +1187,18 @@ export function registerAgentIpc({
     return result;
   });
 
+}
+
+function externalImages(prepared: PreparedPromptAttachment[]) {
+  const images = prepared.flatMap(({ inlineData, message }) => {
+    if (!inlineData) return [];
+    if (!message.mimeType || !["image/png", "image/jpeg", "image/webp", "image/gif"].includes(message.mimeType)) {
+      throw new Error("Use a PNG, JPEG, WebP or GIF image");
+    }
+    return [{ mimeType: message.mimeType, data: inlineData }];
+  });
+  if (images.reduce((total, image) => total + image.data.length, 0) > 32 * 1024 * 1024) {
+    throw new Error("Too many images in one message");
+  }
+  return images;
 }

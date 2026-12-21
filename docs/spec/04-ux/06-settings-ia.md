@@ -589,6 +589,12 @@ a usage tab.
   OS credential stores or Vertex AI identities are imported.
 - When the ChatGPT callback port is occupied and the Codex provider is
   available, the dialog offers Codex sign-in with a device-code option.
+- Settings → Models shows a MixAI limits card when synced chat models exist.
+  Select a service and model, then edit context and output independently using
+  the same numeric inputs and presets as the provider editor. Save pins edited
+  values on this device for that account, service and model across refreshes
+  and restarts. Restore defaults releases both overrides. Credentials and the
+  list of available models remain under the control of the account.
 - During a transient MixAI catalog failure keep the current account's last
   successful groups visible in memory with a stale indication. Recheck
   authorization and model availability before dispatch. Expiry, explicit

@@ -1,5 +1,5 @@
 import {
-  ErrorCodes, IAGENT_ORIGIN, type IagentImageSelection, type IagentLoginResult, type IagentStatus, type IagentUpdate,
+  ErrorCodes, IAGENT_ORIGIN, type IagentImageSelection, type MixaiModelLimits, type IagentLoginResult, type IagentStatus, type IagentUpdate,
 } from "@pi-desktop/shared";
 import { modelInfoFromModelsDev, type ModelsDevCatalog } from "../models-dev-catalog.ts";
 import { IagentAccount, type IagentHostCall, type IagentSession } from "./account.ts";
@@ -302,5 +302,6 @@ export type MediaRoute = {
 type LegacyIntegration = ReturnType<typeof createIagentIntegration>;
 export type IagentIntegration = Omit<LegacyIntegration, "imageEndpoint"> & {
   imageEndpoint: LegacyIntegration["imageEndpoint"] | ((edit: boolean, choice?: IagentImageSelection | null) => Promise<MediaRoute | undefined>);
+  setModelLimits?: (input: MixaiModelLimits) => Promise<void>;
   resolveMedia?: (providerId: string | undefined, kind: "image" | "video") => Promise<MediaRoute | undefined>;
 };

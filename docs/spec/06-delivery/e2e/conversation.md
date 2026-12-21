@@ -1,5 +1,15 @@
 # E2E Scenarios: Conversation and Sessions
 
+## E2E-CODEX-images-and-approvals
+
+Select Codex in a local Agent session. With **Approve for me**, verify that a
+sandbox escalation enters native review and that a manual-only fallback does
+not open a PI approval card. With **Full auto**, run a command and delegate a
+task without a card. **Ask** still prompts and **Read only** disallows changes.
+Replay a completed generation, reopen the session and verify the same image
+can be previewed and downloaded once. Check that failed results show an error
+and that foreign threads and paths never supply previews.
+
 ## E2E-SUBAGENT-composer-presence
 
 Start delegates in a local session with the default **In transcript** style.

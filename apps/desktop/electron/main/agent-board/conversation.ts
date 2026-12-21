@@ -183,11 +183,31 @@ export async function startExternalChat(turn: Turn, execute: (input: Run) => Pro
     let reason: "completed" | "aborted" | "error" = "error";
     try {
       let answer = "";
+      let hasImage = false;
       try {
         await execute({
           engine: agent, controller, project, dataDir, editable: false, prompt,
           model: turn.options?.model, images: turn.images,
-          autoReview: agent === "codex" && context.access === "accept-edits",
+          access: context.access,
+          onImage: agent !== "codex" ? undefined : async (thread, item) => {
+            if (!turn.current() || controller.signal.aborted) return;
+            const { importCodexImage } = await import("./codex-images.ts");
+            const result = await importCodexImage(thread, item, [host, dataDir, sessionId], controller.signal);
+            if (!turn.current() || controller.signal.aborted) return;
+            const toolCallId = randomUUID();
+            const toolName = "GenerateImages";
+            const toolResult = { kind: "generated-images", results: [result] };
+            const isError = result.status !== "succeeded";
+            const createdAt = new Date().toISOString();
+            await append({
+              id: toolCallId, turnId, role: "tool", toolCallId, toolName, toolResult, isError,
+              content: JSON.stringify(toolResult), createdAt, toolCompletedAt: createdAt,
+              toolStatus: isError ? "error" : "success", status: "complete",
+            });
+            emit({ type: "tool_start", toolCallId, toolName, args: {} });
+            emit({ type: "tool_end", toolCallId, result: toolResult, isError });
+            if (!isError) hasImage = true;
+          },
           onSteer: agent !== "codex" ? undefined : send => {
             chat.steer = async (message, content, images) => {
               if (!turn.current() || controller.signal.aborted || saving) throw new Error("Steering unavailable");
@@ -216,6 +236,7 @@ export async function startExternalChat(turn: Turn, execute: (input: Run) => Pro
             emit({ type: "message_update", message: { ...assistant, content: answer } });
           },
         });
+        if (!answer && hasImage) answer = "**" + memberNames[agent] + "**";
       } catch {
         if (!controller.signal.aborted) answer = "";
       }

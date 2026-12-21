@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
 import { spawn } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { repositoryRoot, resolveElectronBinary } from "../../../scripts/e2e/boot.mjs";
 import { PassThrough } from "node:stream";
 import test from "node:test";
@@ -237,7 +237,7 @@ test("the phone or caller ceiling only narrows stored chat permissions", () => {
 test("assisted edits, automatic commands and delegation honor the active turn", async t => {
   const project = await mkdtemp(join(tmpdir(), "pi-access-"));
   t.after(() => rm(project, { recursive: true, force: true }));
-  for (const [agent, access] of [["claude", "accept-edits"], ["codex", "auto"]]) {
+  for (const [agent, access] of [["claude", "accept-edits"], ["codex", "accept-edits"], ["codex", "auto"]]) {
     const done = Promise.withResolvers();
     const cards = [], outcomes = [];
     let children = 0;
@@ -266,7 +266,7 @@ test("assisted edits, automatic commands and delegation honor the active turn", 
     assert.equal(await done.promise, "completed");
     assert.deepEqual(outcomes, access === "auto" ? ["allow", "allow", "deny", true] : ["allow", "deny", "deny", false]);
     assert.equal(children, access === "auto" ? 1 : 0);
-    assert.equal(cards.length, access === "auto" ? 0 : 4);
+    assert.equal(cards.length, agent === "codex" ? 0 : 4);
   }
 });
 
@@ -330,6 +330,78 @@ test("external approvals are bound to one active turn, single use, time limited 
   assert.equal(events.at(-1).type, "tool_end");
 });
 
+test("Codex images reach the live and saved transcript without exposing raw data or foreign files", async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), "pi-codex-images-"));
+  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9mQAAAAASUVORK5CYII=";
+  const home = process.env.CODEX_HOME;
+  process.env.CODEX_HOME = dataDir;
+  t.after(() => {
+    if (home === undefined) delete process.env.CODEX_HOME;
+    else process.env.CODEX_HOME = home;
+  });
+  const root = join(dataDir, "generated_images", "thread");
+  await mkdir(root, { recursive: true });
+  const savedPath = join(root, "ig_2.png");
+  await writeFile(savedPath, Buffer.from(png, "base64"));
+  const outside = join(dataDir, "outside.png");
+  await writeFile(outside, Buffer.from(png, "base64"));
+  const child = Object.assign(new EventEmitter(), {
+    stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
+    exitCode: null, kill() { this.killed = true; },
+  });
+  const reply = value => child.stdout.write(JSON.stringify(value) + "\n");
+  const messages = [], events = [], approvals = [], done = Promise.withResolvers();
+  const image = { id: "pic", type: "imageGeneration", status: "completed", result: png };
+  const params = { threadId: "thread", turnId: "native", item: image };
+  child.stdin.on("data", data => {
+    const { id, method, params: request } = JSON.parse(data);
+    if (id === 77) approvals.push(JSON.parse(data).result?.decision);
+    if (method === "thread/images/read") {
+      assert.deepEqual(request, { threadId: "thread", turnId: "native", itemId: "ref", index: 0 });
+      reply({ id, result: { result: png } });
+    }
+    if (id === 1) reply({ id, result: {} });
+    if (id === 2) reply({ id, result: { thread: { id: "thread" } } });
+    if (id !== 3) return;
+    reply({ id, result: { turn: { id: "native" } } });
+    for (const patch of [{ turnId: "old" }, { threadId: "other" }, {}, {},
+      { item: { ...image, id: "ref", result: undefined, fileId: "file-1" } },
+      { item: { ...image, id: "outside", result: "", savedPath: outside } },
+      { item: { ...image, id: "bad", result: "ZmFrZQ==", savedPath: outside } },
+      { item: { ...image, id: "blocked", status: "failed" } }]) {
+      reply({ method: "item/completed", params: { ...params, ...patch } });
+    }
+    reply({ method: "turn/completed", params: { threadId: "thread",
+      turn: { id: "native", status: "completed", items: [image, { ...image, id: "disk", result: "", savedPath }] } } });
+    reply({ id: 77, method: "item/commandExecution/requestApproval",
+      params: { threadId: "thread", turnId: "native", itemId: "late", command: "echo late" } });
+  });
+  await startExternalChat({
+    sessionId: "s", turnId: "turn", dataDir, agent: "codex", project: dataDir, history: [], options: { access: "auto" },
+    user: { id: "u", role: "user", content: "draw" }, current: () => true,
+    host: { async call(method, { message }) {
+      if (method === "session.getScratchPath") return { path: join(dataDir, "scratch", "s") };
+      messages.push(message);
+    } },
+    emit: ({ event }) => events.push(event), finish: (_, reason) => done.resolve(reason),
+  }, run => codexTurn(run, child));
+  assert.equal(await done.promise, "completed");
+  assert.ok(!approvals.includes("accept"), "No command may run while draining image reads");
+  const tools = messages.filter(m => m.toolName === "GenerateImages");
+  const results = tools.flatMap(m => m.toolResult.results);
+  assert.equal(results.filter(r => r.status === "succeeded").length, 3);
+  assert.equal(results.filter(r => r.status === "failed").length, 3);
+  assert.equal(new Set(results.filter(r => r.path).map(r => r.path)).size, 3);
+  assert.equal(results[0].mimeType, "image/png");
+  assert.equal(dirname(results[0].path), join(dataDir, "scratch", "s"));
+  assert.equal((await readFile(results[0].path)).toString("base64"), png);
+  assert.deepEqual(events.filter(e => e.type === "tool_end").map(e => e.result), tools.map(m => m.toolResult));
+  assert.equal(events.find(e => e.type === "tool_start").toolName, "GenerateImages");
+  assert.equal(JSON.stringify([events, messages]).includes(png), false);
+  assert.equal(JSON.stringify([events, messages]).includes(JSON.stringify(outside)), false);
+});
+
 test("Codex assisted chat steers only the current turn and records acknowledged input", async t => {
   t.after(() => externalTurn("steer")?.controller.abort());
   const child = Object.assign(new EventEmitter(), {
@@ -361,6 +433,7 @@ test("Codex assisted chat steers only the current turn and records acknowledged 
   }, run => codexTurn(run, child));
   const params = await ready.promise;
   assert.equal(params.approvalsReviewer, "auto_review");
+  assert.equal(params.approvalPolicy, "on-request");
   assert.equal(params.sandbox, "read-only");
   await new Promise(resolve => setImmediate(resolve));
   const chat = externalTurn("steer");
@@ -524,6 +597,7 @@ test("operator filters PI work, opens a session and starts and stops an independ
     import { boardEn } from "./src/locales/board";
     import AgentBoard from "./src/features/agent-board/AgentBoard";
     import { useComposerAutocomplete } from "./src/hooks/use-composer-autocomplete";
+    import { GeneratedImages } from "./src/features/chat/transcript/GeneratedImages";
     import { AssistantThreads } from "./src/features/agent-board/AssistantThreads";
     import { SessionAgents, useAssistantHints } from "./src/features/agent-board/AgentControls";
     import { savedAgent } from "./src/features/agent-board/preference";
@@ -534,6 +608,8 @@ test("operator filters PI work, opens a session and starts and stops an independ
     await i18n.use(initReactI18next).init({ lng:"en", resources:{en:{board:boardEn}} });
     let tasks = [], selected, closed = false;
     window.piDesktop = { platform:"win32", invoke: async (channel, action) => {
+      if(channel === "pi-desktop/fs/readImageDataUrl" && action.sessionId === "chat" && action.ref === "generated.png")
+        return {ok:true,data:{kind:"image",dataUrl:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9mQAAAAASUVORK5CYII="}};
       if(channel === "pi-desktop/agent-setup") {
         if(action.kind==="detect" && !window.retried) {
           window.retried=true;
@@ -633,6 +709,10 @@ test("operator filters PI work, opens a session and starts and stops an independ
       await until(()=>button("Dismiss"));
       button("Review UI").click();
       await until(()=>closed);
+      root.render(<GeneratedImages message={{toolName:"GenerateImages", toolResult:{kind:"generated-images",
+        results:[{status:"succeeded",path:"generated.png",mimeType:"image/png"}]}}}/>);
+      await until(()=>q(".generated-image-preview img")?.naturalWidth === 1);
+      if(!q(".generated-image-actions a[download]")) throw Error("Missing generated image download");
       return selected;
     };
   `;

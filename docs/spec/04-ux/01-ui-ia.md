@@ -57,8 +57,11 @@ destination, chat as the home surface, tools and permissions inline.
   forwards bounded visible history. Desktop keeps per-assistant model choices.
   Local Agent chats share one persisted access mode across PI, Codex and Claude Code.
   Read only blocks writes and delegation. Ask prompts for changes. Approve for me
-  uses native automatic review for Codex while keeping the sandbox and manual
-  delegation approval. Other assistants ask about sensitive edits and commands.
+  uses on-request native automatic review for Codex inside the sandbox. PI never
+  re-prompts for manual-only requests or delegation in that mode. Unsupported
+  actions are declined. Other assistants ask about sensitive edits, commands
+  and delegation. Completed Codex images appear in the standard image viewer
+  with a download action and are stored under session scratch.
   During a Codex chat, Send, Enter and Alt+Enter steer the active turn. Rejected
   input stays in the composer. Full auto permits edits, commands and delegation in
   trusted projects without interactive approval. Existing OS and tool limits apply.

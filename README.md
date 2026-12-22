@@ -57,6 +57,15 @@ Local-first · Model-agnostic · Plugin-powered · macOS / Windows / Linux
 
 </div>
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/public/readme/model-settings.png" alt="Model and API service settings" width="32%" />
+  <img src="docs/public/readme/agent-workspace.png" alt="PI-Desktop agent workspace" width="32%" />
+  <img src="docs/public/readme/remote-computer.png" alt="Remote computer workspace" width="32%" />
+</p>
+
+---
 > **Current release line: 0.24.x.**
 
 ---

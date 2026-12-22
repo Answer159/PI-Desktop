@@ -217,6 +217,9 @@ identify the platform validation still needed.
 
 | Acceptance | Scenarios |
 |---|---|
+| C / E — Board selection and scoped delegation | E2E-277 |
+| D / F — Local color settings and reset | E2E-278 |
+| A / D — Windows notification and taskbar identity | E2E-279 |
 | C / E / Security / Quality — Gemini work setup | E2E-LIVE-VOICE-gemini-work-schema |
 | C / Quality — Continue after malformed tool output | E2E-RUNTIME-malformed-tool-call-continue-recovery |
 | B / Security / Quality — Optional provider client certificate requests | E2E-PROVIDER-optional-client-certificate |

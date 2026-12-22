@@ -117,6 +117,7 @@ export function ThemeRow({
     setActiveId(visibleIds[next] ?? "system");
   };
 
+  if (!pluginThemes.length && !selectedId.startsWith("plugin:")) return null;
   return (
     <SettingsRow
       title={t("settings.theme")}

@@ -1,3 +1,4 @@
+import { forgetDelegations } from "./approvals.ts";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -94,6 +95,7 @@ export function createChildSessions(dataDir: string, services: Services) {
       return entry && entry.project === path ? entry.root : undefined;
     },
     remove(id: string) {
+      forgetDelegations(id);
       const next = new Map(links);
       next.delete(id);
       for (const [child, link] of next) if (link.parentId === id) next.delete(child);

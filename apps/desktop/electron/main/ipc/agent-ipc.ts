@@ -134,7 +134,7 @@ export function registerAgentIpc({
   // runtime (issue #2289).
   const compactingSessions = new Set<string>();
   // Only interactive local PI turns may ask another provider for help.
-  const helperAccess = new Map<string, ExternalOptions["access"]>();
+  const helperAccess = new Map<string, { access: ExternalOptions["access"]; rememberDelegation: boolean }>();
   const helperTurns = new Map<string, string>();
   let host: HostProcess | null = null;
   let sidecar: AgentSidecar | null = null;
@@ -360,7 +360,7 @@ export function registerAgentIpc({
         throw new Error("Agent unavailable for this chat");
       }
       const owner = host;
-      const project = await chatWorkspace(owner, req.sessionId, session, dataDir);
+      const project = await chatWorkspace(owner, req.sessionId, session, dataDir, "external");
       const prepared = await preparePromptAttachments(
         dataDir, req.sessionId, session.projectPath || undefined, req.attachments ?? [], true, req.content,
       );
@@ -384,7 +384,7 @@ export function registerAgentIpc({
           options: { model: req.externalOptions?.model, access: req.externalOptions?.access === "read-only" ? "read-only" : access }, images, promptText: appendPromptFallbackPaths(req.content, prepared),
           emit: emitAgentEvent, finish: finishTurn,
           settled: (id, decision) => getAgentHostBridge()?.settleApproval(id, { decision }),
-          runChild: child ? undefined : childSessions.run,
+          runChild: child ? undefined : childSessions.run, rememberDelegation: permissionCeiling === undefined,
           current: () => getHost() === owner && activeTurns.get(req.sessionId) === turnId,
           user: { id: durableUserMessageId(req.messageId, history), role: "user", turnId,
             ...(prepared.length ? { attachments: prepared.map(item => item.message) } : {}),
@@ -775,11 +775,11 @@ export function registerAgentIpc({
       if (helpers.length) {
         for (const [id, turn] of helperTurns) if (activeTurns.get(id) !== turn) { helperTurns.delete(id); helperAccess.delete(id); }
         helperTurns.set(req.sessionId, durableTurnId);
-        helperAccess.set(req.sessionId, access);
+        helperAccess.set(req.sessionId, { access, rememberDelegation: permissionCeiling === undefined });
         const owner = host;
         const runtime = sidecar;
         runtime.setLocalTool("delegate_task", piDelegationHandler({
-          host: owner, dataDir, helperTurns, access: id => helperAccess.get(id), emit: emitAgentEvent, runChild: childSessions.run,
+          host: owner, dataDir, helperTurns, policy: id => helperAccess.get(id), emit: emitAgentEvent, runChild: childSessions.run,
           current: (id, turn) => getHost() === owner && getSidecar() === runtime &&
             activeTurns.get(id) === turn && isTurnDispatchable(id, turn),
           settled: (id, decision) => getAgentHostBridge()?.settleApproval(id, { decision }),

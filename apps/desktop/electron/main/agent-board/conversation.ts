@@ -1,6 +1,6 @@
 import { chatAccess, requestApproval } from "./approvals.ts";
 import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { z } from "zod";
 import { memberNames, type ChatAgent, type AgentEventEnvelope, type ExternalAgent, type UiMessage } from "@pi-desktop/shared";
@@ -33,7 +33,7 @@ export function availableAgents(dataDir: string): ExternalAgent[] {
 export function delegateTool(targets: ChatAgent[]) {
   return {
     name: "delegate_task",
-    description: "Start independent interactive child sessions in parallel when useful. Each can edit files and run commands with approval. Assign disjoint files in the shared project. " +
+    description: "Start independent interactive child sessions in parallel when useful. Each can edit files and run commands with approval. Finish writing files before asking for review. Pass workspace-relative paths and assign disjoint files in the shared project. " +
       "An @name in the CURRENT user message asks for help this turn only. Never repeat old requests. " +
       "Available: " + targets.map(id => "@" + id).join(", ") + ". Ask each at most once per batch. " +
       "Helpers receive only the approved task, not chat history. Never include secrets. " +
@@ -50,7 +50,7 @@ export function delegateTool(targets: ChatAgent[]) {
 }
 
 type Delegation = Omit<Parameters<typeof requestApproval>[0], "engine"> & {
-  agent: ChatAgent; targets: ChatAgent[]; runChild: RunChild;
+  agent: ChatAgent; targets: ChatAgent[]; runChild: RunChild; rememberDelegation?: boolean;
 };
 
 export async function delegateTasks(ctx: Delegation, input: unknown) {
@@ -66,7 +66,9 @@ export async function delegateTasks(ctx: Delegation, input: unknown) {
     return "Invalid helper selection.";
   }
   const description = jobs.map(job => memberNames[job.agent] + "\n" + job.task).join("\n\n");
-  const approved = await requestApproval({ ...ctx, engine: ctx.agent }, { kind: "delegate", description });
+  const approved = await requestApproval({ ...ctx, engine: ctx.agent }, {
+    kind: "delegate", description, helpers: ctx.rememberDelegation ? jobs.map(job => job.agent) : undefined,
+  });
   if (!approved || ctx.signal.aborted || !ctx.current()) return "Delegation denied. Do not retry.";
   const controller = new AbortController();
   const cancel = () => controller.abort();
@@ -90,7 +92,7 @@ export async function delegateTasks(ctx: Delegation, input: unknown) {
 
 export async function chatWorkspace(host: HostProcess, sessionId: string, session: {
   worktree?: unknown; projectPath?: string;
-}, dataDir: string) {
+}, dataDir: string, source: "pi" | "external" = "pi") {
   if (session.worktree) {
     const location = await host.call<{ path?: string }>("worktree.location", { sessionId });
     if (!location.path || !isAbsolute(location.path)) throw new Error("Isolated workspace unavailable");
@@ -98,7 +100,12 @@ export async function chatWorkspace(host: HostProcess, sessionId: string, sessio
   }
   if (session.projectPath && isAbsolute(session.projectPath)) return session.projectPath;
   if (!/^[a-zA-Z0-9_-]+$/.test(sessionId)) throw new Error("Invalid chat workspace");
-  const path = join(dataDir, "agent-workspaces", sessionId);
+  // Existing standalone external chats keep their files. PI always delegates
+  // from the host's tool root, even if an older external chat also exists.
+  const legacy = join(dataDir, "agent-workspaces", sessionId);
+  if (source === "external" && existsSync(legacy)) return legacy;
+  const { path } = await host.call<{ path?: string }>("session.getScratchPath", { sessionId });
+  if (!path || !isAbsolute(path)) throw new Error("Temporary workspace unavailable");
   mkdirSync(path, { recursive: true, mode: 0o700 });
   return path;
 }
@@ -114,12 +121,13 @@ type Turn = {
   current: () => boolean;
   settled: (id: string, decision: "allow-once" | "deny") => void;
   runChild?: RunChild;
+  rememberDelegation?: boolean;
 };
 
 export function piDelegationHandler(ctx: {
   host: HostProcess; dataDir: string; runChild: RunChild; helperTurns: ReadonlyMap<string, string>;
   emit: Turn["emit"]; settled: Turn["settled"];
-  access?(sessionId: string): import("@pi-desktop/shared").ExternalOptions["access"] | undefined;
+  policy(sessionId: string): Pick<Delegation, "access" | "rememberDelegation"> | undefined;
   current(sessionId: string, turnId: string): boolean;
 }): LocalToolHandler {
   return async ({ args, sessionId, turnId, signal }) => {
@@ -132,8 +140,10 @@ export function piDelegationHandler(ctx: {
       return { ok: false, isError: true, content: "Delegation unavailable" };
     }
     const project = await chatWorkspace(ctx.host, sessionId, session, ctx.dataDir);
+    const policy = ctx.policy(sessionId);
     const content = await delegateTasks({
-      agent: "pi", access: chatAccess(ctx.access?.(sessionId)), targets: availableAgents(ctx.dataDir), runChild: ctx.runChild, project, signal, sessionId, current,
+      agent: "pi", access: chatAccess(policy?.access), rememberDelegation: policy?.rememberDelegation,
+      targets: availableAgents(ctx.dataDir), runChild: ctx.runChild, project, signal, sessionId, current,
       settled: ctx.settled,
       emit: event => { if (current()) ctx.emit({ sessionId, turnId, ts: Date.now(), event }); },
     }, args);
@@ -226,7 +236,7 @@ export async function startExternalChat(turn: Turn, execute: (input: Run) => Pro
           ask: readOnly ? undefined : action => requestApproval(context, action),
           delegate: runChild ? {
             ...delegateTool(targets),
-            execute: input => delegateTasks({ ...context, agent, targets, runChild }, input),
+            execute: input => delegateTasks({ ...context, agent, targets, runChild, rememberDelegation: turn.rememberDelegation }, input),
           } : undefined,
           publish(text) {
             if (!text.trim() || controller.signal.aborted || !turn.current()) return;

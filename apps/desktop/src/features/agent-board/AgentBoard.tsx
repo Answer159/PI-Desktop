@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BoardAction, BoardEngine, BoardTask } from "@pi-desktop/shared";
-import { Badge, Button, Checkbox, Input, OverlayBackdrop, Select, TooltipButton, portalOverlay } from "../../components/ui";
-import { IconActivity, IconClose } from "../../components/icons";
+import { Badge, Button, Checkbox, Input, OverlayBackdrop, TooltipButton, portalOverlay } from "../../components/ui";
+import { SettingsMenuSelect } from "../../components/settings/SettingsMenuSelect";
+import { IconActivity, IconBot, IconClose } from "../../components/icons";
 import { api } from "../../lib/api";
 import { useModalDialog } from "../../lib/use-modal-dialog";
 import { sessionAwaitsDecision } from "../../lib/host-safety-layer";
@@ -132,9 +133,12 @@ export default function AgentBoard({ onClose }: { onClose: () => void }) {
           event.preventDefault();
           if (prompt.trim() && !atLimit) void act({ kind: "start", engine, prompt, editable });
         }}>
-          <Select value={engine} aria-label={t("engine")} disabled={busy} onChange={e => setEngine(e.target.value as BoardEngine)}>
-            <option value="codex">Codex</option><option value="claude">Claude Code</option>
-          </Select>
+          <SettingsMenuSelect
+            value={engine} label={t("engine")} disabled={busy}
+            leading={<IconBot size={15} aria-hidden />}
+            options={Object.entries(engines).map(([id, label]) => ({ id, label }))}
+            onChange={id => { if (id === "codex" || id === "claude") setEngine(id); }}
+          />
           <Input placeholder={t("prompt")} aria-label={t("prompt")} maxLength={16000} value={prompt}
             disabled={busy} onChange={e => setPrompt(e.target.value)} />
           <Checkbox label={t("editable")} checked={editable} disabled={busy} onChange={e => setEditable(e.target.checked)} />

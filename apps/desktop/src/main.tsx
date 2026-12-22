@@ -5,6 +5,7 @@ import { initReactI18next } from "react-i18next";
 import { flattenCatalog } from "@pi-desktop/i18n/locale-info";
 import { en } from "@pi-desktop/i18n/locales/en";
 import { remoteEn, remoteZh } from "./locales/remote";
+import { appearanceEn, appearanceZh } from "./locales/appearance";
 import { boardEn, boardZh } from "./locales/board";
 import { lanEn, lanZh } from "./locales/lan";
 import { MAC_TRAFFIC_LIGHT_EDGE_DIP } from "@pi-desktop/shared";
@@ -84,13 +85,13 @@ async function startRenderer(): Promise<void> {
       en: {
         remote: remoteEn,
         lan: lanEn,
-        board: boardEn,
+        board: boardEn, appearance: appearanceEn,
         translation: flattenCatalog(
           en as unknown as Record<string, unknown>,
         ),
       },
-      "zh-CN": { remote: remoteZh, lan: lanZh, board: boardZh },
-      "zh-TW": { remote: remoteZh, lan: lanZh, board: boardZh },
+      "zh-CN": { remote: remoteZh, lan: lanZh, board: boardZh, appearance: appearanceZh },
+      "zh-TW": { remote: remoteZh, lan: lanZh, board: boardZh, appearance: appearanceZh },
     },
     interpolation: { escapeValue: false },
   });

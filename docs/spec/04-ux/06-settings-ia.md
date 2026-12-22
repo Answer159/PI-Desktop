@@ -142,8 +142,16 @@ changes what the agent does, and the machine-level cards this page used to
 carry — network, storage, power, close behavior — belong to **System** since
 D684.
 
-- **Interface** card:
-  - **Theme**: a searchable picker row (same anchored-menu pattern as
+- **Visual style** and **Interface** cards:
+  - **Color mode** previews System, Light and Dark. The selected mode still
+    writes `settings.theme`. The visual style card groups these previews with
+    palette presets, accent, background, foreground and the two font controls.
+    Local color overrides are device-specific and independent for dark and
+    light. They require six-digit hex colors and at least 4.5:1 contrast for
+    both foreground and accent against the background. Reset clears the
+    current override. A registered plugin theme suspends custom colors.
+    Language and translucency remain in Interface.
+  - **Theme** (when plugins supply themes or one is selected): a searchable picker row (same anchored-menu pattern as
     Language). The closed trigger sizes to the current label, capped by the
     settings control column, and shows the current name. The menu pins System,
     Light, and Dark at the top, then lists plugin themes after a divider with a

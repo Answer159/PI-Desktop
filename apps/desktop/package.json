@@ -247,7 +247,7 @@
         },
         {
           "from": "build/icon.ico",
-          "to": "app-icon.ico"
+          "to": "pi-desktop.ico"
         }
       ]
     },

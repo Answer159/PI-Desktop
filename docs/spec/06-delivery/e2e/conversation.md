@@ -2,6 +2,11 @@
 
 ## E2E-CODEX-images-and-approvals
 
+In a local Agent session, choose **Approve for me** and switch between PI,
+Claude Code and Codex. Verify the selected row describes the current assistant.
+With PI, edit a normal project file and then request a test via Bash. Only
+the command needs a prompt in a fresh session without grants.
+
 Select Codex in a local Agent session. With **Approve for me**, verify that a
 sandbox escalation enters native review and that a manual-only fallback does
 not open a PI approval card. With **Full auto**, run a command and delegate a
@@ -5143,3 +5148,17 @@ rejection of other senders, popups and off-origin navigation, and teardown
 on quit. The Electron tests use a local response for the MixAI route.
 For live acceptance, sign in, select an authorized second computer, open
 a project, send a message and confirm the reply in the same conversation.
+
+### E2E-277: Board selection and scoped delegation
+
+- **Preconditions**: Local PI chat in Ask mode with fixture assistants.
+- **Steps**: Choose Claude Code on the board and start a read-only task.
+  In a temporary chat have PI write a source file and ask Codex to review it.
+  Allow delegation for this session, repeat, then switch helper or directory.
+- **Expected**: The menu marks the selected engine. Codex reads the file in
+  the parent scratch directory. Only a repeated delegation to the same
+  assistant in scope skips the prompt. Commands and capped turns cannot reuse it.
+- **Specs linked**: `04-ux/01-ui-ia.md`
+- **Acceptance criterion**: C, E
+- **Milestone**: M6+
+- **Status**: Partially automated in `apps/desktop/test/agent-board.test.mjs`.

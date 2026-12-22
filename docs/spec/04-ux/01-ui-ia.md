@@ -37,6 +37,7 @@ destination, chat as the home surface, tools and permissions inline.
   market** (opens the Extensions page on its Market tab; activating it again
   while Extensions is active performs one Back step). **Remote computers** opens the account workspace.
   The desktop-only board groups PI sessions by pending decisions, active work and history.
+  The board uses the shared keyboard-accessible menu with a current selection marker.
   Each Codex or Claude task requires a local folder pick, starts read-only by default and ends
   on stop, completion, failure, timeout or application exit. Local cards survive restart without replay. The board neither forwards a
   PI credential to the external engine nor exposes those tasks over mobile control.
@@ -51,16 +52,24 @@ destination, chat as the home surface, tools and permissions inline.
   its regular chat and keeps follow-ups separate from the original result.
   Stop cancels only the delegated turns owned by the parent. Desktop, the
   LAN companion and the linked web client use the same session identities.
-  Approval prompts are single-use, bound to the turn, and expire after two minutes.
+  PI shares its actual tool root with helpers. An isolated worktree takes
+  precedence over the project. Temporary sessions use the host scratch path.
+  Old standalone external chats retain their existing private working folder.
+  External approval requests expire after two minutes and bind to one turn.
+  Only the desktop main frame can remember an approved delegation in memory
+  for the same session, project, delegator, access mode and named helpers.
+  Deleting the session or restarting the app clears the grant. A turn with
+  a caller ceiling cannot create or use one. Commands and edits stay single-use.
   Mobile controllers with the Auto grant can answer them and select an assistant
   independently through the model catalog. Switching to an external assistant
   forwards bounded visible history. Desktop keeps per-assistant model choices.
   Local Agent chats share one persisted access mode across PI, Codex and Claude Code.
   Read only blocks writes and delegation. Ask prompts for changes. Approve for me
-  uses on-request native automatic review for Codex inside the sandbox. PI never
-  re-prompts for manual-only requests or delegation in that mode. Unsupported
-  actions are declined. Other assistants ask about sensitive edits, commands
-  and delegation. Completed Codex images appear in the standard image viewer
+  shows a hint specific to the selected assistant. Codex uses native automatic
+  review inside the sandbox and declines manual-only requests and delegation
+  without asking again. PI approves ordinary Write and Edit operations but
+  still checks Bash (including test runs), external paths and delegation.
+  Claude Code asks about sensitive edits, commands and delegation. Completed Codex images appear in the standard image viewer
   with a download action and are stored under session scratch.
   During a Codex chat, Send, Enter and Alt+Enter steer the active turn. Rejected
   input stays in the composer. Full auto permits edits, commands and delegation in

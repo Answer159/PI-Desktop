@@ -1,7 +1,7 @@
 import { app, dialog } from "electron";
 import { join } from "node:path";
 import { TRUSTED_CHAT_AGENT } from "@pi-desktop/agent-host";
-import { resolveExternalPermission } from "./approvals";
+import { resolveLocalPermission } from "./approvals";
 import { createSetup } from "./setup";
 import { stopExternalChats } from "./conversation";
 import { listAgentModels } from "./models";
@@ -19,7 +19,7 @@ export function registerAgentBoard(
   registrar.handleWithEvent(IPC.invoke.agentApprove, async (event, resolution) => {
     registrar.assertMainWindowSender(event);
     if (event.senderFrame !== event.sender.mainFrame) throw new Error("Main frame required");
-    resolveExternalPermission(resolution.requestId, resolution.decision);
+    resolveLocalPermission(resolution.requestId, resolution.decision);
     return { ok: true };
   });
   registrar.handleWithEvent(IPC.invoke.agentSetup, async (event, action) => {

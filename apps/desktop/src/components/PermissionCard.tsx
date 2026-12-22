@@ -23,6 +23,7 @@ export function PermissionCard({
   const [resolving, setResolving] = useState(false);
   const external = permission.requestId.startsWith("external:");
 
+  const rememberDelegation = permission.requestId.startsWith("external:delegate:");
   const delegation = external && permission.toolName.endsWith(" · Delegate");
   const restoreComposerFocus = () => {
     window.requestAnimationFrame(() => {
@@ -91,6 +92,7 @@ export function PermissionCard({
         />
       </div>
       {external && <div className="permission-card-reason">{delegation ? t("board:shareTask") : t("board:approvalHint")}</div>}
+      {rememberDelegation && <div className="permission-card-reason">{t("board:rememberHint")}</div>}
       {permission.reason ? (
         <div className="permission-card-reason" style={external ?
           { whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: "32vh", overflow: "auto" } : undefined}>{permission.reason}</div>
@@ -115,12 +117,12 @@ export function PermissionCard({
         >
           {t("permission.deny")}
         </Button>
-        {!external && <Button
+        {(!external || rememberDelegation) && <Button
           variant="secondary"
           disabled={resolving}
           onClick={() => void resolve("allow-session")}
         >
-          {t("permission.allowSession")}
+          {delegation ? t("board:allowDelegation") : t("permission.allowSession")}
         </Button>}
         <Button
           variant="primary"

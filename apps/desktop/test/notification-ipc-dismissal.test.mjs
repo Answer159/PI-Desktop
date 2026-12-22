@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { EventEmitter } from "node:events";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -51,7 +52,8 @@ function loadNotificationIpc() {
   const module = { exports: {} };
   new Function("require", "exports", "module", outputText)(
     (id) => {
-      if (id === "electron") return { Notification: FakeNotification };
+      if (id === "electron") return { Notification: FakeNotification, app: { isPackaged: false, getAppPath: () => "desktop" } };
+      if (id === "node:path") return { join };
       if (id === "@pi-desktop/shared") return { IPC };
       if (id === "../notification-policy") {
         return { shouldShowNativeNotification: () => true };
@@ -107,6 +109,7 @@ function harness({ hostCall } = {}) {
 test("a board completion restores the window without navigating to a fictitious session", async () => {
   const h = harness();
   assert.deepEqual(await h.show({ id: "board-1", kind: "board", title: "Task finished" }), { shown: true });
+  if (process.platform === "win32") assert.match(FakeNotification.instances[0].options.icon, /icon.*png$/);
   FakeNotification.instances[0].emit("click");
   assert.deepEqual(h.events, []);
 });

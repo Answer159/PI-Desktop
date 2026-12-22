@@ -955,7 +955,15 @@ Electron Main registers `net.aiuo.pi-desktop` as the process AppUserModelID
 before readiness and before any window is created. The ID matches the NSIS
 package identity so notification attribution, notification settings, taskbar
 grouping, and installed shortcuts resolve to `PI-Desktop`, never the stock
-Electron host.
+Electron host. The installer registers the display name and PNG icon under
+this ID in the chosen install scope. Task and interactive banners include
+the PNG directly. Windows uses the dedicated PI ICO for taskbar relaunches.
+After installing the replacement shortcut, NSIS checks the installing user's
+Start menu and, on machine installs, the common Start menu. It only removes
+`Electron.lnk` or `PI-Desktop.lnk` with the exact PI AppUserModelID and a
+local fixed-drive `PI-Desktop.exe` target confirmed missing. A valid target,
+unreadable metadata or ambiguous filesystem error preserves the link. Other
+users' profiles and pinned shortcuts are outside this migration.
 
 Task native objects are retained by durable notification id, with at most one
 live object per id. Replayed `showNative` requests do not create a second

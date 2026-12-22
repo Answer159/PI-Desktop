@@ -99,7 +99,7 @@
 .chat-access-menu small {
   display: block;
   white-space: normal;
-  line-height: 1.45;
+  line-height: var(--leading-body);
   margin-top: 3px;
 }
 

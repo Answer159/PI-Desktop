@@ -67,7 +67,7 @@ function windowsIconPath(): string | undefined {
   const resourceRoot = app.isPackaged
     ? process.resourcesPath
     : join(app.getAppPath(), "build");
-  const iconPath = join(resourceRoot, app.isPackaged ? "app-icon.ico" : "icon.ico");
+  const iconPath = join(resourceRoot, app.isPackaged ? "pi-desktop.ico" : "icon.ico");
   return existsSync(iconPath) ? iconPath : undefined;
 }
 
@@ -293,7 +293,7 @@ export async function createWindow({
       // Windows groups taskbar buttons by relaunch identity, separate from WM_SETICON.
       window.setAppDetails({
         appId: APP_ID,
-        appIconPath: app.isPackaged ? process.execPath : icon,
+        appIconPath: icon,
         appIconIndex: 0,
         ...(app.isPackaged ? {
           relaunchCommand: `"${process.execPath}"`,

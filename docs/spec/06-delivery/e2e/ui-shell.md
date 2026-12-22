@@ -3793,3 +3793,15 @@ PowerShell-launched fixture; activation must not restore the native outline.
   `apps/desktop/test/app-store-sidebar.test.mjs` and
   `apps/desktop/test/project-create-dialog.test.mjs`; full UI scenario remains
   Draft and is run only when explicitly requested in a capable environment.
+
+### E2E-278: Local color settings and reset
+
+- **Preconditions**: Built-in light mode.
+- **Steps**: Select dark, choose Monokai, try an invisible accent, enter
+  a readable hex value, switch to light, reload in dark mode and reset.
+- **Expected**: Valid changes repaint immediately and persist by scheme.
+  Low contrast is rejected. Reset restores the original palette.
+- **Specs linked**: `04-ux/06-settings-ia.md`
+- **Acceptance criterion**: D, F
+- **Milestone**: M6+
+- **Status**: Automated in `apps/desktop/test/appearance-colors.test.mjs`.

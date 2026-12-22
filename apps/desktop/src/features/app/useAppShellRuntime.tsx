@@ -12,6 +12,7 @@ import {
 } from "@pi-desktop/shared";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { applyPalette, usePalettes } from "../settings/palette";
 import { installRendererApi } from "../../capture/renderer-api";
 import { StartupAnimation } from "../../components/StartupAnimation";
 import { StartupSplash } from "../../components/StartupSplash";
@@ -82,6 +83,7 @@ export function useAppShellRuntime() {
   const workPanelOpen = useAppStore((s) => s.workPanelOpen);
   const workPanelWidth = useAppStore((s) => s.workPanelWidth);
   const workPanelYieldedWidth = useAppStore((s) => s.workPanelYieldedWidth);
+  const colors = usePalettes(state => state.colors);
   const pluginThemes = useAppStore((s) => s.pluginThemes);
   const refreshPluginThemes = useAppStore((s) => s.refreshPluginThemes);
   const plugins = useAppStore((s) => s.plugins);
@@ -619,15 +621,12 @@ export function useAppShellRuntime() {
       const resolvedTheme =
         base === "system" ? (mq.matches ? "light" : "dark") : base;
       document.documentElement.dataset.theme = resolvedTheme;
-      // A contributed theme may name the native window background for this
-      // palette. Deriving it here (rather than remembering an applied value) is
-      // what restores the host default on a switch, a disable, or an uninstall:
-      // the plugin theme is gone from the catalog, so there is nothing left to
-      // pass and the host colour wins.
+      const palette = pluginTheme ? undefined : colors[resolvedTheme];
+      applyPalette(document.documentElement, palette);
       void api
         .setWindowBackgroundColor(
           resolvedTheme,
-          pluginTheme?.windowBackground?.[resolvedTheme],
+          pluginTheme?.windowBackground?.[resolvedTheme] ?? palette?.background,
           pluginTheme?.windowCornerRadius,
         )
         .catch(() => undefined);
@@ -637,7 +636,7 @@ export function useAppShellRuntime() {
     const onChange = () => apply();
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
-  }, [settings?.theme, pluginThemes]);
+  }, [settings?.theme, pluginThemes, colors]);
 
   // Global UI font: the Settings picker stores a CSS `font-family` stack in
   // `AppSettings.fontFamily`; absent means the built-in token stack.

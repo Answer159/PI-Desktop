@@ -18,7 +18,7 @@
 .agent-board header input { width: min(34vw, 240px); }
 .agent-board form { flex-wrap: wrap; }
 .agent-board form input:not([type="checkbox"]) { flex: 1 1 240px; min-width: 0; }
-.agent-board form select { width: auto; }
+.agent-board form .settings-menu-select-trigger { min-width: 132px; height: var(--ds-field-height); }
 .agent-board p, .agent-board small {
   color: var(--ds-text-secondary);
   font-size: var(--text-sm-plus);

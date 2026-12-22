@@ -1328,3 +1328,18 @@ Use synthetic Darwin x64/arm64 uname responses through production SSH bootstrap,
 - **Coverage:** `renderer-crash-loop.test.mjs`, `renderer-recovery.test.mjs`.
 - **Qualification:** Forced renderer crashes reproduce the reload loop, not the
   #2595 Windows trigger, whose cause is unconfirmed.
+
+### E2E-279: Windows notification and taskbar identity
+
+- **Preconditions**: Windows with notifications enabled and a previous release installed.
+- **Steps**: Seed a current-user Start menu `Electron.lnk` with PI's AppUserModelID
+  targeting a missing old PI executable. Upgrade twice. Repeat for both install
+  scopes, then with a live target and a different application's shortcut.
+  Launch, minimize the window, trigger an approval and click the banner.
+- **Expected**: Only the confirmed broken PI link is removed. The new PI entry
+  and unrelated links survive. The taskbar button shows the PI mark. The notification
+  identifies PI-Desktop with its icon and returns to the originating chat.
+- **Specs linked**: `03-runtime/01-ipc-protocol.md`
+- **Acceptance criterion**: A, D
+- **Milestone**: M6+
+- **Status**: Draft. The NSIS migration has a Windows fixture. Banner options have contract tests.

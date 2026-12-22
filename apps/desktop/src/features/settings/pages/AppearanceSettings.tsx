@@ -17,6 +17,7 @@ import { RadialMenuSettings } from "../../../components/settings/RadialMenuSetti
 import { SidebarModulesSettings } from "../../../components/settings/SidebarModulesSettings";
 import { StartupAnimationRows } from "../../../components/settings/StartupAnimationRows";
 import { ThemeRow } from "../../../components/settings/ThemeRow";
+import { ColorSettings } from "../ColorSettings";
 import { SettingsCard, SettingsRow } from "../primitives";
 
 export function AppearanceSettings({
@@ -31,11 +32,14 @@ export function AppearanceSettings({
   const { t } = useTranslation();
   return (
     <div className="settings-stack">
-      <SettingsCard title={t("settings.interface")}>
+      <SettingsCard title={t("appearance:style")}>
         <ThemeRow settings={settings} saveSettings={saveSettings} />
-        <LanguageRow settings={settings} saveSettings={saveSettings} />
+        <ColorSettings theme={settings.theme ?? "system"} saveSettings={saveSettings} />
         <FontFamilyRow settings={settings} saveSettings={saveSettings} />
         <FontSizeRow settings={settings} saveSettings={saveSettings} />
+      </SettingsCard>
+      <SettingsCard title={t("settings.interface")}>
+        <LanguageRow settings={settings} saveSettings={saveSettings} />
         {platform === "darwin" && (
           <MacosWindowTranslucencyRow settings={settings} saveSettings={saveSettings} />
         )}

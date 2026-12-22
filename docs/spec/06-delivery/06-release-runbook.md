@@ -40,6 +40,13 @@ renderer displays the MixAI mark through `BrandLogo` and its stylesheet.
 PNG, and the macOS ICNS from that artwork. It generates the transparent
 `build/tray-icon-mac.png` menu bar template from the symbolic mark.
 
+For the Windows shortcut migration test, set `MAKENSIS` to the builder's
+`makensis.exe` and `WINSHELL_PLUGIN_DIR` to its NSIS resources directory
+containing the x86 Unicode WinShell plugin. Run
+`node --test apps/desktop/test/windows-upgrade-shortcuts.test.mjs` and
+check that both tests run without skips. The fixture uses a temporary
+directory in place of the Start menu and never installs the application.
+
 ## 2. Prerequisites (release lane)
 
 1. Signed distribution requires a Developer ID Application certificate for

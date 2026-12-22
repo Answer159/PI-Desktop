@@ -4,16 +4,32 @@ import type { ExternalOptions } from "@pi-desktop/shared";
 import { randomUUID } from "node:crypto";
 import { memberNames, type AgentEventEnvelope, type ChatAgent, type ToolPermissionRequest } from "@pi-desktop/shared";
 
-export type ToolAction = { kind: "command" | "edit" | "delegate"; description: string; preview?: string; files?: string[]; destructive?: boolean };
+export type ToolAction = { kind: "command" | "edit" | "delegate"; description: string; preview?: string; files?: string[]; destructive?: boolean; helpers?: ChatAgent[] };
 export type Ask = (action: ToolAction) => Promise<boolean>;
+
+// Only the desktop main frame can remember a delegation. A grant never
+// authorizes commands, file operations or other assistants.
+const delegationGrants = new Map<string, Set<string>>();
+
+export function forgetDelegations(sessionId: string) {
+  delegationGrants.delete(sessionId);
+}
 
 const pending = new Map<string, {
   request: ToolPermissionRequest;
+  remember?: () => boolean;
   resolve(decision: "allow-once" | "deny"): boolean;
 }>();
 
 export function externalPermissions(sessionId: string) {
   return [...pending.values()].map(entry => entry.request).filter(request => request.sessionId === sessionId);
+}
+
+export function resolveLocalPermission(id: string, decision: unknown) {
+  if (decision !== "allow-session") return resolveExternalPermission(id, decision);
+  if (!pending.get(id)?.remember?.()) {
+    throw Object.assign(new Error("Session approval unavailable"), { errorCode: "NOT_FOUND" });
+  }
 }
 
 export function resolveExternalPermission(id: string, decision: unknown) {
@@ -74,7 +90,11 @@ export function requestApproval(context: {
     // Codex has already routed eligible actions through native review. Never re-prompt on fallback.
     if (assisted && context.engine === "codex") return Promise.resolve(false);
   }
-  const requestId = "external:" + randomUUID();
+  const keys = action.kind === "delegate" && action.helpers?.length
+    ? action.helpers.map(helper => JSON.stringify([context.project, context.engine, context.access ?? "ask", helper]))
+    : undefined;
+  if (keys?.every(key => delegationGrants.get(sessionId)?.has(key))) return Promise.resolve(true);
+  const requestId = (keys ? "external:delegate:" : "external:") + randomUUID();
   const toolCallId = randomUUID();
   const toolName = memberNames[context.engine] + " · " + ({ command: "Shell", edit: "Edit", delegate: "Delegate" })[action.kind];
   const reason = context.project + "\n" + action.description + (action.preview ? "\n" + action.preview.slice(0, 3000) +
@@ -96,7 +116,14 @@ export function requestApproval(context: {
       emit({ type: "tool_end", toolCallId, result: allowed ? "Approved" : "Denied", isError: !allowed });
       return valid;
     }
-    pending.set(requestId, { request, resolve: finish });
+    function remember() {
+      if (!keys || !finish("allow-once")) return false;
+      const grants = delegationGrants.get(sessionId) ?? new Set<string>();
+      for (const key of keys) grants.add(key);
+      delegationGrants.set(sessionId, grants);
+      return true;
+    }
+    pending.set(requestId, { request, resolve: finish, remember: keys ? remember : undefined });
     signal.addEventListener("abort", cancel, { once: true });
     try { emit({ type: "tool_permission_request", request }); } catch { cancel(); }
   });

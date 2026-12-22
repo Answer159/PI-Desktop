@@ -1,20 +1,20 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import type { PermissionMode, Mode } from "@pi-desktop/shared";
+import type { ChatAgent, PermissionMode, Mode } from "@pi-desktop/shared";
 import { AnchoredMenu } from "../../../components/settings/AnchoredMenu";
 import { TooltipButton } from "../../../components/ui";
 import { IconCheck, IconChevronDown } from "../../../components/icons";
 import { PERMISSION_MODE_I18N_KEYS } from "../../../lib/permission-mode-labels";
 
 /** Controlled permission UI shared by conversations and task drafts. */
-export function ComposerPermissionPicker({t, mode, composerPermissionMode, chatPermissions,
+export function ComposerPermissionPicker({t, mode, composerPermissionMode, chatAgent,
   permissionOpen, setPermissionOpen, controlsBlocked, onCloseOtherMenus, onSelect,
 }: {
   t: TFunction;
   mode: Mode;
   composerPermissionMode: Exclude<PermissionMode, "inherit">;
-  chatPermissions?: boolean;
+  chatAgent?: ChatAgent;
   permissionOpen: boolean;
   setPermissionOpen: Dispatch<SetStateAction<boolean>>;
   controlsBlocked: boolean;
@@ -23,7 +23,9 @@ export function ComposerPermissionPicker({t, mode, composerPermissionMode, chatP
 }) {
   const { t: board } = useTranslation("board");
   const titles = { ask: "ask", "read-only": "readOnly", "accept-edits": "assist", auto: "automatic" } as const;
-  const hints = { ask: "askHint", "read-only": "readHint", "accept-edits": "assistHint", auto: "automaticHint" } as const;
+  const chatPermissions = !!chatAgent;
+  const assistHint = chatAgent === "codex" ? "codexAssistHint" : chatAgent === "claude" ? "claudeAssistHint" : "piAssistHint";
+  const hints = { ask: "askHint", "read-only": "readHint", "accept-edits": assistHint, auto: "automaticHint" } as const;
   return (
         <AnchoredMenu
           className="composer-permission"
@@ -68,6 +70,9 @@ export function ComposerPermissionPicker({t, mode, composerPermissionMode, chatP
             </TooltipButton>
           )}
         >
+          {chatPermissions && <div className="px-3 py-2 text-xs text-text-secondary">
+            {board("childPermissions")}
+          </div>}
           {(chatPermissions ? ["ask", "read-only", "accept-edits", "auto"] as const : ["ask", "accept-edits", "auto"] as const).map((candidate) => (
             <button
               key={candidate}

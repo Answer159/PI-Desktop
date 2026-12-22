@@ -9,6 +9,29 @@ PI-Desktop is a local-first AI coding agent desktop client. The app keeps the
 workspace, host process, agent runtime, and provider configuration visible and
 inspectable while still making everyday coding work feel direct.
 
+## Desktop changes (unreleased)
+
+In Settings → Appearance, choose a light or dark mode or follow the system.
+Start from a color preset, then change the accent, background and foreground.
+Reset colors restores the current mode on this device. A plugin theme uses
+its own colors.
+
+To review a file that PI just wrote, ask PI to call @codex in the same chat.
+New helpers inherit the permission mode below the input box. Open the child
+chat to change its mode for follow-ups. Choose **Allow for session** on the
+delegation card to reuse that choice for the named helpers in this workspace
+until restart. Command and edit approvals remain separate. The Agent board
+menu starts independent tasks using a folder you choose.
+
+With PI, **Approve for me** covers ordinary file edits. Bash commands,
+including test runs, still require approval. Granting Bash for the session
+covers later Bash commands in that chat, beyond the specific test.
+Codex uses its own automatic review and declines manual-only requests.
+
+The Windows installer registers the PI-Desktop notification name and icon.
+It also removes stale PI Start menu links when the old target is missing.
+Running windows use the PI icon for the taskbar.
+
 ## Choose a path
 
 | If you want to… | Start with |

@@ -51,6 +51,16 @@ test("Windows runtime registers the canonical native application identity", () =
   );
 });
 
+test("Windows installs and removes its toast name and icon in the shortcut scope", async () => {
+  const installer = await readFile(new URL("../build/installer.nsh", import.meta.url), "utf8");
+  assert.ok(installer.includes("AppUserModelId\\${APP_ID}"));
+  for (const value of ["DisplayName", "IconUri"]) {
+    assert.ok(installer.includes('WriteRegStr SHCTX "${PI_TOAST_KEY}" "' + value + '"'));
+    assert.ok(installer.includes('DeleteRegValue SHCTX "${PI_TOAST_KEY}" "' + value + '"'));
+  }
+  assert.ok(installer.includes("$INSTDIR\\resources\\tray-icon.png"));
+});
+
 test("Windows packages pin PI-Desktop executable and shortcut names", () => {
   assert.equal(packageJson.build.win.executableName, "PI-Desktop");
   assert.equal(packageJson.build.nsis.shortcutName, "PI-Desktop");
@@ -59,22 +69,22 @@ test("Windows packages pin PI-Desktop executable and shortcut names", () => {
 test("Windows packages and windows use the canonical PI-Desktop icon", () => {
   assert.equal(packageJson.build.win.icon, "build/icon.ico");
   assert.deepEqual(
-    packageJson.build.win.extraResources.find((resource) => resource.to === "app-icon.ico"),
+    packageJson.build.win.extraResources.find((resource) => resource.to === "pi-desktop.ico"),
     {
       from: "build/icon.ico",
-      to: "app-icon.ico",
+      to: "pi-desktop.ico",
     },
   );
   assert.deepEqual([...windowsIcon.subarray(0, 4)], [0, 0, 1, 0]);
   assert.ok(windowsIcon.readUInt16LE(4) >= 4, "ICO must contain multiple sizes");
   assert.match(iconScriptSource, /windows_icon = BUILD \/ "icon\.ico"/);
   assert.match(iconScriptSource, /format="ICO"/);
-  assert.match(windowSource, /appIconPath: .*process\.execPath/);
+  assert.match(windowSource, /appIconPath: icon,/);
   assert.match(windowSource, /relaunchCommand:/);
   assert.match(windowSource, /relaunchDisplayName: APP_NAME/);
   assert.match(windowSource, /function windowsIconPath\(\)/);
   assert.match(windowSource, /app\.isPackaged\s*\n?\s*\?\s*process\.resourcesPath/);
-  assert.match(windowSource, /app-icon\.ico/);
+  assert.match(windowSource, /pi-desktop\.ico/);
   assert.match(windowSource, /icon: windowsIconPath\(\)/);
 });
 
@@ -104,7 +114,7 @@ test("macOS development uses the canonical PI-Desktop Dock icon", () => {
   );
 });
 
-test("native icon derivation reads the canonical MixAI desktop artwork", () => {
+test("native icon derivation reads the canonical PI desktop artwork", () => {
   assert.match(iconScriptSource, /SOURCE = BUILD \/ "icon_1024\.png"/);
   assert.match(iconScriptSource, /with Image\.open\(SOURCE\) as source/);
   assert.match(iconScriptSource, /master\.save\(icns, format="ICNS"\)/);

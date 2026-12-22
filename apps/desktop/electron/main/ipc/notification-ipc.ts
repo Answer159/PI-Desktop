@@ -1,4 +1,5 @@
-import { Notification as SystemNotification } from "electron";
+import { join } from "node:path";
+import { app, Notification as SystemNotification } from "electron";
 import { IPC } from "@pi-desktop/shared";
 import type { HostProcess } from "../host-process";
 import {
@@ -203,7 +204,10 @@ export function registerNotificationIpc({
         return { shown: false };
       }
 
-      const notification = new SystemNotification({ title, body, silent: true });
+      const icon = process.platform === "win32"
+        ? app.isPackaged ? join(process.resourcesPath, "tray-icon.png") : join(app.getAppPath(), "build", "icon.png")
+        : undefined;
+      const notification = new SystemNotification({ title, body, silent: true, icon });
       if (kind === "task") {
         taskNativeNotifications.set(id, { notification, dismissed: false });
       } else {

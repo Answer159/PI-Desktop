@@ -12,8 +12,8 @@ import { createBoard } from "../electron/main/agent-board/tasks.ts";
 import { installAgent } from "../electron/main/agent-board/install.ts";
 import { createSetup } from "../electron/main/agent-board/setup.ts";
 import { createChildSessions } from "../electron/main/agent-board/children.ts";
-import { piDelegationHandler, delegateTasks, delegateTool, externalTurn, startExternalChat } from "../electron/main/agent-board/conversation.ts";
-import { chatAccess, requestApproval, externalPermissions, resolveExternalPermission } from "../electron/main/agent-board/approvals.ts";
+import { chatWorkspace, piDelegationHandler, delegateTasks, delegateTool, externalTurn, startExternalChat } from "../electron/main/agent-board/conversation.ts";
+import { forgetDelegations, resolveLocalPermission, chatAccess, requestApproval, externalPermissions, resolveExternalPermission } from "../electron/main/agent-board/approvals.ts";
 import { claudePermission, codexTurn } from "../electron/main/agent-board/engines.ts";
 
 test("direct installer rejects an altered official download before unpacking or running anything", async t => {
@@ -173,12 +173,59 @@ test("children use real session admission, inherit the project, resume separatel
   assert.equal(prompts.length, 2);
 });
 
+test("PI delegates its scratch files and only repeats approved helpers in the same session", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "pi-share-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, "scratch", "parent");
+  await mkdir(path, { recursive: true });
+  await writeFile(join(path, "counting_sort.py"), "source");
+  const host = { async call(method, params) {
+    assert.equal(method, "session.getScratchPath");
+    assert.equal(params.sessionId, "parent");
+    return { path };
+  } };
+  const project = await chatWorkspace(host, "parent", {}, dir);
+  assert.equal(project, path);
+  const legacy = join(dir, "agent-workspaces", "parent");
+  await mkdir(legacy, { recursive: true });
+  assert.equal(await chatWorkspace(host, "parent", {}, dir, "external"), legacy);
+  assert.equal(await chatWorkspace(host, "parent", {}, dir), path);
+  await assert.rejects(chatWorkspace({ call: async () => ({}) }, "parent", {}, dir), /unavailable/);
+  assert.equal(await chatWorkspace(host, "parent", { projectPath: dir }, dir), dir);
+  const requests = [];
+  const ctx = { agent: "pi", targets: ["codex", "claude"], sessionId: "parent", project, rememberDelegation: true,
+    signal: new AbortController().signal, current: () => true, settled() {},
+    emit(event) {
+      if (event.type !== "tool_permission_request") return;
+      requests.push(event.request);
+      assert.throws(() => resolveExternalPermission(event.request.requestId, "allow-session"));
+      resolveLocalPermission(event.request.requestId, requests.length === 1 ? "allow-session" : "deny");
+    },
+    async runChild(parent, agent, task, signal, cwd) {
+      return readFile(join(cwd, "counting_sort.py"), "utf8");
+    } };
+  const ask = (agent, overrides = {}) => delegateTasks({ ...ctx, ...overrides }, { tasks: [{ agent, task: "Review" }] });
+  assert.match(await ask("codex"), /source/);
+  assert.match(await ask("codex"), /source/);
+  assert.equal(requests.length, 1);
+  assert.match(await ask("claude"), /denied/);
+  assert.match(await ask("codex", { sessionId: "other" }), /denied/);
+  assert.match(await ask("codex", { project: dir }), /denied/);
+  assert.match(await ask("codex", { access: "read-only" }), /denied/);
+  assert.match(await ask("codex", { rememberDelegation: false }), /denied/);
+  assert.equal(requests.length, 5);
+  assert.ok(requests[0].requestId.startsWith("external:delegate:"));
+  assert.ok(!requests.at(-1).requestId.startsWith("external:delegate:"));
+  forgetDelegations("parent");
+  assert.match(await ask("codex"), /denied/);
+});
+
 test("PI refuses requests from an earlier turn, a background turn or a non-agent session", async () => {
   const helperTurns = new Map([["s", "active"]]);
   let reads = 0;
   const handler = piDelegationHandler({
     host: { async call() { reads++; return { session: { mode: "plan" } }; } },
-    current: () => true, helperTurns, emit: () => assert.fail("No approval should appear"), settled() {},
+    policy: () => undefined, current: () => true, helperTurns, emit: () => assert.fail("No approval should appear"), settled() {},
   });
   const call = turnId => handler({ args: {}, sessionId: "s", turnId, signal: new AbortController().signal });
   for (const id of [undefined, "old", "background"]) assert.equal((await call(id)).ok, false);
@@ -307,6 +354,7 @@ test("external approvals are bound to one active turn, single use, time limited 
   assert.equal(externalPermissions("b").length, 0);
   assert.match(events[0].request.reason, /npm test/);
   assert.throws(() => resolveExternalPermission(id, "allow-session"));
+  assert.throws(() => resolveLocalPermission(id, "allow-session"));
   resolveExternalPermission(id, "allow-once");
   assert.equal((await accepted).hookSpecificOutput.permissionDecision, "allow");
   assert.throws(() => resolveExternalPermission(id, "allow-once"));
@@ -610,6 +658,8 @@ test("operator filters PI work, opens a session and starts and stops an independ
     import AgentBoard from "./src/features/agent-board/AgentBoard";
     import { useComposerAutocomplete } from "./src/hooks/use-composer-autocomplete";
     import { GeneratedImages } from "./src/features/chat/transcript/GeneratedImages";
+    import { ComposerPermissionPicker } from "./src/features/chat/composer/ComposerPermissionPicker";
+    import { PermissionCard } from "./src/components/PermissionCard";
     import { AssistantThreads } from "./src/features/agent-board/AssistantThreads";
     import { SessionAgents, useAssistantHints } from "./src/features/agent-board/AgentControls";
     import { savedAgent } from "./src/features/agent-board/preference";
@@ -701,6 +751,15 @@ test("operator filters PI work, opens a session and starts and stops an independ
       await until(()=>q(".assistant-return button"));
       q(".assistant-return button").click();
       await until(()=>selected==="chat");
+      let decision;
+      useAppStore.setState({resolvePermission: async (id, requestId, value)=>{decision=value}});
+      const card = {sessionId:"chat", toolName:"PI · Delegate", argsPreview:{}, risk:"high"};
+      root.render(<PermissionCard permission={{...card,requestId:"external:delegate:local"}}/>);
+      await until(()=>button(boardEn.allowDelegation));
+      button(boardEn.allowDelegation).click();
+      await until(()=>decision==="allow-session");
+      root.render(<PermissionCard key="command" permission={{...card,toolName:"Codex · Shell",requestId:"external:once"}}/>);
+      await until(()=>q(".permission-card") && !button(boardEn.allowDelegation));
       root.render(<AgentBoard onClose={()=>closed=true}/>);
       await until(()=>button("Review UI"));
       if(!q('[aria-label="Needs input"]').textContent.includes("Current")) throw Error("Child approval missing from parent card");
@@ -709,8 +768,10 @@ test("operator filters PI work, opens a session and starts and stops an independ
       input(q("header input"),"Monitor");
       await until(()=>!button("Review UI") && button("Monitor tests"));
       input(q("form input:not([type=checkbox])"),"Check new changes");
-      const select=q("form select");
-      select.value="claude"; select.dispatchEvent(new Event("change",{bubbles:true}));
+      q('form [aria-haspopup="listbox"]').click();
+      await until(()=>q('[role="option"][aria-selected="true"]'));
+      [...document.querySelectorAll('[role="option"]')].find(el=>el.textContent==="Claude Code").click();
+      await until(()=>q('form [aria-haspopup="listbox"]').textContent.includes("Claude Code"));
       await until(()=>!button(boardEn.start).disabled);
       button(boardEn.start).click();
       await until(()=>button("Stop") && !button("Stop").disabled);
@@ -721,6 +782,12 @@ test("operator filters PI work, opens a session and starts and stops an independ
       await until(()=>button("Dismiss"));
       button("Review UI").click();
       await until(()=>closed);
+      for (const [agent, expected] of [["pi", "Bash"], ["claude", "Claude"], ["codex", "Codex"]]) {
+        root.render(<ComposerPermissionPicker t={i18n.t} mode="agent" chatAgent={agent}
+          composerPermissionMode="accept-edits" permissionOpen={true} controlsBlocked={false}
+          setPermissionOpen={()=>{}} onCloseOtherMenus={()=>{}} onSelect={()=>{}}/>);
+        await until(()=>q('.chat-access-menu [aria-checked="true"]')?.textContent.includes(expected));
+      }
       root.render(<GeneratedImages message={{toolName:"GenerateImages", toolResult:{kind:"generated-images",
         results:[{status:"succeeded",path:"generated.png",mimeType:"image/png"}]}}}/>);
       await until(()=>q(".generated-image-preview img")?.naturalWidth === 1);
@@ -729,6 +796,7 @@ test("operator filters PI work, opens a session and starts and stops an independ
     };
   `;
   await build({
+    loader: { ".woff2":"file", ".woff":"file", ".ttf":"file" },
     stdin: {contents, loader:"tsx", resolveDir:appDir}, outfile:join(dir,"app.js"),
     bundle:true, platform:"browser", format:"esm", jsx:"automatic",
     define:{"process.env.NODE_ENV":'"production"', "import.meta.env.DEV":"false"},

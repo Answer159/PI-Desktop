@@ -172,7 +172,7 @@ export function ComposerToolbar({
             }
           }}
         />}
-        <ComposerPermissionPicker t={t} mode={mode} chatPermissions={!!chatAgent}
+        <ComposerPermissionPicker t={t} mode={mode} chatAgent={chatAgent}
           composerPermissionMode={composerPermissionMode}
           permissionOpen={permissionOpen} setPermissionOpen={setPermissionOpen}
           controlsBlocked={controlsBlocked || (!!chatAgent && runActive)}

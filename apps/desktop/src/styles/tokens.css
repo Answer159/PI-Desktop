@@ -307,6 +307,33 @@
   --ds-bg-elevated-primary: color-mix(in oklab, #ffffff 70%, transparent);
 }
 
+/* Local color choices are removed before a plugin takes ownership. */
+:root[data-theme][data-custom-colors] {
+  --ds-bg-primary: var(--pi-background);
+  --ds-text-primary: var(--pi-foreground);
+  --ds-accent: var(--pi-accent);
+  --ds-accent-hover: color-mix(in oklab, var(--pi-accent) 80%, var(--pi-foreground));
+  --ds-accent-soft: color-mix(in oklab, var(--pi-accent) 78%, var(--pi-background));
+  --ds-text-secondary: color-mix(in oklab, var(--pi-foreground) 82%, transparent);
+  --ds-text-muted: color-mix(in oklab, var(--pi-foreground) 68%, transparent);
+  --ds-bg-secondary: color-mix(in oklab, var(--pi-background) 96%, var(--pi-foreground));
+  --ds-bg-tertiary: color-mix(in oklab, var(--pi-background) 92%, var(--pi-foreground));
+  --ds-bg-under: var(--ds-bg-secondary);
+  --ds-bg-inset: var(--ds-bg-tertiary);
+  --ds-bg-sidebar: var(--ds-bg-secondary);
+  --ds-settings-rail-bg: var(--ds-bg-secondary);
+  --ds-settings-field-bg: var(--ds-bg-tertiary);
+  --ds-bg-dock: var(--ds-bg-secondary);
+  --ds-bg-dock-raised: var(--ds-bg-primary);
+  --ds-bg-elevated-primary: var(--ds-bg-secondary);
+  --ds-settings-nav-active: color-mix(in oklab, var(--pi-accent) 10%, var(--pi-background));
+  --ds-bg-composer: var(--ds-bg-secondary);
+  --ds-bg-elevated: var(--ds-bg-secondary);
+  --ds-bg-elevated-opaque: var(--ds-bg-secondary);
+  --ds-raised: var(--ds-bg-tertiary);
+  --ds-switch-knob-on: var(--ds-bg-primary);
+}
+
 @theme {
   --color-bg-primary: var(--ds-bg-primary);
   --color-bg-secondary: var(--ds-bg-secondary);

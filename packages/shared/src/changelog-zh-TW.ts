@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.24.23",
+    date: "2026-12-22",
+    highlights: [
+      "在「外觀」中選擇配色並調整強調色、背景與文字顏色。多 Agent 看板的助手選單也會跟隨主題。",
+      "子助手可以讀取 PI 剛寫入的檔案。委派可在本次對話中持續授權，權限選單會說明各助手能自動核准哪些操作。",
+      "修正 Windows 工作列圖示空白、通知名稱錯誤的問題。升級時會自動清理失效的 PI 開始功能表捷徑。",
+    ],
+  },
+  {
     version: "0.24.22",
     date: "2026-12-21",
     highlights: [

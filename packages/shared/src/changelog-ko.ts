@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.24.23",
+    date: "2026-12-22",
+    highlights: [
+      "모양 설정에서 색상을 맞춤 설정하세요. 에이전트 보드의 도우미 선택 메뉴에도 테마가 적용됩니다.",
+      "도우미가 PI에서 방금 만든 파일을 읽을 수 있습니다. 세션 동안 위임을 허용하고 도우미별 자동 승인 범위를 권한 메뉴에서 확인하세요.",
+      "Windows 업데이트 시 작업 표시줄 아이콘이 비거나 알림 이름이 잘못 표시되는 원인인 끊어진 PI 시작 메뉴 바로가기를 정리합니다.",
+    ],
+  },
+  {
     version: "0.24.22",
     date: "2026-12-21",
     highlights: [

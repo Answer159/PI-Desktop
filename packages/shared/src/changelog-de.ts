@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.24.23",
+    date: "2026-12-22",
+    highlights: [
+      "Unter „Darstellung“ lassen sich die Farben anpassen. Die Assistentenauswahl auf dem Agentenboard folgt dem Design.",
+      "Assistenten können neu von PI erstellte Dateien lesen. Delegierungen lassen sich für die Sitzung freigeben. Das Menü erklärt die automatischen Freigaben je Assistent.",
+      "Windows-Updates entfernen ungültige PI-Verknüpfungen im Startmenü, die ein leeres Taskleistensymbol oder einen falschen Benachrichtigungsnamen verursachen konnten.",
+    ],
+  },
+  {
     version: "0.24.22",
     date: "2026-12-21",
     highlights: [

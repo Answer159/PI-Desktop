@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const frEntries: ChangelogEntry[] = [
   {
+    version: "0.24.23",
+    date: "2026-12-22",
+    highlights: [
+      "Personnalisez les couleurs dans Apparence. Le sélecteur d’assistants du tableau des agents suit le thème.",
+      "Les assistants peuvent lire les fichiers que PI vient de créer. Autorisez la délégation pour la session et consultez les actions approuvées automatiquement par chaque assistant.",
+      "Sous Windows, la mise à jour supprime les raccourcis PI invalides du menu Démarrer qui pouvaient masquer l’icône de la barre des tâches ou fausser le nom affiché dans les notifications.",
+    ],
+  },
+  {
     version: "0.24.22",
     date: "2026-12-21",
     highlights: [

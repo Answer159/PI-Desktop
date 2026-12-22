@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.24.23",
+    date: "2026-12-22",
+    highlights: [
+      "Görünüm ayarlarında renkleri özelleştirin. Ajan panosundaki asistan seçici temayı izler.",
+      "Asistanlar PI’ın yeni oluşturduğu dosyaları okuyabilir. Oturum boyunca görev devrine izin verebilir ve her asistanın otomatik olarak onayladığı işlemleri görebilirsiniz.",
+      "Windows’ta güncelleme, görev çubuğu simgesinin boş görünmesine veya bildirim adının yanlış olmasına yol açabilen bozuk PI Başlat menüsü kısayollarını kaldırır.",
+    ],
+  },
+  {
     version: "0.24.22",
     date: "2026-12-21",
     highlights: [

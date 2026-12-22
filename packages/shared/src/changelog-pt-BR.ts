@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.24.23",
+    date: "2026-12-22",
+    highlights: [
+      "Personalize as cores em Aparência. O seletor de assistentes no painel de agentes acompanha o tema.",
+      "Os assistentes podem ler arquivos que o PI acabou de criar. Autorize a delegação na sessão atual e veja o que cada assistente aprova automaticamente.",
+      "No Windows, a atualização remove atalhos inválidos do PI no menu Iniciar que podiam ocultar o ícone na barra de tarefas ou exibir um nome incorreto nas notificações.",
+    ],
+  },
+  {
     version: "0.24.22",
     date: "2026-12-21",
     highlights: [

@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.24.23",
+    date: "2026-12-22",
+    highlights: [
+      "Customize colors in Appearance and use the new themed assistant picker on the agent board.",
+      "Helpers can access files PI just created. Remember delegation for the current session and see what each assistant can approve automatically.",
+      "Windows upgrades remove broken PI Start menu links that could cause a blank taskbar icon or an incorrect notification name.",
+    ],
+  },
+  {
     version: "0.24.22",
     date: "2026-12-21",
     highlights: [

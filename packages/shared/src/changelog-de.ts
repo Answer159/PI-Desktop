@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.24.25",
+    date: "2026-12-23",
+    highlights: [
+      "Stelle Nebenfragen, ohne die Aufgabe zu unterbrechen. Wähle mit /review Befunde aus oder sende mehrere Zeilenkommentare zusammen.",
+      "Merke einzelne Änderungen vor, erstelle Commits und Pull Requests und pushe Änderungen. Wechsle im selben Chat zwischen Projekt und Worktree.",
+      "Speichere Projektbefehle und bestätige vorgeschlagene Notizen. Die Anweisungen passen zur Modellfamilie.",
+    ],
+  },
+  {
     version: "0.24.24",
     date: "2026-12-23",
     highlights: [

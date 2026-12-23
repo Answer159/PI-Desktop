@@ -4,6 +4,10 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import { SideChat } from "../features/chat/SideChat";
+import { ProjectActions } from "../features/projects/ProjectActions";
+import { GitPanel } from "./workpanel/GitPanel";
+import { CodeReview } from "./workpanel/CodeReview";
 import { SessionAgents } from "../features/agent-board/AgentControls";
 import { isRemoteSession } from "../lib/remote-session-safety";
 import { normalizeProjectPath } from "../lib/sidebar-session-groups";
@@ -324,6 +328,15 @@ export function ConversationTopbar({
         {!remoteSession && !scheduledSession && activeSession?.source !== "pi-native" &&
           <SessionAgents key={activeSessionId ?? workspace?.path ?? ""} />}
         <div className="ct-actions">
+          {activeSession && !remoteSession && !scheduledSession && !activeSession.remoteWorkspace &&
+            activeSession.source !== "pi-native" && <div className="ct-project-controls" key={activeSession.id}>
+              <SideChat />
+              {sessionProjectPath && <>
+                <CodeReview sessionId={activeSession.id} />
+                <GitPanel />
+                {activeSession.mode === "agent" && <ProjectActions sessionId={activeSession.id} project={sessionProjectPath} />}
+              </>}
+            </div>}
           <TooltipButton
             type="button"
             className="ct-icon-btn"

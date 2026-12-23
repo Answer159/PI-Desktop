@@ -26,7 +26,8 @@ import {
   useContextMenu,
   type ContextMenuRequest,
 } from "../../../components/ContextMenu";
-import { IconPlug } from "../../../components/icons";
+import { IconChat, IconPlug } from "../../../components/icons";
+import { allowsSideChat, askAboutSelection } from "../SideChat";
 import { api } from "../../../lib/api";
 import { pluginViewIcon } from "../../../lib/plugin-view-icons";
 import { pluginWorkPanelTab } from "../../../lib/work-panel-tabs";
@@ -52,11 +53,13 @@ export function TranscriptMenuProvider({ children, sessionId }: {
   children: ReactNode;
   sessionId?: string;
 }) {
+  const { t } = useTranslation();
   const { contextMenu, openContextMenu, closeContextMenu } = useContextMenu();
   const openTranscriptMenu: OpenTranscriptMenu = useCallback((event, request) => {
     const state = useAppStore.getState();
     const views = state.pluginViews.filter((view) => view.acceptsTranscriptSelection);
-    if (views.length === 0) {
+    const side = allowsSideChat(state.sessions.find(session => session.id === sessionId));
+    if (!side && views.length === 0) {
       openContextMenu(event, request);
       return;
     }
@@ -70,7 +73,7 @@ export function TranscriptMenuProvider({ children, sessionId }: {
     }
     openContextMenu(event, request, (text) => {
       if (!text.trim() || new TextEncoder().encode(text).length >= 64 * 1024) return [];
-      return views.map((view, index) => {
+      const items = views.map((view, index) => {
         const Icon = pluginViewIcon(view.icon) ?? IconPlug;
         return {
           id: `plugin-selection:${view.ref}`,
@@ -94,8 +97,13 @@ export function TranscriptMenuProvider({ children, sessionId }: {
           },
         };
       });
+      if (side && text.length <= 8192) items.unshift({
+        id: "side-question", label: t("chat.sideAsk"), icon: <IconChat size={14} />, separatorBefore: true,
+        onSelect: () => askAboutSelection(sessionId, text),
+      });
+      return items;
     });
-  }, [openContextMenu, sessionId]);
+  }, [openContextMenu, sessionId, t]);
 
   return (
     <TranscriptMenuContext.Provider value={openTranscriptMenu}>

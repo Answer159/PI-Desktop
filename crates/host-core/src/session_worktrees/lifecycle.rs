@@ -25,6 +25,8 @@ use crate::db::Database;
 use crate::sessions;
 use crate::state::AppState;
 
+pub mod handoff;
+
 pub type SharedState = Arc<Mutex<AppState>>;
 
 /// Bound for the per-project setup command (dependency installs can be slow).
@@ -294,9 +296,20 @@ pub async fn create_session_worktree(
 ) -> Result<CreatedWorktree, WorktreeError> {
     let project = Path::new(project_path);
     let repo = probe(git, project).await?;
-    let project_had_uncommitted_changes = !merge::worktree_status(git, project).await?.is_empty();
     let _guard = repo_lock::lock(&repo.common_dir).await;
+    let dirty = !merge::worktree_status(git, project).await?.is_empty();
+    create_locked(state, git, session_id, project_path, &repo, dirty).await
+}
 
+async fn create_locked(
+    state: &SharedState,
+    git: &GitRunner,
+    session_id: &str,
+    project_path: &str,
+    repo: &super::probe::RepoInfo,
+    project_had_uncommitted_changes: bool,
+) -> Result<CreatedWorktree, WorktreeError> {
+    let project = Path::new(project_path);
     let data_dir = state.lock().await.data_dir.clone();
     let parent = worktrees_dir(&data_dir).join(project_key(&repo.toplevel));
     std::fs::create_dir_all(&parent)?;
@@ -572,6 +585,16 @@ pub async fn merge_session(
     ensure_idle(&state.lock().await.db, session_id)?;
     let _guard = repo_lock::lock(Path::new(&target.row.common_dir)).await;
     let _hold = hold_session(state, session_id).await?;
+    merge_locked(state, git, session_id, preview_token, &target).await
+}
+
+async fn merge_locked(
+    state: &SharedState,
+    git: &GitRunner,
+    session_id: &str,
+    preview_token: &str,
+    target: &MergeTarget,
+) -> Result<MergeOutcome, WorktreeError> {
     // Checked again now that nothing of the session can run: the folder may
     // have been replaced while this waited for the locks.
     if !is_real_dir(Path::new(&target.row.path)) {

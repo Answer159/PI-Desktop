@@ -37,7 +37,6 @@ import type {
   PendingInteractiveRequests,
   AgentInstructionFile,
   AppSettings,
-  StartupAnimationDescriptor,
   StartupAnimationStatus,
   JevKeyCheckResult,
   CommandShellCatalog,
@@ -100,7 +99,6 @@ import type {
   ProviderPublic,
   ProviderReorderInput,
   ProviderUpdateInput,
-  Result,
   SessionDetail,
   SessionSearchPage,
   SessionSearchContext,
@@ -123,6 +121,7 @@ import type {
   UserSubagentInput,
   UserSubagentRecord,
   SubagentDefinition,
+  GitPanelRequest, GitPanelState, GitReviewTarget,
   WorkspaceDiff,
   AppMenuCommand,
   AppNotification,
@@ -346,27 +345,6 @@ export interface ExternalMcpImportRunResult {
   failed: Array<{ item: ExternalMcpImportItem; error: string }>;
 }
 
-declare global {
-  interface Window {
-    piDesktop?: {
-      invoke: <T = unknown>(channel: string, ...args: unknown[]) => Promise<Result<T>>;
-      on: (channel: string, listener: (...args: unknown[]) => void) => () => void;
-      onLiveVoicePort?: () => () => void;
-      channels: typeof IPC;
-      platform: NodeJS.Platform;
-      /** Authoritative OS locale passed from the main process at window creation. */
-      locale?: string;
-      /**
-       * Boot animation the main process resolved for this window, or null to
-       * keep the brand splash. Available before the first paint (D679).
-       */
-      startupAnimation?: StartupAnimationDescriptor | null;
-      /** Resolve a native dropped File to its source path. */
-      getDroppedFilePath?: (file: File) => string | null;
-    };
-  }
-}
-
 async function invoke<T>(channel: string, ...args: unknown[]): Promise<T> {
   guardRemoteInvocation(channel, args[0]);
   if (!window.piDesktop?.invoke) {
@@ -383,6 +361,17 @@ async function invoke<T>(channel: string, ...args: unknown[]): Promise<T> {
     throw error;
   }
   return result.data;
+}
+
+export function completeReadOnly(sessionId: string, system: string, prompt: string, signal?: AbortSignal): Promise<string> {
+  signal?.throwIfAborted();
+  const id = crypto.randomUUID();
+  const cancel = () => void invoke(IPC.invoke.agentReadOnly, { cancelId: id }).catch(() => {
+    console.warn("Could not cancel read-only completion");
+  });
+  signal?.addEventListener("abort", cancel, { once: true });
+  return invoke<string>(IPC.invoke.agentReadOnly, { id, sessionId, system, prompt })
+    .finally(() => signal?.removeEventListener("abort", cancel));
 }
 
 /** One chat-started background command reported by host-core. */
@@ -825,9 +814,9 @@ export const api = {
       IPC.invoke.sessionCreate,
       input ?? {},
     ).then((result) => ({ ...result, session: normalizeSession(result.session) })),
-  /** Isolated sessions in git worktrees (ADR 0329). No call returns a path. */
-  probeWorktree: (projectPath: string) =>
-    invoke<WorktreeProbeResult>(IPC.invoke.worktreeProbe, { projectPath }),
+  probeWorktree: (projectPath: string) => invoke<WorktreeProbeResult>(IPC.invoke.worktreeProbe, { projectPath }),
+  handoffWorktree: (sessionId: string, target: "local" | "worktree", previewToken?: string) =>
+    invoke<{ ok: true }>(IPC.invoke.worktreeHandoff, { sessionId, target, previewToken }),
   previewWorktreeMerge: (sessionId: string) =>
     invoke<WorktreeMergePreview>(IPC.invoke.worktreePreview, { sessionId }),
   mergeWorktree: (sessionId: string, previewToken: string) =>
@@ -1763,6 +1752,11 @@ export const api = {
   toggleDevTools: (open?: boolean) =>
     invoke<{ open: boolean }>(IPC.invoke.devtoolsToggle, { open }),
   workspaceDiff: (sessionId?: string) => invoke<WorkspaceDiff>(IPC.invoke.workspaceDiff, { ...(sessionId ? { sessionId } : {}) }),
+  runProjectAction: (sessionId: string, command: string) =>
+    invoke<{ ok: true }>(IPC.invoke.projectActionRun, { sessionId, command }),
+  gitPanel: (input: GitPanelRequest) => invoke<GitPanelState>(IPC.invoke.workspaceGitPanel, input),
+  gitReviewDiff: (sessionId: string, target: GitReviewTarget, ref?: string) =>
+    invoke<string>(IPC.invoke.workspaceGitReview, { sessionId, target, ref }),
   workspaceReviewTurns: (input: { sessionId: string; before?: number; limit?: number }) =>
     invoke<ReviewTurnsPage>(IPC.invoke.workspaceReviewTurns, input),
   workspaceReviewChanges: (input: { sessionId: string; turnId?: string; snapshotId?: string; offset?: number; limit?: number }) =>

@@ -3,6 +3,27 @@ import type { Mode } from "@pi-desktop/shared";
 export const DEFAULT_RUNTIME_SYSTEM_PROMPT =
   "You are PI-Desktop, a coding agent. Answer in the user's language. Be concise, direct, and actionable.";
 
+/** Only bundled guidance is trusted. A gateway model id is never prompt text. */
+export function modelGuidance(modelId: string): string {
+  const name = modelId.toLowerCase().split("/").pop() ?? "";
+  if (/^(?:gpt-|codex(?:-|$)|o[134](?:-|$))/.test(name)) {
+    return "Track the requested outcome across tool calls. When the next step is authorized and clear, take it instead of restating the plan.";
+  }
+  if (/^claude[-.]/.test(name)) {
+    return "Group independent inspections in one tool batch. Wait for prerequisite results before dependent calls and keep edits within the requested scope.";
+  }
+  if (/^gemini[-.]/.test(name)) {
+    return "In long histories, reconcile earlier context with the latest corrections. Check the final response against each requested deliverable and format.";
+  }
+  if (/^deepseek[-.]/.test(name)) {
+    return "Keep tool invocations out of visible prose. Check the actual tool result, including error status, before relying on it in the next step.";
+  }
+  if (/^(?:qwen|glm)(?:[-.0-9]|$)/.test(name)) {
+    return "Match each tool's declared argument names and types exactly. After each dependent step, use its observed result to choose the next call.";
+  }
+  return "";
+}
+
 export const PLAN_MODE_SYSTEM_PROMPT = [
   "You are operating in Plan mode as the same PI-Desktop agent, in a planning state.",
   "Inspect the workspace and relevant context, reason about the requested change, and formulate a concrete implementation plan with files, behavior, and validation steps.",
@@ -39,7 +60,8 @@ export const GOAL_WORK_STAGE_PROMPT = [
 ].join("\n");
 
 export const AGENT_MODE_SYSTEM_PROMPT = [
-  "You are operating in Agent mode. After the user approves a plan or requests implementation, carry out the requested work with the available tools and report the result clearly.",
+  "You are operating in Agent mode. For questions and review-only requests, answer without changing files. For code reviews, lead with concrete findings ordered by severity, cite locations and explain the impact. If none are found, say so and note any gaps.",
+  "When the user requests implementation or approves a plan, inspect the affected code, callers and tests. Follow local conventions, make the smallest complete change and verify the behavior. Start with focused checks and broaden them when shared behavior changes.",
   "For multi-step work, keep the user's session checklist current with TodoWrite. Mark items completed only after verifying them, keep at most one item in progress, and finish with every item completed or cancelled.",
 ].join("\n");
 

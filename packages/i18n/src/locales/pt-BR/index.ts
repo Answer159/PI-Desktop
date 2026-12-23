@@ -1,7 +1,10 @@
 import { en, type EnglishCatalog } from "../en/index.js";
 
 export const ptBR = {
+  desk: en.desk,
+  gitPanel: en.gitPanel,
   worktree: {
+    handoff: en.worktree.handoff,
     menu: { group: "Git" },
     newIsolatedSession: "Nova sessão isolada",
     uncommittedNotIncluded: "Alterações não confirmadas do projeto não são incluídas na sessão isolada.",
@@ -346,6 +349,18 @@ export const ptBR = {
     sessionMissing: "Essa sessão não existe mais"
   },
   chat: {
+    sideTitle: en.chat.sideTitle,
+    sideAsk: en.chat.sideAsk,
+    sideHint: en.chat.sideHint,
+    sideInput: en.chat.sideInput,
+    sideSend: en.chat.sideSend,
+    sideThinking: en.chat.sideThinking,
+    sideFailed: en.chat.sideFailed,
+    sideInsert: en.chat.sideInsert,
+    sideInsertFailed: en.chat.sideInsertFailed,
+    sideClear: en.chat.sideClear,
+    sideClose: en.chat.sideClose,
+    sideRemove: en.chat.sideRemove,
     iagentImageTaskAccepted: "iAgent aceitou a solicitação. Aguardando a imagem · {{model}}",
     iagentGroupRate: "Fator ×{{rate}}",
     iagentTokenPrice: "Entrada {{input}} · Saída {{output}} / 1 M de tokens",

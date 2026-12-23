@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.24.25",
+    date: "2026-12-23",
+    highlights: [
+      "在旁路對話中提問，主工作可繼續執行。用 /review 審查程式碼，勾選要修正的問題，或一次送出多則行內意見。",
+      "在 Git 面板按檔案或區塊暫存、提交、推送及建立提取請求。在本機專案與工作樹間切換時保留目前對話。",
+      "儲存啟動、測試和建置指令，確認後再寫入專案記憶。助理會依模型系列調整系統提示詞。",
+    ],
+  },
+  {
     version: "0.24.24",
     date: "2026-12-23",
     highlights: [

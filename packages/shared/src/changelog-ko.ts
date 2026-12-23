@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.24.25",
+    date: "2026-12-23",
+    highlights: [
+      "작업을 중단하지 않고 별도 대화에서 질문하세요. /review로 수정할 항목을 선택하거나 여러 줄의 의견을 한 번에 보내세요.",
+      "변경 사항을 블록별로 스테이징하고 커밋, 푸시, 풀 리퀘스트 생성을 할 수 있습니다. 같은 대화에서 프로젝트와 워크트리 사이를 전환하세요.",
+      "프로젝트 명령을 저장하고 제안된 메모를 확인하세요. 모델 계열에 맞는 지침을 적용합니다.",
+    ],
+  },
+  {
     version: "0.24.24",
     date: "2026-12-23",
     highlights: [

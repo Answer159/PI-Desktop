@@ -5,6 +5,15 @@
 - Date: 2026-09-16
 - Related: D097, D128, D134, D209, D254, D261, D301, ADR 0023, ADR 0254
 
+## Amendment for local side questions
+
+The desktop offers an ephemeral, tool-free side conversation and can seed
+it from selected transcript text. It uses a bounded copy of recent user and
+assistant text as reference context. The only way a side reply returns to
+the parent is an explicit append to the draft. Changing sessions cancels the
+request and drops the thread. No second persistent session or quote format
+is introduced. Diff comments use ordinary follow-up messages.
+
 ## Context
 
 Three renderer-owned surfaces grew around the transcript and composer: the quote action

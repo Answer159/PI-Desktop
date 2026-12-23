@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.24.25",
+    date: "2026-12-23",
+    highlights: [
+      "Ask a side question without interrupting a task. Use /review, select findings to fix, or send several line comments together.",
+      "Stage individual changes, commit, push and open pull requests. Move a conversation between the project and a worktree.",
+      "Save project commands, confirm suggested project notes and use instructions tailored to each model family.",
+    ],
+  },
+  {
     version: "0.24.24",
     date: "2026-12-23",
     highlights: [

@@ -697,6 +697,11 @@ Additive `worktree.*` methods; no protocol version bump. Failures use code
   older than 2.29, a remote-host project — `WORKTREE_REMOTE_UNSUPPORTED`, …).
   `session.create` refuses `isolated: true` for a remote-host project with the
   same code before any session is created.
+- `worktree.handoff({ sessionId, target, previewToken? })` → `{ ok: true }`.
+  `worktree` creates isolation for the existing idle session. `local` requires
+  a fresh merge preview token and retires the merged worktree. Local edits
+  (`WORKTREE_HANDOFF_DIRTY`) and ignored files in a retiring worktree
+  (`WORKTREE_HANDOFF_IGNORED`) block the operation.
 - `worktree.preview({ sessionId })` → `{ preview }` with the commits and files
   that would land and a `previewToken`. The token covers the session `HEAD`,
   the project branch tip, the conflict state, and the full content of every

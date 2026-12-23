@@ -95,6 +95,32 @@ pub(super) async fn handle(
                 })),
             }
         }
+        "worktree.handoff" => {
+            let session_id = str_param(&params, "sessionId")?;
+            let local_preview = match str_param(&params, "target")? {
+                "local" => Some(str_param(&params, "previewToken")?),
+                "worktree" => None,
+                _ => return Err(rpc_err(1002, "unknown handoff target", "INVALID_PARAMS")),
+            };
+            let project = {
+                let st = state.lock().await;
+                let path = sessions::session_summary(&st.db, session_id)
+                    .map_err(|e| rpc_err(1000, e.to_string(), "INTERNAL"))?
+                    .and_then(|s| s.project_path)
+                    .ok_or_else(|| {
+                        to_rpc(WorktreeError::new(
+                            "WORKTREE_MOVE_UNSUPPORTED",
+                            "a local project is required",
+                        ))
+                    })?;
+                ensure_local_project(&st.db, &path)?;
+                path
+            };
+            lifecycle::handoff::handoff(state, &git, session_id, &project, local_preview)
+                .await
+                .map_err(to_rpc)?;
+            Ok(json!({ "ok": true }))
+        }
         "worktree.preview" => {
             let session_id = str_param(&params, "sessionId")?;
             let preview = lifecycle::preview_session(state, &git, session_id)

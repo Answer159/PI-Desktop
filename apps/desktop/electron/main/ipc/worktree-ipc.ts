@@ -9,9 +9,12 @@
 import { ErrorCodes, IPC } from "@pi-desktop/shared";
 import type { HostProcess } from "../host-process";
 import type { Logger } from "../logger";
+import type { SessionIpcDependencies } from "./session-ipc";
 import type { IpcRegistrar } from "./types";
 
-export type WorktreeIpcDependencies = {
+export type WorktreeIpcDependencies = Pick<SessionIpcDependencies,
+  "activeTurns" | "getSidecar" | "acquireSessionOperation"
+> & {
   registrar: IpcRegistrar;
   getHost: () => HostProcess | null;
   logger: Pick<Logger, "app">;
@@ -33,6 +36,9 @@ function requiredText(input: unknown, field: string): string {
 
 export function registerWorktreeIpc({
   registrar,
+  activeTurns,
+  getSidecar,
+  acquireSessionOperation,
   getHost,
   logger,
   openPath,
@@ -47,6 +53,36 @@ export function registerWorktreeIpc({
   registrar.handle(IPC.invoke.worktreeProbe, async (input: unknown) =>
     host().call("worktree.probe", { projectPath: requiredText(input, "projectPath") }),
   );
+
+  registrar.handle(IPC.invoke.worktreeHandoff, async (input: unknown) => {
+    const sessionId = requiredText(input, "sessionId");
+    const target = requiredText(input, "target");
+    if (sessionId.startsWith("remote:") || sessionId.startsWith("native-pi:") || (target !== "local" && target !== "worktree")) {
+      throw Object.assign(new Error("Invalid handoff"), { errorCode: ErrorCodes.INVALID_ARGUMENT });
+    }
+    const preview = target === "local" ? { previewToken: requiredText(input, "previewToken") } : {};
+    const release = await acquireSessionOperation(sessionId);
+    try {
+      if (activeTurns.has(sessionId)) {
+        throw Object.assign(new Error("Session is running"), { errorCode: "WORKTREE_BUSY" });
+      }
+      const { tasks } = await host().call<{ tasks: { sessionId: string; state: string }[] }>("backgroundTasks.list");
+      if (tasks.some(task => task.sessionId === sessionId && task.state === "running")) {
+        throw Object.assign(new Error("Background command still running"), { errorCode: "WORKTREE_BUSY" });
+      }
+      // Rebuild the next turn from durable history and the new instruction root.
+      // Fail closed if the old runtime cannot be disposed.
+      const sidecar = getSidecar();
+      if (sidecar) {
+        await sidecar.call("agent.disposeSession", { sessionId });
+        sidecar.clearProjectInstructionRoot(sessionId);
+        sidecar.clearVendorAuthBindings(sessionId);
+      }
+      return await host().call("worktree.handoff", { sessionId, target, ...preview });
+    } finally {
+      release();
+    }
+  });
 
   registrar.handle(IPC.invoke.worktreePreview, async (input: unknown) => {
     const result = await host().call<{ preview: unknown }>("worktree.preview", {

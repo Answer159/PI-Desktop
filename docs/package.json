@@ -1,6 +1,6 @@
 {
   "name": "@pi-desktop/docs",
-  "version": "0.24.24",
+  "version": "0.24.25",
   "private": true,
   "type": "module",
   "scripts": {

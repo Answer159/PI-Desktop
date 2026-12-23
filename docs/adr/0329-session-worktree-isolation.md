@@ -53,6 +53,13 @@ product that offers parallel local work isolates it in a git worktree.
     waiting at most five seconds for running tools before falling back to the write
     permit.
 
+13. An idle local session may also opt into isolation after creation. Handoff
+    retains its session id and durable transcript and rebuilds the live agent
+    at the next turn. Returning to local uses the same reviewed merge, then
+    retires the clean worktree without force and deletes only the landed ref.
+    An unrelated local edit, ignored worktree file, active setup or pending
+    delegate blocks the handoff.
+
 ## Consequences
 
 - Project history gains merge and checkpoint commits, and automatic commits do not run

@@ -327,7 +327,7 @@ export const AssistantTurn = memo(function AssistantTurn({
             <MessageTimestamp createdAt={actionMessage.createdAt} />
             <ActionSlotSide slot="assistantAction" side="left" message={slotReply} />
             <CopyButton text={content} label={t("chat.copy")} />
-            <ProjectMemoryButton session={session} text={content} />
+            <ProjectMemoryButton session={session} text={content} sourceId={actionMessage.id} />
             {canEditMessages ? <TooltipButton
               className="copy-btn icon"
               tooltip={t("chat.forkResponse")}

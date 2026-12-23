@@ -128,7 +128,7 @@ export function SessionAgents() {
   const workspace = useAppStore(state => state.workspace?.path ?? "");
   const defaultMode = useAppStore(state => state.draftConfiguration?.mode ?? state.settings?.defaultMode ?? "agent");
   const busy = useAppStore(state => state.isRunning);
-  const agent = useSyncExternalStore(subscribeAgent, () => id ? savedAgent(id) : draftChoice(workspace));
+  const agent = useSyncExternalStore(subscribeAgent, () => id ? savedAgent(id) : draftChoice(workspace), () => "pi" as const);
   if (session?.assistantLink) return null;
   if ((session?.mode ?? defaultMode) !== "agent" || !sessionAllows(session, "canUseLocalTools") ||
       !sessionAllows(session, "canConfigureModel")) return null;

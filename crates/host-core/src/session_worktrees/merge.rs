@@ -210,7 +210,13 @@ pub async fn land(
         let forwarded = git
             .output(
                 owner_checkout,
-                &["merge", "--ff-only", "--no-edit", &landing],
+                &[
+                    "merge",
+                    "--ff-only",
+                    "--no-overwrite-ignore",
+                    "--no-edit",
+                    &landing,
+                ],
             )
             .await?;
         if forwarded.success() {

@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.24.25",
+    date: "2026-12-23",
+    highlights: [
+      "Faça perguntas em paralelo sem interromper a tarefa. Use /review para escolher correções ou envie vários comentários de linha juntos.",
+      "Prepare alterações por trecho, faça commits, envie alterações e abra pull requests. Alterne entre projeto e worktree na mesma conversa.",
+      "Salve comandos e confirme notas do projeto. As instruções se adaptam a cada família de modelos.",
+    ],
+  },
+  {
     version: "0.24.24",
     date: "2026-12-23",
     highlights: [

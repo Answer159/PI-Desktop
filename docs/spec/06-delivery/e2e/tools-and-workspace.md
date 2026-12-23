@@ -84,6 +84,11 @@ journeys cover successful reads, saves and directory browsing.
 - **Preconditions:** Isolated desktop profile and data directory, git 2.29+, a
   git project on a branch with at least one commit, a configured model, and an
   optional `.worktreeinclude` listing one ignored file.
+- **Handoff:** Use an idle local conversation with two messages. A local edit
+  blocks handoff. After committing, hand off to a worktree via the session Git
+  menu, write a file there and preview returning to local. Edit it again and
+  confirm the stale preview is refused. Approve the refreshed preview and
+  verify both messages, the same session id and the landed file locally.
 - **Steps:** Create two isolated sessions from the project menu and run a
   file-editing prompt in each at the same time. Run a Bash command that prints
   `PI_PORT` / `PI_WORKTREE_ROOT`. Merge the first session into the project;

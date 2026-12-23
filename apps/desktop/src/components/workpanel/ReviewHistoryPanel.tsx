@@ -9,6 +9,7 @@ import { useAppStore } from "../../stores/app-store";
 import { Button, Select } from "../ui";
 import { ReviewHistoryFile } from "./ReviewHistoryFile";
 import { ReviewTurnOption } from "./ReviewTurnOption";
+import { LineComments } from "./LineComments";
 import { ReviewHistoryToolbar } from "./ReviewHistoryToolbar";
 
 type Selection = { turnId?: string; snapshotId?: string; focusSeq?: number };
@@ -90,6 +91,7 @@ export function ReviewHistoryPanel({ sessionId }: { sessionId: string }) {
       </Select>
       {catalog.nextBefore !== undefined && <Button size="sm" disabled={paging} onClick={() => void older()}>{t("panel.review.moreHistory")}</Button>}
     </div>}
+    <LineComments sessionId={sessionId}>
     <div className="review-scroll" ref={scroller}>
       {loading && <div className="review-change-note" role="status">{t("panel.review.loadingHistory")}</div>}
       {error && <div className="review-change-note" role="alert">{t("panel.review.historyError")} <Button size="sm" onClick={() => setReload(value => value + 1)}>{t("panel.review.retryHistory")}</Button></div>}
@@ -98,5 +100,6 @@ export function ReviewHistoryPanel({ sessionId }: { sessionId: string }) {
         focusSeq={selection.focusSeq} focusSnapshots={focus?.snapshotIds} expandFocus={focus?.expand}
         disabled={loading} onChanged={() => setReload(value => value + 1)} />)}
     </div>
+    </LineComments>
   </div>;
 }

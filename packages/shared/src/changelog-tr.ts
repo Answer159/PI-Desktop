@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.24.25",
+    date: "2026-12-23",
+    highlights: [
+      "Görevi kesintiye uğratmadan yan sohbette soru sorun. /review ile düzeltmeleri seçin veya satır yorumlarını birlikte gönderin.",
+      "Değişiklikleri parça parça hazırlayın, commit oluşturun, gönderin ve çekme isteği açın. Aynı sohbette proje ile çalışma ağacı arasında geçiş yapın.",
+      "Proje komutlarını kaydedin ve önerilen notları onaylayın. Talimatlar model ailesine göre uyarlanır.",
+    ],
+  },
+  {
     version: "0.24.24",
     date: "2026-12-23",
     highlights: [

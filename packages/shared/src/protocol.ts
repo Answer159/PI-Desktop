@@ -2,7 +2,7 @@ export const PROTOCOL_VERSION = 11 as const;
 export const SCHEMA_VERSION = 16 as const;
 export const APP_ID = "net.aiuo.pi-desktop";
 export const APP_NAME = "PI-Desktop";
-export const APP_VERSION = "0.24.24";
+export const APP_VERSION = "0.24.25";
 
 export const APP_MENU_COMMANDS = [
   "newTask",
@@ -102,6 +102,7 @@ export const IPC = {
     notificationShowNative: "pi-desktop/notification/showNative",
     notificationSetViewingSession: "pi-desktop/notification/setViewingSession",
     agentPrompt: "pi-desktop/agent/prompt",
+    agentReadOnly: "pi-desktop/agent/readOnly",
     agentSteer: "pi-desktop/agent/steer",
     speechTranscribe: "pi-desktop/speech/transcribe",
     speechSynthesize: "pi-desktop/speech/synthesize",
@@ -171,6 +172,7 @@ export const IPC = {
     sessionDelete: "pi-desktop/session/delete",
     /** Isolated sessions in git worktrees (ADR 0329). */
     worktreeProbe: "pi-desktop/worktree/probe",
+    worktreeHandoff: "pi-desktop/worktree/handoff",
     worktreePreview: "pi-desktop/worktree/preview",
     worktreeMerge: "pi-desktop/worktree/merge",
     worktreePendingWork: "pi-desktop/worktree/pendingWork",
@@ -484,6 +486,9 @@ export const IPC = {
     composerReadClipboardDirectories: "pi-desktop/composer/readClipboardDirectories",
     clipboardRecordPaste: "pi-desktop/clipboard/recordPaste",
     composerCommands: "pi-desktop/composer/commands",
+    projectActionRun: "pi-desktop/project/action/run",
+    workspaceGitPanel: "pi-desktop/workspace/git/panel",
+    workspaceGitReview: "pi-desktop/workspace/git/review",
     workspaceDiff: "pi-desktop/workspace/diff",
     workspaceReviewRollback: "pi-desktop/workspace/review/rollback",
     workspaceReviewTurns: "pi-desktop/workspace/review/turns",

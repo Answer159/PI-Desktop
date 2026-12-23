@@ -17,6 +17,8 @@ const ERROR_KEYS: Record<string, string> = {
   [WorktreeErrorCodes.OWNER_BRANCH_CHANGED]: "worktree.errors.ownerBranchChanged",
   [WorktreeErrorCodes.SESSION_BRANCH_CHANGED]: "worktree.errors.sessionBranchChanged",
   [WorktreeErrorCodes.PROJECT_DIRTY]: "worktree.errors.projectDirty",
+  [WorktreeErrorCodes.HANDOFF_DIRTY]: "worktree.handoff.dirty",
+  [WorktreeErrorCodes.HANDOFF_IGNORED]: "worktree.handoff.ignored",
   [WorktreeErrorCodes.MISSING]: "worktree.errors.missing",
   [WorktreeErrorCodes.COMMIT_FAILED]: "worktree.errors.commitFailed",
   [WorktreeErrorCodes.MOVE_UNSUPPORTED]: "worktree.errors.moveUnsupported",

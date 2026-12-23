@@ -44,6 +44,87 @@ fn canonical(path: &Path) -> PathBuf {
 }
 
 #[tokio::test]
+async fn handoff_preserves_history_and_only_lands_approved_changes() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = init_repo(&dir.path().join("project"));
+    let data = dir.path().join("data");
+    fs::create_dir_all(&data).unwrap();
+    let mut app = AppState::open(&data).unwrap();
+    app.handshook = true;
+    let state = Arc::new(Mutex::new(app));
+    let created = call(
+        &state,
+        "session.create",
+        json!({ "projectPath": project, "title": "Task" }),
+    )
+    .await
+    .unwrap();
+    let id = created["session"]["id"].as_str().unwrap();
+    for (role, content) in [("user", "question"), ("assistant", "answer")] {
+        call(&state, "session.appendMessage", json!({
+            "sessionId": id,
+            "message": { "id": role, "role": role, "content": content, "createdAt": "2025-05-01T00:00:00Z" }
+        })).await.unwrap();
+    }
+    let out = json!({ "sessionId": id, "target": "worktree" });
+    fs::write(project.join("other"), "local").unwrap();
+    let dirty = call(&state, "worktree.handoff", out.clone())
+        .await
+        .unwrap_err();
+    assert_eq!(dirty["errorCode"], "WORKTREE_HANDOFF_DIRTY");
+    assert_eq!(fs::read_to_string(project.join("other")).unwrap(), "local");
+    fs::remove_file(project.join("other")).unwrap();
+
+    call(&state, "worktree.handoff", out.clone()).await.unwrap();
+    let root = lifecycle::tool_root(&state.lock().await.db, id)
+        .unwrap()
+        .unwrap();
+    assert_ne!(canonical(&root), canonical(&project));
+    fs::write(root.join("task.txt"), "draft").unwrap();
+    let preview = call(&state, "worktree.preview", json!({ "sessionId": id }))
+        .await
+        .unwrap();
+    let mut back = json!({ "sessionId": id, "target": "local", "previewToken": preview["preview"]["previewToken"] });
+    fs::write(root.join("task.txt"), "finished").unwrap();
+    let stale = call(&state, "worktree.handoff", back.clone())
+        .await
+        .unwrap_err();
+    assert_eq!(stale["errorCode"], "WORKTREE_CHANGED_SINCE_PREVIEW");
+    assert!(!project.join("task.txt").exists());
+
+    let preview = call(&state, "worktree.preview", json!({ "sessionId": id }))
+        .await
+        .unwrap();
+    back["previewToken"] = preview["preview"]["previewToken"].clone();
+    call(&state, "worktree.handoff", back).await.unwrap();
+    assert!(!root.exists());
+    assert_eq!(
+        fs::read_to_string(project.join("task.txt")).unwrap(),
+        "finished"
+    );
+    let detail = call(&state, "session.get", json!({ "id": id }))
+        .await
+        .unwrap();
+    assert_eq!(detail["session"]["id"], id);
+    assert!(detail["session"].get("worktree").is_none());
+    assert_eq!(detail["session"]["messages"][0]["content"], "question");
+    assert_eq!(detail["session"]["messages"][1]["content"], "answer");
+
+    state
+        .lock()
+        .await
+        .db
+        .conn()
+        .execute(
+            "INSERT INTO turns (id, session_id, status, started_at) VALUES ('t', ?1, 'running', 1)",
+            [id],
+        )
+        .unwrap();
+    let busy = call(&state, "worktree.handoff", out).await.unwrap_err();
+    assert_eq!(busy["errorCode"], "WORKTREE_BUSY");
+}
+
+#[tokio::test]
 async fn isolated_session_user_path_from_create_to_delete() {
     let dir = tempfile::tempdir().unwrap();
     let project = init_repo(&dir.path().join("project"));

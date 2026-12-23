@@ -2,7 +2,7 @@
 
 ## 1. Goal
 
-Define the six first-party command palette entries available without plugins.
+Define the seven first-party command palette entries available without plugins.
 The same entries are available in the composer `/` menu.
 
 Shortcut: **Cmd/Ctrl + Shift + P** (D014)
@@ -15,7 +15,7 @@ builtin.<domain>.<action>
 
 ## 3. Core builtin catalog
 
-The builtin registry intentionally contains exactly these six commands. Plugin
+The builtin registry intentionally contains exactly these seven commands. Plugin
 commands extend the searchable command list dynamically; app navigation,
 project management, settings, plugin management, and diagnostics are not
 builtin command contracts.
@@ -28,10 +28,11 @@ builtin command contracts.
 | `builtin.mode.plan` | Switch to Plan | mode, plan, planning | Session | low | set the idle session mode to Plan |
 | `builtin.mode.goal` | Switch to Goal | mode, goal, objective, autonomous | Session | low | set the idle session mode to Goal |
 | `builtin.session.fast` | Toggle Fast mode | fast, speed, priority, service tier | Session | medium | toggle the session's OpenAI priority service tier (ADR 0334) |
+| `builtin.agent.review` | Review Git changes | review, diff, git | Session | low | `/review` opens a local Git diff preview. Only explicit submission sends the diff to the session model. |
 
 ## 4. Visibility and execution rules
 
-- The six IDs are the complete first-party registry. Removed IDs are not
+- The seven IDs are the complete first-party registry. Removed IDs are not
   palette results and are not renderer dispatch cases; plugin commands remain
   independently discoverable.
 - `New Task` starts in the temporary group, never the project the user happens

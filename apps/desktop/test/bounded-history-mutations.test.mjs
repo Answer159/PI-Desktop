@@ -73,6 +73,7 @@ for (const outcome of ["success", "exception", "reply_started"]) {
   });
 }
 const { registerSessionIpc } = load("../electron/main/ipc/session-ipc.ts", {
+  "../lan-webui/ports": {}, "../mixai/session-billing": {},
   electron: { shell: {} }, "node:fs": fs, "node:path": path, "@pi-desktop/shared": { ErrorCodes, IPC }, "../importers": {}, "../services/session-collaboration": {}, "../bootstrap/remote-hosts.js": {}, "../services/session-search": {},
 });
 function ipcHarness(pending = false, result = { ok: true }) {
@@ -148,11 +149,11 @@ test("refused conditional retraction rolls back its fence so late old-turn callb
   assert.deepEqual(h.events.slice(-2), [["rollback"], ["release"]]);
 });
 
-test("new ID mutations preserve the existing remote read-only capability boundary", () => {
+test("local session mutations and side questions respect the remote capability boundary", () => {
   const { guardRemoteInvocation } = load("../src/lib/remote-ipc-safety.ts", {
     "@pi-desktop/shared": { IPC }, i18next: { default: { t: () => "Remote history is read-only" } },
   });
-  for (const channel of [IPC.invoke.sessionDeleteMessage, IPC.invoke.sessionRetractPendingPrompt]) {
+  for (const channel of [IPC.invoke.sessionDeleteMessage, IPC.invoke.sessionRetractPendingPrompt, IPC.invoke.agentReadOnly]) {
     assert.throws(() => guardRemoteInvocation(channel, { sessionId: "remote:host:session", messageId: "m" }), { code: "CAPABILITY_UNAVAILABLE" });
     assert.doesNotThrow(() => guardRemoteInvocation(channel, { sessionId: "local-session", messageId: "m" }));
   }

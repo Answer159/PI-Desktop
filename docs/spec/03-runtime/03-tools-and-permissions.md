@@ -625,6 +625,14 @@ the preview token); it syncs the project branch into the worktree and only
 fast-forwards the project, so conflicts stay in the worktree. Deleting an
 isolated session discards its worktree and branch.
 
+The session Git menu can hand an idle conversation from a clean local checkout
+to a new isolated worktree at HEAD. Returning to local requires explicit review
+with the merge token, even for an empty diff. Project changes are never
+automatically committed. Ignored worktree files must be moved out before
+returning. Pending delegates and setup jobs block handoff. A conflict stays
+isolated. On success the next turn loads the same transcript with the new
+instruction and tool root.
+
 ## 5. Bash Rules
 
 Host execution baseline:

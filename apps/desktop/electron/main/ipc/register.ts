@@ -8,6 +8,7 @@ import { ROUTE_LOCAL, type BackendRouter } from "../remote/backend-router";
 import { registerAgentExtensionIpc } from "../agent-extensions-ipc";
 import { readNpmPath, writeNpmPath } from "../npm-preferences";
 import { registerAgentIpc } from "./agent-ipc";
+import { registerReadOnlyIpc } from "./read-only-ipc";
 import { registerAppIpc } from "./app-ipc";
 import { registerDiagnosticsIpc } from "./diagnostics-ipc";
 import { registerStartupAnimationIpc } from "./startup-animation-ipc";
@@ -39,6 +40,8 @@ import { registerAgentImportIpc } from "./agent-import-ipc";
 import { registerRemoteHostIpc } from "./remote-host-ipc";
 import { fetchSkillMarketDocument, searchSkillMarket } from "../skill-market-catalog";
 import { registerWindowIpc } from "./window-ipc";
+import { registerProjectAction } from "./project-action";
+import { registerSessionGitIpc } from "./session-git-ipc";
 import { registerWorktreeIpc } from "./worktree-ipc";
 import { createComposerTemplateLoader, registerWorkspaceIpc } from "./workspace-ipc";
 import { registerComposerIpc } from "./composer-ipc";
@@ -285,6 +288,7 @@ export function registerIpcHandlers(dependencies: RegisterIpcDependencies) {
     assertMainWindowSender,
   };
 
+  registerReadOnlyIpc(registrar, getHost, dependencies.resolveSessionModel, vendorOAuth);
   const childSessions = createChildSessions(dataDir, {
     activeTurns,
     async session(id) {
@@ -421,7 +425,12 @@ export function registerIpcHandlers(dependencies: RegisterIpcDependencies) {
     openPath: (path) => shell.openPath(stripWinLongPrefix(path)),
   });
   registerComputerIpc({ registrar, getHost, publishGrant: publishComputerGrant });
+  registerProjectAction(registrar, getHost, acquireSessionOperation);
+  registerSessionGitIpc({ registrar, getHost, getSidecar, activeTurns, acquireSessionOperation });
   registerWorktreeIpc({
+    getSidecar,
+    activeTurns,
+    acquireSessionOperation,
     registrar,
     getHost,
     logger,

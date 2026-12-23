@@ -1,3 +1,4 @@
+import { ReviewLine } from "./workpanel/LineComments";
 import { useChatSessionCapability } from "../hooks/use-chat-session-capability";
 import { memo, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -93,18 +94,23 @@ export function ReviewChangeDetails({ message, compact = false, contextLines = 3
               <div className="diff-line hunk">
                 <span className="diff-line-text">{hunk.header}</span>
               </div>
-              {hunk.lines.map((line, lineIndex) => (
-                <div className={cx("diff-line", line.type)} key={lineIndex}>
-                  {numbered && <span className="review-line-number" data-side={line.type === "del" ? "old" : "new"}
-                    aria-label={reviewLineNumber(line) === null ? undefined : t(line.type === "del" ? "panel.review.oldLine" : "panel.review.newLine", { line: reviewLineNumber(line) })}>
-                    {reviewLineNumber(line)}
-                  </span>}
+              {hunk.lines.map((line, lineIndex) => {
+                const number = reviewLineNumber(line);
+                const side = line.type === "del" ? "old" : "new";
+                return <div className={cx("diff-line", line.type)} key={lineIndex}>
+                  {numbered && localToolsAllowed && number !== null
+                    ? <ReviewLine number={number} side={side} anchor={{
+                        key: [change.snapshotId, line.type, number].join(":"),
+                        location: change.path + ":" + number + (side === "old" ? " (deleted)" : ""),
+                        excerpt: line.text.slice(0, 600),
+                      }} />
+                    : numbered && <span className="review-line-number" data-side={side}>{number}</span>}
                   {!numbered && <span className="diff-line-sign" aria-hidden>
                     {line.type === "add" ? "+" : line.type === "del" ? "−" : " "}
                   </span>}
                   <span className="diff-line-text">{line.text}</span>
-                </div>
-              ))}
+                </div>;
+              })}
             </div>
           ))}
         </div>

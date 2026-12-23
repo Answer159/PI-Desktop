@@ -1,7 +1,10 @@
 import { en, type EnglishCatalog } from "../en/index.js";
 
 export const ko = {
+  desk: en.desk,
+  gitPanel: en.gitPanel,
   worktree: {
+    handoff: en.worktree.handoff,
     menu: { group: "Git" },
     newIsolatedSession: "새 격리 세션",
     uncommittedNotIncluded: "프로젝트의 커밋되지 않은 변경 사항은 격리 세션에 포함되지 않습니다.",
@@ -356,6 +359,18 @@ export const ko = {
     sessionMissing: "해당 세션이 더 이상 존재하지 않습니다",
   },
   chat: {
+    sideTitle: en.chat.sideTitle,
+    sideAsk: en.chat.sideAsk,
+    sideHint: en.chat.sideHint,
+    sideInput: en.chat.sideInput,
+    sideSend: en.chat.sideSend,
+    sideThinking: en.chat.sideThinking,
+    sideFailed: en.chat.sideFailed,
+    sideInsert: en.chat.sideInsert,
+    sideInsertFailed: en.chat.sideInsertFailed,
+    sideClear: en.chat.sideClear,
+    sideClose: en.chat.sideClose,
+    sideRemove: en.chat.sideRemove,
     iagentImageTaskAccepted: "iAgent가 요청을 수락했습니다. 이미지 대기 중 · {{model}}",
     iagentGroupRate: "배율 ×{{rate}}",
     iagentTokenPrice: "입력 {{input}} · 출력 {{output}} / 토큰 100만 개",

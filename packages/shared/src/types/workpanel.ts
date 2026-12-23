@@ -3,6 +3,32 @@ import type { UiMessage } from "./messages.js";
 /** Shared public types grouped by the owning application domain. */
 // --- Work panel (review / browser / files / plugin views) ---
 
+export type GitReviewTarget = "uncommitted" | "base" | "commit";
+export type GitPanelFile = {
+  path: string;
+  staged: boolean;
+  untracked: boolean;
+  header: string;
+  hunks: string[];
+};
+export type GitPanelState = {
+  branch: string;
+  head: string;
+  origin: string;
+  version: string;
+  files: GitPanelFile[];
+};
+export type GitPanelAction =
+  | { kind: "stage" | "unstage" | "revert"; file: number; hunk?: number }
+  | { kind: "commit"; message: string }
+  | { kind: "push" }
+  | { kind: "pr"; title: string; base: string };
+export type GitPanelRequest = {
+  sessionId: string;
+  action?: GitPanelAction;
+  version?: string;
+};
+
 export type DiffLineType = "add" | "del" | "context";
 
 export type DiffLine = {

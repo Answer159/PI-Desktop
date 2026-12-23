@@ -9,7 +9,8 @@ import {
   IconRefresh,
   IconWrench,
 } from "../../components/icons";
-import { Badge } from "../../components/ui";
+import { Badge, Button } from "../../components/ui";
+import { WorktreeDialogFrame } from "./WorktreeDialogFrame";
 import { api } from "../../lib/api";
 import { useAppStore } from "../../stores/app-store";
 import {
@@ -131,20 +132,19 @@ export function useWorktreeProjectMenuItems({
   ];
 }
 
-/**
- * A session's isolation rows, when the session has a worktree at all. The
- * sidebar places them in its "Git" group, so no other session pays for them.
- */
+/** Only local project sessions can change their working directory. */
 export function useWorktreeSessionMenuItems({
   sessionId,
   title,
   worktree,
+  localProject,
   running,
   onDone,
 }: {
   sessionId: string;
   title: string;
   worktree?: SessionWorktreeSummary;
+  localProject?: boolean;
   running: boolean;
   onDone: () => void;
 }): SidebarMenuActionItem[] {
@@ -173,9 +173,23 @@ export function useWorktreeSessionMenuItems({
       current = false;
     };
   }, [sessionId, syncable]);
-  if (!worktree) return [];
+  const handoff = localProject
+    ? [sidebarMenuAction({
+        id: "worktree-handoff",
+        label: worktree ? t("worktree.handoff.toLocal") : t("worktree.handoff.toWorktree"),
+        icon: <IconBranch size={14} />,
+        disabled: running || worktree?.status === "missing" || worktree?.status === "creating"
+          || worktree?.setupStatus === "running",
+        onSelect: () => {
+          onDone();
+          open({ kind: worktree ? "toLocal" : "toWorktree", sessionId, title });
+        },
+      })]
+    : [];
+  if (!worktree) return handoff;
   const missing = worktree.status === "missing";
   return [
+    ...handoff,
     sidebarMenuAction({
       id: "worktree-merge",
       label: t("worktree.merge.menu"),
@@ -263,13 +277,61 @@ export function useWorktreeDeleteLossText(sessionId: string): string | null {
   return t("worktree.deleteLoss");
 }
 
+function IsolateSessionDialog({ sessionId, title, onClose }: {
+  sessionId: string;
+  title: string;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const submit = async () => {
+    setBusy(true);
+    try {
+      await api.handoffWorktree(sessionId, "worktree");
+      const { refreshSessions, showToast } = useAppStore.getState();
+      void refreshSessions();
+      showToast(t("worktree.handoff.isolatedDone"), { variant: "success" });
+      onClose();
+    } catch (cause) {
+      setError(worktreeErrorMessage(cause, t));
+      setBusy(false);
+    }
+  };
+  return (
+    <WorktreeDialogFrame
+      id="worktree-handoff"
+      title={t("worktree.handoff.toWorktree")}
+      subtitle={title}
+      busy={busy}
+      onClose={onClose}
+      actions={
+        <>
+          <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
+            {t("common.cancel")}
+          </Button>
+          <Button type="button" variant="primary" disabled={busy} onClick={() => void submit()}>
+            {t("worktree.handoff.toWorktree")}
+          </Button>
+        </>
+      }
+    >
+      <p>{t("worktree.handoff.create")}</p>
+      {error ? <p className="project-delete-dialog-warning" role="alert">{error}</p> : null}
+    </WorktreeDialogFrame>
+  );
+}
+
 /** Renders the open worktree dialog. Mounted once by the sidebar. */
 export function WorktreeDialogs() {
   const dialog = useWorktreeUi((s) => s.dialog);
   const close = useWorktreeUi((s) => s.close);
   if (!dialog) return null;
-  if (dialog.kind === "merge") {
-    return <WorktreeMergeDialog sessionId={dialog.sessionId} title={dialog.title} onClose={close} />;
+  if (dialog.kind === "toWorktree") {
+    return <IsolateSessionDialog sessionId={dialog.sessionId} title={dialog.title} onClose={close} />;
+  }
+  if (dialog.kind === "merge" || dialog.kind === "toLocal") {
+    return <WorktreeMergeDialog sessionId={dialog.sessionId} title={dialog.title} toLocal={dialog.kind === "toLocal"} onClose={close} />;
   }
   if (dialog.kind === "setupLog") {
     return <WorktreeSetupLogDialog sessionId={dialog.sessionId} title={dialog.title} onClose={close} />;

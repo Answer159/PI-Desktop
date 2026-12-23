@@ -33,7 +33,7 @@ test("only local project messages and finished replies offer saving from the pan
 
 test("saves preserve existing notes, serialize rapid clicks and recover from errors", async (t) => {
   const { load } = await slotSsr(t);
-  const { addMessageToProjectMemory } = await load("/src/lib/chat-project-memory.ts");
+  const { addMessageToProjectMemory, suggestProjectMemories } = await load("/src/lib/chat-project-memory.ts");
   const original = globalThis.window;
   t.after(() => { globalThis.window = original; });
   let memory = { content: "Earlier note" };
@@ -60,6 +60,14 @@ test("saves preserve existing notes, serialize rapid clicks and recover from err
   rejectWrite = false;
   await save("Retry");
   assert.equal(memory.content, "Earlier note\n\nDecision\n\nReply\n\nRetry");
+  const notes = suggestProjectMemories([
+    "Done", "- This project uses pnpm.", "项目必须运行测试", "项目必须运行测试", "Always use API_KEY=abc",
+    "```", "Never persist code in a fence", "```",
+  ].join("\n"));
+  assert.deepEqual(notes, ["This project uses pnpm.", "项目必须运行测试"]);
+  await addMessageToProjectMemory(session.projectPath, [...notes, "Earlier note"], "pane / reply");
+  assert.deepEqual(memory.entries.slice(-2).map(e => e.title), ["pane / reply", "pane / reply"]);
+  assert.equal(await addMessageToProjectMemory(session.projectPath, notes), "duplicate");
   groups.pop();
   await assert.rejects(save("No longer owned"));
 });

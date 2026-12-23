@@ -1,7 +1,10 @@
 import { en, type EnglishCatalog } from "../en/index.js";
 
 export const tr = {
+  desk: en.desk,
+  gitPanel: en.gitPanel,
   worktree: {
+    handoff: en.worktree.handoff,
     menu: { group: "Git" },
     newIsolatedSession: "Yeni yalıtılmış oturum",
     uncommittedNotIncluded: "Projedeki commit edilmemiş değişiklikler yalıtılmış oturuma dahil edilmez.",
@@ -356,6 +359,18 @@ export const tr = {
     sessionMissing: "Bu oturum artık mevcut değil",
   },
   chat: {
+    sideTitle: en.chat.sideTitle,
+    sideAsk: en.chat.sideAsk,
+    sideHint: en.chat.sideHint,
+    sideInput: en.chat.sideInput,
+    sideSend: en.chat.sideSend,
+    sideThinking: en.chat.sideThinking,
+    sideFailed: en.chat.sideFailed,
+    sideInsert: en.chat.sideInsert,
+    sideInsertFailed: en.chat.sideInsertFailed,
+    sideClear: en.chat.sideClear,
+    sideClose: en.chat.sideClose,
+    sideRemove: en.chat.sideRemove,
     iagentImageTaskAccepted: "iAgent isteği kabul etti. Görsel bekleniyor · {{model}}",
     iagentGroupRate: "Çarpan ×{{rate}}",
     iagentTokenPrice: "Girdi {{input}} · Çıktı {{output}} / 1 M token",

@@ -14,7 +14,7 @@ import {
   visionFromModelConfig,
 } from "@pi-desktop/agent-runtime";
 import {
-  type CommandShellCatalog,
+  type AppSettings, type CommandShellCatalog, type SessionSummary,
   GEN_UI_DIRECTORY_NAME,
   iagentThinkingLevel,
   imageGenerationBindings,
@@ -363,26 +363,14 @@ export function createSessionLaunchRuntime({
     }
   }
 
-  async function resolveAgentRuntimeLaunch(
-    sessionId: string,
-    session: any,
-    settings: any,
-    overrides: {
-      mode?: Mode;
-      turnId?: string;
-      providerId?: string;
-      modelId?: string;
-      thinkingLevel?: SessionThinkingLevel;
-    } = {},
+  // One-shot requests need the selected model without touching MCP or the running agent's grants.
+  async function resolveSessionModel(
+    session: Pick<SessionSummary, "modelId" | "providerId" | "thinkingLevel">,
+    settings: AppSettings,
+    overrides: { providerId?: string; modelId?: string; thinkingLevel?: SessionThinkingLevel } = {},
   ) {
     if (!runtimeState.host) throw new Error("host unavailable");
     await modelsDevCatalog.ensureLoaded();
-    const remoteWorkspace = session.remoteWorkspace as { hostKey: string; path: string } | undefined;
-    const remoteBoot = remoteWorkspace ? getActiveRemoteHostsBoot() : null;
-    if (remoteWorkspace && !remoteBoot) throw new Error("remote host unavailable");
-    const commandShell = remoteWorkspace
-      ? await remoteBoot!.workspaceCommandShell(remoteWorkspace.hostKey)
-      : (await resolveEffectiveCommandShell()).effective!;
     const savedProviders = await runtimeState.host!.call<{ providers: RuntimeProvider[] }>(
       "providers.list",
       { includeDisabled: false },
@@ -452,13 +440,9 @@ export function createSessionLaunchRuntime({
       modelId = managed.modelId;
       secret = { value: managed.value };
     }
-    // The authenticated collection owns a vendor account's available model IDs
-    // and wire endpoint. models.dev owns metadata; one account can span multiple
-    // wire APIs and gateway catalogs.
+    // A vendor account can span multiple wire APIs, so use its authenticated model bindings.
     const vendorBinding = isVendorAccount
-      ? await vendorOAuth
-          .bindingFor(provider.id, modelId)
-          .catch(() => undefined)
+      ? await vendorOAuth.bindingFor(provider.id, modelId).catch(() => undefined)
       : undefined;
     if (isVendorAccount && !vendorBinding) {
       throw Object.assign(
@@ -477,18 +461,11 @@ export function createSessionLaunchRuntime({
         apiStyle,
         modelId,
       });
-    // The stored binding owns the model's effective capabilities: an explicit
-    // supportsImages/supportsDocuments pin must reach the send path even when
-    // the catalog row (or a catalog miss on a custom provider) disagrees, and
-    // the alias/id spelling a custom endpoint serves must not pick a catalog
-    // row that would undo it (#2120). The subagent path and enrichProvider
-    // already apply the binding; the main session was the one path that
-    // dropped it. Without a stored binding the catalog answer stands.
+    // A binding's image/document pins override even an aliased or absent catalog entry (#2120).
     const boundModelConfig = storedModel
       ? modelConfigWithBinding(catalogModelConfig, storedModel)
       : catalogModelConfig;
-    // The saved endpoint can serve a different window from the published model.
-    // Follow its discovered value for catalog-owned bindings, like the inspector.
+    // Only catalog-owned windows follow the endpoint discovery cache.
     const discoveredWindow = !isVendorAccount && storedModel?.contextWindowSource === "catalog"
       ? await discoveredContextWindow(provider, modelId)
       : undefined;
@@ -498,11 +475,7 @@ export function createSessionLaunchRuntime({
       catalogContextWindow: discoveredWindow,
       limit: { ...boundModelConfig.limit, context: discoveredWindow },
     };
-    // Only a pure image-generation endpoint is rejected: a model the user
-    // marked for image generation that also supports conversation keeps its
-    // chat eligibility (#2253). The catalog row (or a catalog miss on a custom
-    // provider) owns the modalities answer; an unknown custom model stays
-    // chat-eligible.
+    // Reject only known image-only endpoints. Mixed and unknown models stay chat-eligible (#2253).
     if (isImageOnlyChatModel(
       imageGenerationBindings(settings.imageGenerationModels, settings.imageGeneration),
       provider.id,
@@ -524,6 +497,47 @@ export function createSessionLaunchRuntime({
       isManaged ? iagentThinkingLevel(requestedThinkingLevel, thinkingCapabilities.supportedThinkingLevels)
         : requestedThinkingLevel,
     );
+    return {
+      savedProviders, providers, storedModel, thinkingLevel,
+      provider: {
+        id: provider.id,
+        name: provider.name,
+        vendorKey: provider.vendorKey,
+        baseUrl,
+        modelId,
+        apiKey: secret.value || "",
+        authKind: provider.authKind,
+        extensionAgentKey: provider.extensionAgentKey,
+        apiStyle,
+        ...optionalProviderHeaders(provider.headers),
+        supportsReasoning: thinkingCapabilities.supportsReasoning,
+        supportsVision: visionFromModelConfig(modelConfig),
+        supportedThinkingLevels: [...thinkingCapabilities.supportedThinkingLevels],
+        ...(modelConfig ? { modelConfig } : {}),
+      },
+    };
+  }
+
+  async function resolveAgentRuntimeLaunch(
+    sessionId: string,
+    session: any,
+    settings: any,
+    overrides: {
+      mode?: Mode;
+      turnId?: string;
+      providerId?: string;
+      modelId?: string;
+      thinkingLevel?: SessionThinkingLevel;
+    } = {},
+  ) {
+    if (!runtimeState.host) throw new Error("host unavailable");
+    const remoteWorkspace = session.remoteWorkspace as { hostKey: string; path: string } | undefined;
+    const remoteBoot = remoteWorkspace ? getActiveRemoteHostsBoot() : null;
+    if (remoteWorkspace && !remoteBoot) throw new Error("remote host unavailable");
+    const commandShell = remoteWorkspace
+      ? await remoteBoot!.workspaceCommandShell(remoteWorkspace.hostKey)
+      : (await resolveEffectiveCommandShell()).effective!;
+    const { provider, providers, savedProviders, storedModel, thinkingLevel } = await resolveSessionModel(session, settings, overrides);
     const projectPath =
       typeof session.projectPath === "string" && session.projectPath.trim()
         ? session.projectPath.trim()
@@ -827,7 +841,7 @@ export function createSessionLaunchRuntime({
     }
     return {
       providerId: provider.id,
-      modelId,
+      modelId: provider.modelId,
       projectPath,
       workspaceRoot,
       sidecarParams: {
@@ -867,22 +881,7 @@ export function createSessionLaunchRuntime({
         customSystemPrompt,
         projectInstructions,
         projectMemory,
-        provider: {
-          id: provider.id,
-          name: provider.name,
-          vendorKey: provider.vendorKey,
-          baseUrl,
-          modelId,
-          apiKey: secret.value || "",
-          authKind: provider.authKind,
-          extensionAgentKey: provider.extensionAgentKey,
-          apiStyle,
-          ...optionalProviderHeaders(provider.headers),
-          supportsReasoning: thinkingCapabilities.supportsReasoning,
-          supportsVision: visionFromModelConfig(modelConfig),
-          supportedThinkingLevels: [...thinkingCapabilities.supportedThinkingLevels],
-          ...(modelConfig ? { modelConfig } : {}),
-        },
+        provider,
         pluginTools: [
           ...plugins
             .getTools()
@@ -939,5 +938,6 @@ export function createSessionLaunchRuntime({
     loadUserSkillBody,
     resolveEffectiveCommandShell,
     resolveAgentRuntimeLaunch,
+    resolveSessionModel,
   };
 }

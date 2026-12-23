@@ -1,0 +1,48 @@
+.side-chat {
+  position: fixed;
+  inset: 54px 12px auto auto;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(384px, calc(100vw - 24px));
+  max-height: calc(100vh - 72px);
+  padding: 16px;
+  border: 1px solid var(--ds-border-default);
+  border-radius: var(--radius-lg);
+  background: var(--ds-bg-elevated-opaque);
+  box-shadow: var(--ds-raised-shadow);
+  color: var(--ds-text-primary);
+  font-size: var(--text-md);
+  line-height: var(--leading-relaxed);
+  overflow-wrap: anywhere;
+}
+
+.side-chat header, .side-chat .side-excerpt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.side-chat strong, .side-chat blockquote { flex: 1; }
+.side-chat small, .side-chat blockquote { color: var(--ds-text-secondary); }
+
+.side-chat blockquote {
+  max-height: 4.5em;
+  overflow-y: auto;
+  margin: 0;
+  border-inline-start: 2px solid var(--ds-accent);
+  padding-inline-start: 10px;
+}
+
+.side-chat [role="log"] { overflow-y: auto; user-select: text; }
+.side-chat article { white-space: pre-wrap; padding-block: 6px; }
+.side-chat article p {
+  margin: 6px 0;
+  background: var(--ds-tile);
+  border-radius: var(--radius-md);
+  padding: 8px 12px;
+}
+.side-chat form { display: grid; gap: 8px; }
+.side-chat form > .btn { justify-self: end; }
+.side-chat textarea { resize: vertical; max-height: 24vh; }

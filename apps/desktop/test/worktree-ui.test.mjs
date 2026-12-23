@@ -146,9 +146,13 @@ test("the sidebar badges isolated sessions and leaves ordinary ones unchanged", 
   assert.ok(row("broken-setup").includes(en.badge.setupFailed));
 });
 
-test("only isolated sessions get worktree menu items, disabled while running or missing", () => {
+test("local projects can hand off, disabled while running or missing", () => {
   const props = { sessionId: "s1", title: "Task", running: false, onDone() {} };
   assert.equal(wrap(createElement(SessionItems, props)), "");
+  props.localProject = true;
+  const local = wrap(createElement(SessionItems, props));
+  assert.match(local, /data-action="worktree-handoff"/);
+  assert.doesNotMatch(local, /worktree-merge/);
 
   const idle = wrap(
     createElement(SessionItems, {
@@ -157,6 +161,7 @@ test("only isolated sessions get worktree menu items, disabled while running or 
     }),
   );
   assert.match(idle, /data-action="worktree-merge"/);
+  assert.match(idle, /data-action="worktree-handoff"/);
   assert.doesNotMatch(idle, /data-action="worktree-merge"[^>]*disabled/);
   assert.match(idle, /data-action="worktree-reveal"/);
   assert.match(idle, /data-action="worktree-setup-log"/);
@@ -172,6 +177,7 @@ test("only isolated sessions get worktree menu items, disabled while running or 
     }),
   );
   assert.match(running, /data-action="worktree-merge"[^>]*disabled/);
+  assert.match(running, /data-action="worktree-handoff"[^>]*disabled/);
   assert.doesNotMatch(running, /worktree-setup-log/);
 
   const missing = wrap(
@@ -181,6 +187,7 @@ test("only isolated sessions get worktree menu items, disabled while running or 
     }),
   );
   assert.match(missing, /data-action="worktree-merge"[^>]*disabled/);
+  assert.match(missing, /data-action="worktree-handoff"[^>]*disabled/);
   assert.match(missing, /data-action="worktree-reveal"[^>]*disabled/);
 
   const project = wrap(

@@ -125,6 +125,15 @@ export class ComposerDraftBridge {
     return this.snapshot(this.require().draft, pluginId);
   }
 
+  /** Append a reviewed reply without replacing a selection or moving another session's draft. */
+  appendToSession(sessionId: string, text: string): boolean {
+    const live = this.sync();
+    if (!live || live.draft.sessionId !== sessionId || holdsDraftChip(live.draft, text)) return false;
+    const next = live.draft.text ? live.draft.text + "\n\n" + text : text;
+    this.commit(live, next, [...live.draft.references], next.length, true);
+    return true;
+  }
+
   /** Put plain text at the caret, replacing the selection, and focus the input. */
   insertText(text: string): PluginDraftWriteResult {
     const { handle, draft } = this.require();

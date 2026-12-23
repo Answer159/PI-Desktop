@@ -913,6 +913,14 @@
   absent; do not reintroduce them.
 */
 
+.conversation-topbar .ct-project-controls {
+  display: inline-flex;
+  align-items: center;
+  padding-inline-end: 2px;
+  margin-inline-end: 2px;
+  border-inline-end: 1px solid var(--ds-border-default);
+}
+
 .conversation-topbar .ct-actions {
   display: inline-flex;
   align-items: center;

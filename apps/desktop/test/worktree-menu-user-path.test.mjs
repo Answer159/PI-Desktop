@@ -25,6 +25,11 @@ import { sidebarMenuAction, sidebarMenuSubmenu } from "../../apps/desktop/src/li
 import { WorktreeBadge, useWorktreeProjectMenuItems, useWorktreeSessionMenuItems } from "../../apps/desktop/src/features/worktree/WorktreeSidebarParts";
 import { WorktreeBehindWatcher } from "../../apps/desktop/src/features/worktree/WorktreeBehind";
 import { WorktreeMergeDialog } from "../../apps/desktop/src/features/worktree/WorktreeMergeDialog";
+import { CodeReview } from "../../apps/desktop/src/components/workpanel/CodeReview";
+import { LineComments, ReviewLine } from "../../apps/desktop/src/components/workpanel/LineComments";
+import { ProjectActions } from "../../apps/desktop/src/features/projects/ProjectActions";
+import { runPaletteCommand } from "../../apps/desktop/src/lib/commands";
+import { GitPanel } from "../../apps/desktop/src/components/workpanel/GitPanel";
 import { useAppStore } from "../../apps/desktop/src/stores/app-store";
 
 await i18n.use(initReactI18next).init({ lng: "en", keySeparator: false,
@@ -38,9 +43,34 @@ const probes = {
 const pending = [];
 const behind = { stale: 2, current: 0 };
 const synced = [];
+const gitActions = [];
+const followUps = [];
+let commandRun;
+let reviewCalls = 0;
+let patch = "+ old diff";
 let behindAllCalls = 0;
 window.piDesktop = { platform: "linux", on() { return () => {}; },
   invoke(channel, payload) {
+    if (channel === IPC.invoke.workspaceGitReview) return Promise.resolve({ ok: true, data: patch });
+    if (channel === IPC.invoke.agentReadOnly) {
+      reviewCalls++;
+      return Promise.resolve({ ok: true, data: JSON.stringify([
+        { priority: 2, location: "src/b.ts:2", issue: "minor" },
+        { priority: 0, location: "src/a.ts:7", issue: "critical" },
+      ]) });
+    }
+    if (channel === IPC.invoke.projectActionRun) {
+      commandRun = payload;
+      return Promise.resolve({ ok: true, data: { ok: true } });
+    }
+    if (channel === IPC.invoke.workspaceGitPanel) {
+      if (payload.action) gitActions.push(payload);
+      return Promise.resolve({ ok: true, data: {
+        branch: "topic", head: "a".repeat(40), origin: "https://github.com/example/repo", version: "v1",
+        files: [{ path: "example.txt", staged: !!payload.action, untracked: false,
+          header: "diff --git a/example.txt b/example.txt", hunks: ["@@ -1 +1 @@","@@ -20 +20 @@"] }],
+      } });
+    }
     if (channel === IPC.invoke.worktreeBehind) return Promise.resolve({ ok: true, data: behind[payload.sessionId] });
     if (channel === IPC.invoke.worktreeBehindAll) {
       behindAllCalls += 1;
@@ -155,6 +185,79 @@ window.menuProbe = async () => {
   const confirm = document.querySelector('[data-action="worktree-merge-confirm"]');
   check(confirm && !confirm.disabled, "merge preview stuck loading under StrictMode");
   check(document.body.textContent.includes("f.txt"), "preview files not shown");
+  useAppStore.setState({ activeSessionId: "s1" });
+  flushSync(() => dialogRoot.render(React.createElement(GitPanel)));
+  document.querySelector("#root button").click();
+  await settle();
+  const gitDialog = document.querySelector('[data-worktree-dialog="git-panel"]');
+  check(gitDialog?.textContent.includes("example.txt"), "missing live changes");
+  gitDialog.querySelector("summary").click();
+  const gitButtons = key => [...gitDialog.querySelectorAll("button")].filter(b => b.textContent === i18n.t("gitPanel." + key));
+  gitButtons("revert")[2].click();
+  await settle();
+  check(!gitActions.length && gitButtons("confirm").length, "discard requires confirmation");
+  gitButtons("cancel")[0].click();
+  await settle();
+  gitButtons("stage")[2].click();
+  await settle();
+  const staged = gitActions[0];
+  check(staged?.sessionId === "s1" && staged.version === "v1" && staged.action.kind === "stage"
+    && staged.action.file === 0 && staged.action.hunk === 1 && gitButtons("commit").length, "wrong hunk staged");
+  gitButtons("push")[0].click();
+  await settle();
+  check(gitActions.length === 1 && gitButtons("confirm").length, "push requires confirmation");
+  useAppStore.setState({ sendPrompt: async (content, _, id) => { followUps.push({ content, id }); return true; } });
+  flushSync(() => dialogRoot.render(<CodeReview sessionId="s1" />));
+  await runPaletteCommand("builtin.agent.review");
+  await settle();
+  const deskButton = key => [...document.querySelectorAll("button")].find(b => b.textContent === i18n.t("desk." + key));
+  deskButton("preview").click();
+  await settle();
+  check(!reviewCalls && document.body.textContent.includes(patch), "must preview before sending");
+  patch = "+ changed diff";
+  deskButton("analyze").click();
+  await settle();
+  check(!reviewCalls && document.body.textContent.includes(patch), "stale preview was sent");
+  deskButton("analyze").click();
+  await settle();
+  document.querySelector('[data-worktree-dialog="code-review"] input[type="checkbox"]').click();
+  await settle();
+  deskButton("fix").click();
+  await settle();
+  check(reviewCalls === 1 && followUps[0].id === "s1" && followUps[0].content.includes("critical")
+    && !followUps[0].content.includes("minor"), "selected findings not forwarded correctly");
+  const typeInto = (element, value) => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value").set.call(element, value);
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  flushSync(() => dialogRoot.render(<LineComments sessionId="s1">
+    {[1,2].map(n => <ReviewLine key={n} side="new" number={n} anchor={{ key: String(n), location: "a.ts:" + n, excerpt: "line " + n }} />)}
+  </LineComments>));
+  for (let n = 0; n < 2; n++) {
+    document.querySelectorAll(".review-line-number")[n].click();
+    await settle();
+    typeInto(document.querySelector('[data-worktree-dialog="review-line"] textarea'), "comment " + n);
+    await settle();
+    deskButton("save").click();
+    await settle();
+  }
+  check(followUps.length === 1, "comments sent without confirmation");
+  document.querySelector(".review-history-selector button").click();
+  await settle();
+  check(followUps.length === 2 && followUps[1].content.includes("a.ts:1") && followUps[1].content.includes("comment 1"), "missing comments");
+  flushSync(() => dialogRoot.render(<ProjectActions sessionId="s1" project="/repo" />));
+  document.querySelector("#root button").click();
+  await settle();
+  typeInto(document.querySelector('[data-worktree-dialog="project-actions"] input'), "pnpm test");
+  await settle();
+  deskButton("save").click();
+  await settle();
+  check(!commandRun, "saving a shortcut must not execute it");
+  document.querySelector("#root button").click();
+  await settle();
+  deskButton("run").click();
+  await settle();
+  check(commandRun?.command === "pnpm test" && commandRun.sessionId === "s1", "project shortcut lost binding");
   flushSync(() => dialogRoot.unmount());
 
   // The sidebar marker: the watcher reads every session's count in the
@@ -290,7 +393,7 @@ window.menuProbe = async () => {
 };
 `;
 
-test("sidebar submenu opens on hover, click, and keyboard; worktree actions still work", {
+test("sidebar menus, worktrees, Git, code review, line feedback and project actions", {
   skip: process.platform === "linux" && !process.env.DISPLAY ? "Electron requires a display" : false,
 }, async () => {
   const temp = await mkdtemp(join(root, "apps/desktop/.worktree-menu-ui-"));
@@ -318,6 +421,8 @@ app.setPath("userData", path.join(__dirname, "profile"));
 app.whenReady().then(async () => {
   const win = new BrowserWindow({ show: false, width: 800, height: 600,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } });
+  win.webContents.on("console-message", event => console.error(event.message));
+  win.webContents.on("render-process-gone", (_, details) => { console.error(details.reason); app.exit(1); });
   try {
     await win.loadFile(path.join(__dirname, "index.html"));
     console.log("MENU_PROBE " + JSON.stringify(await win.webContents.executeJavaScript("window.menuProbe()")));
@@ -332,7 +437,7 @@ app.whenReady().then(async () => {
       stream.setEncoding("utf8");
       stream.on("data", (chunk) => { output += chunk; });
     }
-    const timer = setTimeout(() => child.kill("SIGKILL"), 45_000);
+    const timer = setTimeout(() => child.kill("SIGKILL"), 120_000);
     let code;
     try {
       code = await new Promise((resolve, reject) => { child.once("error", reject); child.once("close", resolve); });
@@ -342,6 +447,6 @@ app.whenReady().then(async () => {
     assert.ok(line, output.slice(-6000));
     assert.deepEqual(JSON.parse(line.slice("MENU_PROBE ".length)), { passed: true });
   } finally {
-    await rm(temp, { recursive: true, force: true });
+    await rm(temp, { recursive: true, force: true, maxRetries: 5 });
   }
 });

@@ -2,6 +2,15 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhCNEntries: ChangelogEntry[] = [
   {
+    version: "0.24.25",
+    date: "2026-12-23",
+    highlights: [
+      "在旁路对话中提问，主任务继续运行。用 /review 审查代码，勾选要修复的问题，或一次发送多条行内评论。",
+      "在 Git 面板按文件或区块暂存、提交、推送和创建拉取请求。切换本地项目与工作树时保留当前会话。",
+      "可保存启动、测试和构建命令，确认后再写入项目记忆。助手会按模型系列调整系统提示词。",
+    ],
+  },
+  {
     version: "0.24.24",
     date: "2026-12-23",
     highlights: [

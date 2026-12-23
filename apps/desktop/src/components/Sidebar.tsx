@@ -1631,6 +1631,7 @@ export function Sidebar({
     sessionId: menuSession?.id ?? "",
     title: taskTitle(menuSession?.title),
     worktree: menuSession?.worktree,
+    localProject: Boolean(menuSession?.projectPath && !menuSession.remoteWorkspace && (!menuSession.source || menuSession.source === "desktop")),
     running: Boolean(menuSession && runningSessions[menuSession.id]),
     onDone: () => closeMenus(false),
   });
@@ -1645,7 +1646,6 @@ export function Sidebar({
     projectName: menuProject?.name ?? "",
     onDone: () => closeMenus(false),
   });
-
 
   const onMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     sidebarMenuKeyDown(event, closeMenus);

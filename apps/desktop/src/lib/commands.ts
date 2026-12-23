@@ -15,6 +15,11 @@ export async function runPaletteCommand(commandId: string): Promise<void> {
     case "builtin.session.new":
       await store.newSession();
       break;
+    case "builtin.agent.review":
+      if (window.dispatchEvent(new Event("pi:review", { cancelable: true }))) {
+        throw new Error(i18n.t("desk.local"));
+      }
+      break;
     case "builtin.agent.compact":
       await store.compactContext();
       break;

@@ -62,6 +62,10 @@ describe("mode-specific system prompts", () => {
     const prompt = composeModeSystemPrompt("agent", "base instructions");
 
     expect(prompt).toContain("operating in Agent mode");
+    expect(prompt).toContain("answer without changing files");
+    expect(prompt).toContain("findings ordered by severity");
+    expect(prompt).toContain("Start with focused checks");
+    expect(composeModeSystemPrompt("goal")).not.toContain("make the smallest complete change");
     expect(prompt).not.toContain("Do not use Write, Edit");
     expect(prompt).not.toContain("SubmitGoal");
   });

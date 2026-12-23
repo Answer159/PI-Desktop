@@ -1,5 +1,32 @@
 # E2E Scenarios: Conversation and Sessions
 
+## Local project tools
+
+- While an agent runs, ask about a selection in side chat. Verify no tool
+  use, no change to the parent task and explicit insertion into a draft.
+  Switch sessions mid-request and verify the late reply is discarded.
+- From a finished reply, review proposed conventions. Ignore one, save the
+  rest, and repeat. Only unique confirmed notes belong to the source project.
+- Open `/review`, inspect the working changes, a base branch and a commit.
+  Change the diff after preview. The new preview must appear before sending.
+  Choose one finding and verify only that finding returns to the task.
+- Add two review-line comments, edit one, then send. Check that one follow-up
+  names both locations and the correct old or new line text.
+- Save a build command, reopen the same project and run it. Saving must not
+  execute it. Check the normal permission decision and background task list.
+- In a disposable Git repo stage one hunk, unstage it and cancel a discard.
+  Check that the remaining changes are intact. Use a mock remote to verify
+  push and PR confirmation. Do not publish to a real repository.
+
+## Agent instructions by intent
+
+With a recording test provider, inspect the effective system instructions
+on a new Agent session. Check that questions and reviews leave files alone,
+implementation includes focused verification, and status reports distinguish
+observed results from gaps. Repeat with a custom SYSTEM.md and confirm that
+only the persona changes. Switch to Plan and check the read-only SubmitPlan
+contract replaces Agent implementation guidance.
+
 ## E2E-CODEX-images-and-approvals
 
 In a local Agent session, choose **Approve for me** and switch between PI,

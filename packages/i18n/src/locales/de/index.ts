@@ -1,7 +1,10 @@
 import { en, type EnglishCatalog } from "../en/index.js";
 
 export const de = {
+  desk: en.desk,
+  gitPanel: en.gitPanel,
   "worktree": {
+    handoff: en.worktree.handoff,
     "menu": { "group": "Git" },
     "newIsolatedSession": "Neue isolierte Sitzung",
     "uncommittedNotIncluded": "Nicht committete Änderungen im Projekt werden nicht in die isolierte Sitzung übernommen.",
@@ -347,6 +350,18 @@ export const de = {
     sessionMissing: "Diese Sitzung existiert nicht mehr",
   },
   "chat": {
+    sideTitle: en.chat.sideTitle,
+    sideAsk: en.chat.sideAsk,
+    sideHint: en.chat.sideHint,
+    sideInput: en.chat.sideInput,
+    sideSend: en.chat.sideSend,
+    sideThinking: en.chat.sideThinking,
+    sideFailed: en.chat.sideFailed,
+    sideInsert: en.chat.sideInsert,
+    sideInsertFailed: en.chat.sideInsertFailed,
+    sideClear: en.chat.sideClear,
+    sideClose: en.chat.sideClose,
+    sideRemove: en.chat.sideRemove,
     "iagentImageTaskAccepted": "iAgent hat den Auftrag angenommen. Bild steht aus · {{model}}",
     iagentGroupRate: "Faktor ×{{rate}}",
     iagentTokenPrice: "Eingabe {{input}} · Ausgabe {{output}} / 1 Mio. Token",

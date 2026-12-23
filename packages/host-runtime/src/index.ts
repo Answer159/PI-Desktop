@@ -14,6 +14,7 @@ export * from "./plan-dispatch.js";
 export * from "./workspace-files.js";
 export * from "./external-files.js";
 export * from "./workspace-diff.js";
+export * from "./git-panel.js";
 export * from "./live-work/operation-ledger.js";
 export * from "./live-work/intent.js";
 export * from "./live-work/coordinator.js";

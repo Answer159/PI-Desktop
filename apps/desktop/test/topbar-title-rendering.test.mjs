@@ -69,7 +69,7 @@ test("topbar renders the session's project crumb and preserves complete titles",
         const html = render(
           {
             activeSessionId: "title-test",
-            sessions: [{ id: "title-test", title, projectPath: "/project" }],
+            sessions: [{ id: "title-test", title, mode: "agent", projectPath: "/project" }],
             projectMeta: { "/project": { name: "Project" } },
           },
           sidebarCollapsed,
@@ -81,6 +81,9 @@ test("topbar renders the session's project crumb and preserves complete titles",
         );
 
         assert.ok(trigger, "the title keeps a real, labelled rename trigger");
+        for (const label of [catalogs.en.desk.review, catalogs.en.chat.sideTitle, catalogs.en.gitPanel.title, catalogs.en.desk.actions]) {
+          assert.ok(html.includes('aria-label="' + label + '"'), "missing local action " + label);
+        }
         assert.equal(trigger[2], expected, "the full title is never shortened for width");
         assert.equal(
           trigger[1],
@@ -135,7 +138,10 @@ test("a running temporary session keeps only the title", async () => {
       runningSessions: { "temp-test": true },
     });
 
-    assert.ok(!html.includes("ct-project"), "a running session cannot move");
+    assert.doesNotMatch(html, /class="ct-project[ "]/, "no project crumb while running");
+    assert.ok(!html.includes('data-action="conversation-project"'), "a running session cannot move");
+    assert.ok(html.includes('aria-label="' + catalogs.en.chat.sideTitle + '"'), "side chat stays available");
+    assert.ok(!html.includes('aria-label="' + catalogs.en.gitPanel.title + '"'), "no Git controls without a project");
     assert.ok(!html.includes('class="ct-sep"'), "no separator without a project");
   });
 });
@@ -178,6 +184,7 @@ test("a remote session shows its remote workspace label and keeps the title read
       "the remote label replaces the local project name",
     );
     assert.ok(!html.includes("Local project"));
+    assert.ok(!html.includes("ct-project-controls"));
     assert.ok(!html.includes("ct-title-trigger"), "host-owned titles are not editable here");
     assert.match(html, /<h1 class="ct-title">Remote build<\/h1>/);
     assert.ok(html.includes("Remote · builder"));

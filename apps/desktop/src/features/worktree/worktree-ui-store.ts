@@ -3,6 +3,8 @@ import { create } from "zustand";
 /** The one worktree dialog that is open, if any (ADR 0329). */
 export type WorktreeDialog =
   | { kind: "merge"; sessionId: string; title: string }
+  | { kind: "toLocal"; sessionId: string; title: string }
+  | { kind: "toWorktree"; sessionId: string; title: string }
   | { kind: "setupLog"; sessionId: string; title: string }
   | { kind: "setupCommand"; projectPath: string; projectName: string };
 

@@ -1002,5 +1002,17 @@
   font-family: var(--font-mono); font-size: var(--text-2xs); user-select: none;
 }
 
+.review-history .btn.review-line-number {
+  flex-basis: 7ch;
+  justify-content: flex-end;
+  min-height: 0;
+  height: auto;
+  align-self: flex-start;
+  padding: 3px 4px;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--ds-text-secondary);
+}
+
 .review-history.is-nowrap .review-change-diff .diff-line { min-width: max-content; }
 .review-history.is-nowrap .diff-line-text { white-space: pre; overflow-wrap: normal; }

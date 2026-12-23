@@ -23,10 +23,12 @@ type WorktreePreviewState = WorktreeMergePreview & { notice?: string };
 export function WorktreeMergeDialog({
   sessionId,
   title,
+  toLocal = false,
   onClose,
 }: {
   sessionId: string;
   title: string;
+  toLocal?: boolean;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -60,18 +62,22 @@ export function WorktreeMergeDialog({
   const merge = async (preview: WorktreeMergePreview) => {
     setBusy(true);
     try {
-      const outcome = await api.mergeWorktree(sessionId, preview.previewToken);
-      if (!alive.current) return;
-      showToast(
-        outcome.result === "merged"
-          ? t("worktree.merge.success", { branch: preview.ownerBranch })
-          : t("worktree.merge.nothing"),
-        { variant: outcome.result === "merged" ? "success" : "info" },
-      );
+      if (toLocal) {
+        await api.handoffWorktree(sessionId, "local", preview.previewToken);
+        showToast(t("worktree.handoff.localDone"), { variant: "success" });
+      } else {
+        const outcome = await api.mergeWorktree(sessionId, preview.previewToken);
+        showToast(
+          outcome.result === "merged"
+            ? t("worktree.merge.success", { branch: preview.ownerBranch })
+            : t("worktree.merge.nothing"),
+          { variant: outcome.result === "merged" ? "success" : "info" },
+        );
+      }
       void refreshSessions();
       // Other sessions of the project are now behind it.
       useWorktreeUi.getState().refreshBehind();
-      onClose();
+      if (alive.current) onClose();
     } catch (error) {
       if (!alive.current) return;
       const failure = mergeFailureState(error, t);
@@ -94,7 +100,7 @@ export function WorktreeMergeDialog({
   return (
     <WorktreeDialogFrame
       id="worktree-merge"
-      title={t("worktree.merge.title")}
+      title={toLocal ? t("worktree.handoff.toLocal") : t("worktree.merge.title")}
       subtitle={title}
       busy={busy}
       onClose={onClose}
@@ -103,7 +109,7 @@ export function WorktreeMergeDialog({
           <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          {ready && !empty ? (
+          {ready && (!empty || toLocal) ? (
             <Button
               type="button"
               variant="primary"
@@ -111,7 +117,7 @@ export function WorktreeMergeDialog({
               data-action="worktree-merge-confirm"
               onClick={() => void merge(ready)}
             >
-              {busy ? t("worktree.merge.merging") : t("worktree.merge.confirm")}
+              {busy ? t("worktree.merge.merging") : toLocal ? t("worktree.handoff.toLocal") : t("worktree.merge.confirm")}
             </Button>
           ) : null}
         </>
@@ -135,6 +141,7 @@ export function WorktreeMergeDialog({
           </ul>
         </div>
       ) : null}
+      {toLocal && ready ? <p>{t("worktree.handoff.return")}</p> : null}
       {ready ? (
         empty ? (
           <p>{t("worktree.merge.nothing")}</p>

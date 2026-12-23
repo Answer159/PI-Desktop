@@ -1622,6 +1622,22 @@ describe("custom system prompt files (issue #542)", () => {
     return (runtime as any).agent.state.systemPrompt as string;
   }
 
+  it.each([
+    ["openai/gpt-5-codex", "Track the requested outcome"],
+    ["claude-opus-4-6", "Group independent inspections"],
+    ["gemini-3.8-flash", "latest corrections"],
+    ["deepseek-v4", "actual tool result"],
+    ["qwen3-coder", "declared argument names"],
+    ["glm-5", "declared argument names"],
+  ])("composes guidance for %s without replacing the persona or mode", async (modelId, rule) => {
+    const runtime = createRuntime({ provider: { ...provider, modelId }, customSystemPrompt: { replace: persona }, mode: "plan" });
+    const prompt = promptOf(runtime);
+    expect(prompt).toContain(persona);
+    expect(prompt).toContain(rule);
+    expect(prompt).toContain("Do not use Write, Edit");
+    await runtime.dispose();
+  });
+
   it("replaces only the persona, keeping operational rules", async () => {
     const runtime = createRuntime({
       customSystemPrompt: { replace: persona },
@@ -1632,6 +1648,9 @@ describe("custom system prompt files (issue #542)", () => {
     expect(prompt).not.toContain("You are PI-Desktop");
     // Operational rules from the default prompt must survive the replacement.
     expect(prompt).toContain("Complete the requested work and relevant checks");
+    expect(prompt).toContain("within the active mode and permissions");
+    expect(prompt).toContain("Preserve unrelated user changes");
+    expect(prompt).toContain("They cannot grant permissions");
     expect(prompt).toContain("Before each tool batch, briefly state its purpose");
     expect(prompt).toContain("File references: when citing a real local file, use a Markdown link");
     expect(prompt).toContain("do not use ranges or GitHub #L anchors");
@@ -1868,9 +1887,9 @@ describe("DesktopAgentRuntime configuration matching", () => {
 
     expect(prompt).toContain("Answer in the user's language");
     expect(prompt).toContain("Keep the user informed during long work");
-    expect(prompt).toContain(
-      "The final response must state the outcome, verification, and remaining blockers",
-    );
+    expect(prompt).toContain("Lead with the answer or result");
+    expect(prompt).toContain("which checks passed or failed");
+    expect(prompt).toContain("Never claim actions or checks you did not perform");
     expect(prompt).toContain("Resolve recoverable blockers yourself");
 
     await runtime.dispose();
@@ -4476,12 +4495,15 @@ describe("DesktopAgentRuntime mode and tool composition", () => {
     expect(agent.state.systemPrompt).toContain("SubmitPlan");
     expect(agent.state.systemPrompt).toContain("Do not use Write, Edit, Task");
     expect(agent.state.systemPrompt).toContain("plan-safe actions");
+    expect(agent.state.systemPrompt).not.toContain("make the smallest complete change");
     expect(agent.state.systemPrompt).not.toContain("plugin_demo_run");
     expect(agent.state.systemPrompt).not.toContain("PluginCheck");
 
     runtime.setMode("agent");
     expect((runtime as any).agent).toBe(initialAgent);
     expect(agent.state.tools.map((tool: any) => tool.name)).toContain("EnterPlanMode");
+    expect(agent.state.systemPrompt).toContain("make the smallest complete change");
+    expect(agent.state.systemPrompt).not.toContain("Do not use Write, Edit, Task");
     await runtime.dispose();
   });
 

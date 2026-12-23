@@ -1,5 +1,24 @@
 # 01. IPC Protocol
 
+### Desktop project actions
+
+Only the main application window can call these channels. Remote sessions
+cannot issue local actions. A session id selects the workspace on the host.
+
+- `agentReadOnly` completes one tool-free question or review using the local
+  session model. It has a separate cancellation id, a 90 second deadline,
+  no session transcript writes and no agent turn lifecycle.
+- `workspaceGitReview` accepts a target (working changes, base branch, or
+  commit) and returns a bounded diff. `workspaceGitPanel` uses the inspected
+  version and file/hunk indexes. The host recomputes the patch before writing.
+  Only regular supported changes in a local repository root are eligible.
+  Discard is restricted to unstaged tracked text. Push uses the inspected
+  commit and configured origin without force. GitHub PR creation requires
+  a published branch and an authenticated GitHub CLI.
+- `projectActionRun` starts a user-selected command through the existing
+  background Bash and permission flow in a local Agent session. Saving a
+  command is a separate, project-scoped operation on this device.
+
 ### Private native window snapping
 
 `window.enableNativeSnap` is Main-to-Host only: `{nativeHandle: string, ownerPid: number}`
@@ -1506,6 +1525,9 @@ Thin forwards to the host `worktree.*` methods
 
 - `worktree/probe({ projectPath })` → whether the project can host isolated
   sessions, with the refusal code, or whether it has uncommitted changes
+- `worktree/handoff({ sessionId, target, previewToken? })` → `{ ok: true }`
+  under the session operation lock. A return to `local` requires a preview
+  token. Main disposes the cached agent before dispatch.
 - `worktree/preview({ sessionId })` / `worktree/merge({ sessionId, previewToken })`
 - `worktree/behind({ sessionId })` → commit count, and
   `worktree/sync({ sessionId })` — "Sync from project"; `worktree/behindAll()`

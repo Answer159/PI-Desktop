@@ -3,7 +3,7 @@ import test from "node:test";
 import { IPC } from "@pi-desktop/shared";
 import { registerWorktreeIpc } from "../electron/main/ipc/worktree-ipc.ts";
 
-function setup(responses = {}) {
+function setup(responses = {}, overrides = {}) {
   const handlers = new Map();
   const calls = [];
   const opened = [];
@@ -20,6 +20,10 @@ function setup(responses = {}) {
       handle: (channel, handler) => handlers.set(channel, handler),
     },
     getHost: () => host,
+    activeTurns: new Map(),
+    getSidecar: () => null,
+    acquireSessionOperation: async () => () => {},
+    ...overrides,
     logger: { app: () => {} },
     openPath: async (path) => {
       opened.push(path);
@@ -30,6 +34,40 @@ function setup(responses = {}) {
   const invoke = (channel, input) => handlers.get(channel)(input);
   return { invoke, calls, opened };
 }
+
+test("handoff requires an idle session and forwards only approved input", async () => {
+  const turns = new Map([["s", "running"]]);
+  const events = [];
+  const tasks = [{ sessionId: "s", state: "running" }];
+  const { invoke, calls } = setup({ "backgroundTasks.list": { tasks } }, {
+    activeTurns: turns,
+    acquireSessionOperation: async () => () => events.push("released"),
+    getSidecar: () => ({
+      call: async (name, args) => events.push([name, args.sessionId]),
+      clearProjectInstructionRoot: (id) => events.push(["root", id]),
+      clearVendorAuthBindings: (id) => events.push(["bindings", id]),
+    }),
+  });
+  const handoff = (data) => invoke(IPC.invoke.worktreeHandoff, { sessionId: "s", ...data });
+  await assert.rejects(handoff({ target: "worktree" }), { errorCode: "WORKTREE_BUSY" });
+  await assert.rejects(handoff({ target: "local" }), { errorCode: "INVALID_ARGUMENT" });
+  await assert.rejects(handoff({ target: "other" }), { errorCode: "INVALID_ARGUMENT" });
+  assert.deepEqual(events, ["released"]);
+  assert.deepEqual(calls, []);
+  turns.clear();
+  await assert.rejects(handoff({ target: "worktree" }), { errorCode: "WORKTREE_BUSY" });
+  assert.deepEqual(events, ["released", "released"]);
+  tasks.length = 0;
+  calls.length = 0;
+  events.length = 0;
+  await handoff({ target: "local", previewToken: "token", path: "/ignored" });
+  assert.deepEqual(calls, [{ method: "backgroundTasks.list", params: undefined }, { method: "worktree.handoff", params: {
+    sessionId: "s", target: "local", previewToken: "token",
+  } }]);
+  assert.deepEqual(events, [
+    ["agent.disposeSession", "s"], ["root", "s"], ["bindings", "s"], "released",
+  ]);
+});
 
 test("reveal opens the host-resolved folder and never returns its path", async () => {
   const { invoke, calls, opened } = setup({

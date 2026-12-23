@@ -19,6 +19,25 @@ export async function sessionForFiles(
   return session;
 }
 
+/** Resolve only a persisted local session, including its isolated checkout. */
+export async function localSessionRoot(
+  getHost: () => FileHost | null,
+  sessionId: string,
+  getSidecar?: () => FileHost | null,
+): Promise<string> {
+  const owner = getHost();
+  if (!owner || typeof sessionId !== "string" || !sessionId.trim() || sessionId.startsWith("remote:")) {
+    throw new Error("Local session required");
+  }
+  const session = await sessionForFiles(getHost, sessionId, getSidecar);
+  if (!session.projectPath || session.projectPath.startsWith("remote-project:")) throw new Error("Local project required");
+  const root = session.worktree
+    ? (await owner.call<{ path?: string }>("worktree.location", { sessionId })).path
+    : session.projectPath;
+  if (!root || getHost() !== owner) throw new Error("Local session unavailable");
+  return root;
+}
+
 /** Retained file views authorize against their own durable session, not the selected project. */
 export async function remoteWorkspaceForFiles(getHost: () => FileHost | null, sessionId?: string, getSidecar?: () => FileHost | null): Promise<RemoteWorkspace | null> {
   const owner = getHost();

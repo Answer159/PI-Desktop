@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.24.24",
+    date: "2026-12-23",
+    highlights: [
+      "Revise, aprove ou recuse cada solicitação de ferramenta e responda a perguntas em um dispositivo autorizado.",
+      "O controle total também permite revisar planos, metas e solicitações de agentes externos à distância.",
+    ],
+  },
+  {
     version: "0.24.23",
     date: "2026-12-22",
     highlights: [

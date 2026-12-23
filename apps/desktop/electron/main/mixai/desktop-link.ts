@@ -133,6 +133,7 @@ async function dispatch(host: LanHost, workspace: LanWorkspace, binding: Binding
     item && (item.role === "user" || item.role === "assistant") && typeof item.text === "string" && (item.text.trim() || item.images?.length || item.video)
   ) : [];
   return {
+    ...(chat.review ? { review: chat.review } : {}),
     ...(chat.parentId ? { parentId: chat.parentId } : {}),
     ...(chat.children ? { children: chat.children } : {}),
     session: chat.session, activeTurnId: chat.activeTurnId, modelLabel: chat.modelLabel, canSelectModel: chat.canSelectModel,

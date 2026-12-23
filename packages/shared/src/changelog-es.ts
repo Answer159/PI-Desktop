@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.24.24",
+    date: "2026-12-23",
+    highlights: [
+      "Revisa, aprueba o rechaza cada solicitud de herramienta y responde preguntas desde un dispositivo autorizado.",
+      "El control total también permite revisar planes, objetivos y solicitudes de agentes externos a distancia.",
+    ],
+  },
+  {
     version: "0.24.23",
     date: "2026-12-22",
     highlights: [

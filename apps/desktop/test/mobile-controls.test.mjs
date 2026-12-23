@@ -188,3 +188,86 @@ test("mobile agent selection requires mode control, rejects stale changes and ne
   assert.deepEqual(await call("approvals", answer), { ok: true });
   await assert.rejects(call("approvals", answer), e => e.status === 404);
 });
+
+test("linked account reviews a plan and answers questions only in the active session", async t => {
+  const f = desktop();
+  t.after(() => f.workspace.dispose());
+  const agent = f.workspaceDeps.getBridge().agentHost;
+  const sessionId = "s-plan";
+  const item = { id: "p1", sessionId, kind: "plan", summary: "Cleanup", allowedDecisions: ["approve", "reject"], allowedPermissionModes: ["ask", "auto"] };
+  agent.pendingApprovals = () => [item];
+  agent.pendingInputRequests = () => [];
+  const host = f.workspaceDeps.getHost();
+  const call = host.call.bind(host);
+  host.call = async (method, params) => method === "plans.pending"
+    ? { plans: [{ ...item, status: "pending", markdown: "Move receipts to Finance" }] } : call(method, params);
+  const send = (body, extra = {}, sub = "/approvals") => f.workspace.handle({
+    path: "/v1/sessions/" + sessionId + sub, deviceId: "phone", desktopLink: true,
+    mobileControl: true, modeControl: true, query: new URLSearchParams(),
+    method: body ? "POST" : "GET", body: body ?? {}, ...extra,
+  }, null);
+  const chat = await send(null, {}, "");
+  assert.equal(chat.waiting, "approval");
+  assert.equal(chat.session.readOnly, true);
+  assert.ok(chat.review);
+  assert.equal((await send(null, { modeControl: false }, "")).review, undefined);
+  await assert.rejects(send({ mode: "auto" }, {}, "/permissions"));
+  await assert.rejects(send({ text: "ordinary message" }, {}, "/turns"));
+  assert.match((await send()).items[0].summary, /Move receipts to Finance/);
+  const approve = { approvalId: item.id, decision: "approve", permissionMode: "ask" };
+  await assert.rejects(send(approve, { mobileControl: false }), e => e.status === 403);
+  await assert.rejects(send(approve, { modeControl: false }));
+  await assert.rejects(send({ ...approve, permissionMode: "auto" }), e => e.status === 403);
+  await assert.rejects(send({ ...approve, decision: "allow-once" }));
+  await assert.rejects(send(approve, { requireActive() { throw Error("revoked"); } }), /revoked/);
+  agent.respondApproval = async (principal, value) => {
+    assert.equal(principal.subject, "desktop-link:phone");
+    assert.equal(value.permissionMode, "ask");
+    assert.equal(value.decision, "approve");
+    agent.pendingApprovals = () => [];
+    return { status: "resolved" };
+  };
+  await send(approve);
+  await assert.rejects(send(approve));
+  const questions = [{ id: "q1:0", question: "Format?", options: ["PDF", "Word"], multiSelect: false }];
+  const input = { id: "q1", sessionId, questions };
+  agent.pendingInputRequests = () => [{ input }];
+  assert.equal((await send(null, {}, "")).waiting, "input");
+  assert.deepEqual((await send()).inputs, [{ id: input.id, questions }]);
+  const answer = { inputId: "q1", answers: [["PDF"]] };
+  await assert.rejects(send({ ...answer, answers: [] }));
+  await assert.rejects(send({ ...answer, answers: [["PDF", "Word"]] }));
+  await assert.rejects(send(answer, { desktopLink: false }));
+  await assert.rejects(send(answer, { requireActive() { throw Error("revoked"); } }), /revoked/);
+  agent.respondInput = async (principal, value) => {
+    assert.equal(principal.subject, "desktop-link:phone");
+    assert.deepEqual(value.answers, answer.answers);
+    agent.pendingInputRequests = () => [];
+    return { status: "resolved", inputId: value.inputId };
+  };
+  await send(answer);
+  await assert.rejects(send(answer));
+});
+
+test("account control previews the command and file target without unrelated arguments or credentials", async t => {
+  const f = desktop();
+  t.after(() => f.workspace.dispose());
+  const sessionId = "s-a1";
+  const bridge = f.workspaceDeps.getBridge();
+  const permissions = [
+    { requestId: "shell", sessionId, toolName: "Bash", argsPreview: { command: "echo token=sample-secret", extra: "private value" } },
+    { requestId: "write", sessionId, toolName: "Write", argsPreview: { path: "/work/a/report.txt", content: "private value" } },
+  ];
+  bridge.pendingInteractiveRequests = async () => ({ permissions, asks: [] });
+  bridge.agentHost.pendingApprovals = () => permissions.map(p => ({
+    id: p.requestId, kind: "tool", sessionId, toolName: p.toolName, summary: "Review operation", allowedDecisions: ["allow-once", "deny"],
+  }));
+  const result = await f.workspace.handle({ method: "GET", deviceId: "phone", desktopLink: true,
+    path: "/v1/sessions/s-a1/approvals", query: new URLSearchParams(), body: {}, mobileControl: true }, null);
+  assert.match(result.items[0].summary, /echo token=/);
+  assert.match(result.items[1].summary, /report\.txt/);
+  assert.doesNotMatch(JSON.stringify(result), /sample-secret|private value|\/work\/a/);
+  const lan = await f.workspace.handle({ method: "GET", deviceId: "phone", path: "/v1/sessions/s-a1/approvals",
+    query: new URLSearchParams(), body: {}, mobileControl: true }, null);
+  assert.deepEqual(lan.items, result.items);
+});

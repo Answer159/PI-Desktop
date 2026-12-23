@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.24.24",
+    date: "2026-12-23",
+    highlights: [
+      "Review and approve or reject individual tool requests and answer questions from a linked device.",
+      "Full control also lets you review plans, goals and external agent requests remotely.",
+    ],
+  },
+  {
     version: "0.24.23",
     date: "2026-12-22",
     highlights: [

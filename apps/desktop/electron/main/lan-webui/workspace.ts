@@ -5,6 +5,7 @@ import { lstat, open } from "node:fs/promises";
 import { join } from "node:path";
 import { diagnostics, remoteUpdater, reviewGit } from "./remote-tools";
 import { generatedMedia } from "./generated-media";
+import { redactValue } from "../logger";
 import { createRemoteVideos } from "./videos";
 import { ensureAttachmentBlob } from "../prompt-attachments";
 import { createHash, randomUUID } from "node:crypto";
@@ -23,6 +24,7 @@ import {
   type LanSessionUsage,
   type ProjectGroupRecord,
   type RacpApprovalRequest, type RacpApprovalResponse, type RacpApprovalResult,
+  type RacpInputRequest, type RacpInputResponse, type PlanProposal, type PendingInteractiveRequests,
   type SessionUsageCost,
 } from "@pi-desktop/shared";
 import { PERMISSION_CEILING_UNAVAILABLE } from "@pi-desktop/host-runtime";
@@ -38,6 +40,8 @@ type Principal = { subject: string; roles: Array<"viewer" | "controller" | "appr
 export type LanBridge = {
   agentHost: {
     pendingApprovals(sessionId: string): RacpApprovalRequest[];
+    pendingInputRequests(sessionId: string): Array<{ input: RacpInputRequest }>;
+    respondInput(principal: Principal, input: RacpInputResponse): Promise<{ status: "resolved"; inputId: string }>;
     respondApproval(principal: Principal, input: RacpApprovalResponse): Promise<RacpApprovalResult>;
     startTurn(principal: Principal, params: {
       sessionId: string;
@@ -52,7 +56,7 @@ export type LanBridge = {
     list(sessionId: string): Array<{ id: string; content: string; attachments?: unknown[]; sessionMessageId?: string; startGoal?: boolean; voiceOrigin?: unknown }>;
     remove(turnId: string): Promise<void>;
   };
-  pendingInteractiveRequests(sessionId: string): Promise<{ asks: unknown[]; permissions: unknown[] }>;
+  pendingInteractiveRequests(sessionId: string): Promise<PendingInteractiveRequests>;
 };
 export type LanWorkspaceDeps = {
   availableAgents?(): ExternalAgent[];
@@ -351,7 +355,7 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
     if (activity) {
       const agent = bridge();
       const tasks = items.flatMap(item => {
-        const status = agent.agentHost.pendingApprovals(item.id).some(a => a.sessionId === item.id && a.kind === "tool") ? "waiting"
+        const status = agent.agentHost.pendingApprovals(item.id).some(a => a.sessionId === item.id) || agent.agentHost.pendingInputRequests(item.id).length ? "waiting"
           : item.status === "running" ? "running" : agent.queue.list(item.id).length ? "queued"
           : failed.has(item.id) ? "failed" : undefined;
         return status ? [{ id: item.id, title: item.title, projectLabel: item.projectLabel, updatedAt: item.updatedAt, status, projectId: item.projectId ?? LAN_TEMPORARY_PROJECT }] : [];
@@ -484,7 +488,14 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
         ? inheritedChatModel(host(), deps.managedModels, session.providerId).catch(() => undefined)
         : undefined,
     ]);
-    const waiting = pending.permissions.length ? "approval" : pending.asks.length ? "input" : null;
+    const agent = request.desktopLink ? deps.getBridge()?.agentHost : undefined;
+    const approvals = agent?.pendingApprovals(sessionId) ?? [];
+    const inputs = agent?.pendingInputRequests(sessionId) ?? [];
+    const waiting = pending.permissions.length || approvals.length ? "approval"
+      : pending.asks.length || inputs.length ? "input" : null;
+    const review = waiting && request.desktopLink && request.mobileControl && !modelRestriction(local, request)
+      && (!deps.assistantLink?.(sessionId) || request.modeControl)
+      ? revision(approvals.map(a => a.id), inputs.map(q => q.input.id)) : undefined;
     const queue = (deps.getBridge()?.queue.list(sessionId) ?? []).map((entry) => ({
       id: entry.id,
       text: clip(entry.content, 2000),
@@ -497,12 +508,14 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
       const child = deps.assistantLink?.(item.id);
       if (!child || child.parentId !== sessionId || projectOf(item, index) !== view.projectId) continue;
       const running = deps.activeTurns.has(item.id);
-      const waiting = running && deps.getBridge()?.agentHost.pendingApprovals(item.id).some(a => a.sessionId === item.id);
+      const waiting = running && (deps.getBridge()?.agentHost.pendingApprovals(item.id).some(a => a.sessionId === item.id)
+        || (agent && agent.pendingInputRequests(item.id).length));
       children.push({ id: item.id, title: item.title ?? "", agent: child.agent,
         status: waiting ? "waiting" : running ? "running" : child.status });
     }
     if (link && !(request.mobileControl && request.modeControl)) view.readOnly = true;
     return {
+      ...(review ? { review } : {}),
       ...(chatAgent || (link && link.agent !== "pi") ? { textOnly: true } : {}),
       ...(children.length ? { children } : {}),
       ...(link ? { parentId: link.parentId } : {}),
@@ -551,8 +564,11 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
     return deps.activeTurns.has(sessionId) || (admitting.get(sessionId) ?? 0) > 0 ||
       (deps.getBridge()?.queue.list(sessionId).length ?? 0) > 0;
   }
-  function modelRestriction({ session, view, projectArchived }: LocalSession) {
-    if (view.readOnly || session.remoteWorkspace || session.scheduledRun ||
+  function modelRestriction({ session, view, projectArchived }: LocalSession, review?: LanRequest) {
+    // A plan can be reviewed without making its conversation writable.
+    const planReview = review?.desktopLink && review.mobileControl && review.modeControl &&
+      (session.mode === "plan" || session.mode === "goal") && (!session.source || session.source === "desktop");
+    if ((view.readOnly && !planReview) || session.remoteWorkspace || session.scheduledRun ||
       (session.providerId && trustedExtensionAgentKeyFromProviderId(session.providerId))) return "READ_ONLY";
     if (view.archived || projectArchived) return "ARCHIVED";
     return null;
@@ -825,7 +841,9 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
     if (request.mobileControl !== true) throw new LanError(403, "FORBIDDEN");
     const release = await deps.acquireSessionOperation(id);
     try {
-      const local = await requireModelSession(id);
+      const local = await requireLocalSession(id);
+      const denied = modelRestriction(local, resource === "approvals" ? request : undefined);
+      if (denied) throw new LanError(409, denied);
       if (deps.assistantLink?.(id) && !request.modeControl) throw new LanError(403, "FORBIDDEN");
       const { body, method } = request;
       if (resource === "permissions") {
@@ -844,19 +862,70 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
         return { ok: true };
       }
       const agent = bridge().agentHost;
-      const pending = agent.pendingApprovals(id).filter(a => a.kind === "tool" && a.sessionId === id &&
-        (!a.id.startsWith("external:") || request.modeControl === true));
-      if (method === "GET") return { items: pending.map(({ id, turnId, summary, toolName, allowedDecisions }) => ({
-        id, turnId, summary, toolName, allowedDecisions: allowedDecisions.filter(d => d === "allow-once" || d === "deny"),
-      })) };
-      const { approvalId, decision } = body;
-      if (Object.keys(body).length !== 2 || typeof approvalId !== "string" || (decision !== "allow-once" && decision !== "deny")) throw new LanError(400, "INVALID_ARGUMENT");
+      const pending = agent.pendingApprovals(id).filter(a => a.sessionId === id && (a.kind === "tool"
+        ? !a.id.startsWith("external:") || request.modeControl === true
+        : request.desktopLink && request.modeControl));
+      const inputs = request.desktopLink ? agent.pendingInputRequests(id)
+        .filter(({ input }) => input.sessionId === id).map(({ input }) => ({ id: input.id, questions: input.questions })) : [];
+      if (method === "GET") {
+        const plans = pending.some(a => a.kind !== "tool")
+          ? (await host().call<{ plans: PlanProposal[] }>("plans.pending", { sessionId: id })).plans : [];
+        const previews = pending.some(a => a.kind === "tool")
+          ? (await bridge().pendingInteractiveRequests(id)).permissions : [];
+        request.requireActive?.();
+        const items = pending.map(a => {
+          if (a.kind === "tool") {
+            const args = previews.find(p => p.requestId === a.id && p.sessionId === id && p.toolName === a.toolName)?.argsPreview;
+            let target: unknown;
+            if (args && typeof args === "object") {
+              if (a.toolName === "Bash" && "command" in args) target = args.command;
+              else if ("path" in args) target = args.path;
+              else if ("file_path" in args) target = args.file_path;
+            }
+            const detail = typeof target === "string" ? target.trim() : "";
+            const summary = redactValue([a.summary, detail].filter(Boolean).join("\n"), {
+              maxStringChars: 12000,
+              roots: local.session.projectPath ? [{ path: local.session.projectPath, label: "." }] : undefined,
+            });
+            return { id: a.id, turnId: a.turnId, summary, toolName: a.toolName,
+              allowedDecisions: a.allowedDecisions.filter(d => d === "allow-once" || d === "deny") };
+          }
+          const plan = plans.find(p => p.sessionId === id && p.id === a.id && p.status === "pending");
+          return { id: a.id, toolName: a.kind, summary: [a.summary, plan?.markdown, a.question].filter(Boolean).join("\n"),
+            allowedDecisions: a.allowedDecisions.filter(d => d === "reject" ||
+              (d === "approve" && plan?.markdown?.trim() && a.allowedPermissionModes?.includes("ask"))) };
+        });
+        if (request.desktopLink && !request.modeControl && !items.length && !inputs.length &&
+            agent.pendingApprovals(id).some(a => a.sessionId === id)) throw new LanError(403, "FORBIDDEN");
+        return request.desktopLink ? { items, inputs } : { items };
+      }
+      const principal: Principal = { subject: `${request.desktopLink ? "desktop-link" : "lan"}:${request.deviceId}`, roles: ["controller", "approver"], pairedDevice: false };
+      const { approvalId, decision, inputId, answers } = body;
+      const context = { requestId: randomUUID() };
+      if (inputId !== undefined) {
+        const input = inputs.find(q => q.id === inputId);
+        if (!input) throw new LanError(404, "NOT_FOUND");
+        if (Object.keys(body).length !== 2 || !Array.isArray(answers) || answers.length !== input.questions.length ||
+          answers.some((values, i) => values !== null && (!Array.isArray(values) || !values.length ||
+            (!input.questions[i].multiSelect && values.length !== 1) ||
+            values.some(v => typeof v !== "string" || !v.trim())))) throw new LanError(400, "INVALID_ARGUMENT");
+        request.requireActive?.();
+        await agent.respondInput(principal, { inputId: input.id, answers, context });
+        emit({ sessionId: id });
+        return { ok: true };
+      }
+      if (typeof approvalId !== "string" || Object.keys(body).length !== (decision === "approve" ? 3 : 2) ||
+          (decision !== "allow-once" && decision !== "deny" && decision !== "approve" && decision !== "reject")) throw new LanError(400, "INVALID_ARGUMENT");
+      if (decision === "approve" && (body.permissionMode !== "ask" || !request.modeControl)) throw new LanError(403, "FORBIDDEN");
       const target = pending.find(a => a.id === approvalId);
       if (!target) throw new LanError(404, "NOT_FOUND");
-      if (!target.allowedDecisions.includes(decision)) throw new LanError(403, "FORBIDDEN");
-      const principal: Principal = { subject: `${request.desktopLink ? "desktop-link" : "lan"}:${request.deviceId}`, roles: ["controller", "approver"], pairedDevice: false };
+      if (!target.allowedDecisions.includes(decision) || (decision === "allow-once" && !target.summary.trim())) throw new LanError(403, "FORBIDDEN");
+      if (decision === "approve") {
+        const { plans } = await host().call<{ plans: PlanProposal[] }>("plans.pending", { sessionId: id });
+        if (!target.allowedPermissionModes?.includes("ask") || !plans.some(p => p.sessionId === id && p.id === approvalId && p.status === "pending" && p.markdown?.trim())) throw new LanError(409, "CONFLICT");
+      }
       request.requireActive?.();
-      const result = await agent.respondApproval(principal, { approvalId, decision, context: { requestId: randomUUID() } });
+      const result = await agent.respondApproval(principal, { approvalId, decision, context, ...(decision === "approve" ? { permissionMode: "ask" } : {}) });
       if (result.alreadyResolved || result.status !== "resolved") throw new LanError(409, "CONFLICT");
       emit({ sessionId: id });
       return { ok: true };

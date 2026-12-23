@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.24.24",
+    date: "2026-12-23",
+    highlights: [
+      "Prüfe einzelne Werkzeuganfragen auf einem autorisierten Gerät, erlaube sie oder lehne sie ab und beantworte Fragen.",
+      "Mit Vollzugriff kannst du auch Pläne, Ziele und Anfragen externer Agenten aus der Ferne prüfen.",
+    ],
+  },
+  {
     version: "0.24.23",
     date: "2026-12-22",
     highlights: [

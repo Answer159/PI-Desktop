@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.24.24",
+    date: "2026-12-23",
+    highlights: [
+      "Yetkili bir cihazdan her araç isteğini inceleyip onaylayabilir veya reddedebilir, soruları yanıtlayabilirsiniz.",
+      "Tam denetimle planları, hedefleri ve harici ajan isteklerini de uzaktan inceleyebilirsiniz.",
+    ],
+  },
+  {
     version: "0.24.23",
     date: "2026-12-22",
     highlights: [

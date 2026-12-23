@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.24.24",
+    date: "2026-12-23",
+    highlights: [
+      "권한이 있는 기기에서 개별 도구 요청을 검토하고 승인하거나 거부할 수 있으며 질문에도 답할 수 있습니다.",
+      "전체 제어를 허용하면 계획, 목표 및 외부 에이전트 요청도 원격으로 검토할 수 있습니다.",
+    ],
+  },
+  {
     version: "0.24.23",
     date: "2026-12-22",
     highlights: [

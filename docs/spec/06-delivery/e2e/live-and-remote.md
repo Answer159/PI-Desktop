@@ -941,3 +941,7 @@ card and the LAN admin channel is unavailable even with a saved LAN binding.
   every token. At p95 the initial usable catalog and committed peer changes each
   take ≤2 seconds; initial history fetch contains at most 100 items.
 - **Acceptance:** C, D; W07.
+
+### Linked account approval and input
+
+On a disposable local project, bind with full control, then request a tool, a Plan and a multiple-choice question. Review the summary or proposal, approve once or reject, and answer the question from the account controller. Verify the task resumes once. Repeat after local resolution, revocation and with a different session. Stale replies must fail. Verify standard access cannot answer and mobile controls cannot approve external agent requests or plans.

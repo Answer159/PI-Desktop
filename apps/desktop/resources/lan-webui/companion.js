@@ -195,7 +195,7 @@ window.createLanCompanion = ({ t, api, newKey, permissionSelect, presentSheet, c
       for (const item of items) {
         const summary = [item.toolName, item.summary].filter(Boolean).join("\n");
         nodes.push(note(summary));
-        for (const decision of ["allow-once", "deny"].filter(d => item.allowedDecisions.includes(d))) {
+        for (const decision of ["allow-once", "deny"].filter(d => item.allowedDecisions.includes(d) && (d === "deny" || item.summary?.trim()))) {
           nodes.push(btn(t(decision), () => panel(t("confirmDecision"), [note(summary),
             btn(t(decision), () => request("POST", path, { approvalId: item.id, decision }, saved))])));
         }

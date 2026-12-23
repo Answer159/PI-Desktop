@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhCNEntries: ChangelogEntry[] = [
   {
+    version: "0.24.24",
+    date: "2026-12-23",
+    highlights: [
+      "在已授权的设备上查看具体操作，批准或拒绝单次工具请求，也可以直接回答问题。",
+      "选择「完全控制」后，还可以远程审核计划、目标和外部助手的请求。",
+    ],
+  },
+  {
     version: "0.24.23",
     date: "2026-12-22",
     highlights: [

@@ -96,6 +96,8 @@ export function desktop(dataDir) {
   };
   const bridge = {
     agentHost: {
+      pendingApprovals: () => [],
+      pendingInputRequests: () => [],
       async startTurn(principal, params) {
         turns.push({ principal, params });
         if (activeTurns.has(params.sessionId) && params.admission === "reject_if_busy") {

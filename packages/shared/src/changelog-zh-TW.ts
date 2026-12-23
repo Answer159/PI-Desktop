@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.24.24",
+    date: "2026-12-23",
+    highlights: [
+      "在已授權的裝置上查看操作，核准或拒絕單次工具請求，也能直接回答問題。",
+      "選擇「完全控制」後，還可以遠端審核計畫、目標和外部助理的請求。",
+    ],
+  },
+  {
     version: "0.24.23",
     date: "2026-12-22",
     highlights: [

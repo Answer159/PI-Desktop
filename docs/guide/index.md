@@ -9,6 +9,10 @@ PI-Desktop is a local-first AI coding agent desktop client. The app keeps the
 workspace, host process, agent runtime, and provider configuration visible and
 inspectable while still making everyday coding work feel direct.
 
+## Desktop changes in 0.24.24
+
+With mobile control, review and approve or deny individual tool requests and answer questions from a linked device. Full control also supports plan, goal and external agent reviews. Operating system dialogs stay on the computer.
+
 ## Desktop changes in 0.24.23
 
 In Settings → Appearance, choose a light or dark mode or follow the system.

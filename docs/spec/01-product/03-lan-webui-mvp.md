@@ -424,3 +424,7 @@ ordering, refused ceiling), and
 `lan-webui-settings-user-path.test.mjs` (isolated Desktop System settings).
 The phone-size Electron Chromium journey runs separately with
 `pnpm test:e2e:lan-webui` on the Electron-equipped CI runner.
+
+## Linked MixAI account interactions
+
+The separate MixAI account controller can answer pending questions and approve or deny a single tool operation with a mobile-control grant. Full control additionally permits external agent approvals and Plan/Goal review. Show the pending proposal text before approval. Approved plans execute with Ask permissions. Standard bindings cannot decide requests. Native OS dialogs and credential prompts stay local.

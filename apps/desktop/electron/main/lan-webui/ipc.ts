@@ -1,5 +1,5 @@
 import { writeFile } from "node:fs/promises";
-import { dialog } from "electron";
+import { app, dialog } from "electron";
 import { IPC, type LanAdminAction } from "@pi-desktop/shared";
 import { onConfirmedQuit } from "../bootstrap/confirmed-quit";
 import type { IpcRegistrar } from "../ipc/types";
@@ -28,11 +28,21 @@ export function registerLanWebUiIpc(options: {
       if (!choice.canceled && choice.filePath) await writeFile(choice.filePath, der, { flag: "wx" });
     },
     async confirmMobileControl(lan) {
+      const zh = app.getLocale().startsWith("zh");
       const { response } = await dialog.showMessageBox({
-        type: "question", buttons: ["Standard access", "Grant mobile controls", "Grant including Auto"], defaultId: 0, cancelId: 0,
-        message: lan ? "Grant additional access to the device paired with this code?" : "Grant additional session controls to your linked account?",
-        detail: (lan ? "This device will be able to browse and open readable folders on this computer. " : "Mobile controls include managing queued text, checking extensions and downloading updates. Grant including Auto also permits reading project Git diffs and installing updates that restart PI. ") +
-          "It can also restrict session permissions and allow or deny a pending tool request once. Grant including Auto also lets it change the stored session mode, including Auto, and run turns using that mode without the usual remote ask ceiling. It also allows sharing recent chat text with Codex and Claude Code, using their own credentials and quota, and approving their edits and commands. Choose standard access to keep these controls on this computer.",
+        type: "question", defaultId: 0, cancelId: 0,
+        buttons: zh ? ["标准访问", "移动控制", "完整控制（含全自动）"] : ["Standard access", "Mobile controls", "Full control (includes Auto)"],
+        message: zh ? (lan ? "允许配对设备做什么？" : "允许 MixAI 账号远程做什么？")
+          : (lan ? "What can the paired device do?" : "What can your MixAI account do remotely?"),
+        detail: zh
+          ? "标准访问不能远程审批。移动控制可查看目录、单次审批工具操作" +
+            (lan ? "。" : "、回答问题、管理队列、检查扩展和下载更新。") +
+            "\n完整控制还可切换全自动模式（无需逐次确认）、向 Codex 和 Claude Code 分享近期对话、使用其账号额度并审批命令和编辑" +
+            (lan ? "。" : "、批准计划、查看 Git 差异、安装更新并重启 PI。")
+          : "Standard access excludes remote approvals. Mobile controls allow folder browsing and one-time tool approvals" +
+            (lan ? "." : ", answers, queue management, extension checks and update downloads.") +
+            "\nFull control also allows Auto without further prompts, sharing recent chat with Codex and Claude Code, using their credentials and quota, and approving commands and edits" +
+            (lan ? "." : ", reviewing plans and Git diffs, and installing updates that restart PI."),
       });
       return response === 2 ? "modes" : response === 1;
     },

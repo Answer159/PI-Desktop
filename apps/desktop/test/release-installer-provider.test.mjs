@@ -22,7 +22,7 @@ const names = {
 const universalDmg = "PI-Desktop-0.24.1-universal.dmg";
 
 function providerFor(platform, release, {
-  arch = process.arch, translated = false, installedComparison = -1,
+  arch = process.arch, translated = false, installedComparison = -1, mirror, calls,
 } = {}) {
   const originalArch = Object.getOwnPropertyDescriptor(process, "arch");
   const originalTranslation = app.runningUnderARM64Translation;
@@ -35,8 +35,16 @@ function providerFor(platform, release, {
       platform,
       executor: {
         request: async (url, headers) => {
+          calls?.push(url.hostname);
+          if (url.hostname === "imixai.xyz") {
+            assert.equal(url.href, "https://imixai.xyz/downloads/pi-latest.json");
+            assert.equal(headers.Accept, "application/json");
+            if (!mirror) throw new Error("offline");
+            return JSON.stringify(mirror);
+          }
           assert.equal(url.href, `https://api.github.com/repos/${repository}/releases/latest`);
           assert.equal(headers.Accept, "application/vnd.github+json");
+          if (!release) throw new Error("offline");
           return JSON.stringify(release);
         },
       },
@@ -61,6 +69,34 @@ function releaseWith(installers) {
     })),
   };
 }
+
+test("checks both hosts, selects the latest stable version and rejects conflicting installers", async () => {
+  const fixture = (version, content = version) => {
+    const name = `PI-Desktop-Setup-${version}.exe`;
+    const hashes = { [name]: createHash("sha512").update(content).digest("base64") };
+    return { ...releaseWith([name]), tag_name: "v" + version,
+      body: `<!-- pi-desktop-installers: ${JSON.stringify(hashes)} -->` };
+  };
+  const old = fixture("0.24.9");
+  const stable = fixture("0.24.10");
+  for (const [release, mirror, host] of [
+    [stable, stable, "imixai.xyz"], [old, stable, "imixai.xyz"], [null, stable, "imixai.xyz"],
+    [stable, old, "github.com"], [stable, null, "github.com"],
+    [stable, { ...fixture("0.25.0"), prerelease: true }, "github.com"],
+    [stable, { ...stable, body: "" }, "github.com"],
+  ]) {
+    const calls = [];
+    const provider = providerFor("win32", release, { mirror, calls });
+    const info = await provider.getLatestVersion();
+    assert.deepEqual(calls.sort(), ["api.github.com", "imixai.xyz"]);
+    assert.equal(info.version, "0.24.10");
+    const prefix = host === "imixai.xyz" ? "https://imixai.xyz/downloads/"
+      : `https://github.com/${repository}/releases/download/v0.24.10/`;
+    assert.equal(provider.resolveFiles(info)[0].url.href, prefix + "PI-Desktop-Setup-0.24.10.exe");
+  }
+  await assert.rejects(providerFor("win32", stable, { mirror: fixture("0.24.10", "different") }).getLatestVersion(), /disagree/);
+  await assert.rejects(providerFor("win32", null).getLatestVersion(), /offline/);
+});
 
 test("clients select their installer from the three assets with published checksums", async (context) => {
   const scratch = await mkdtemp(join(tmpdir(), "desktop-release-"));

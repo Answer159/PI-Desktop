@@ -417,6 +417,8 @@ export const tr = {
     suggestionPosition: "{{current}} / {{total}}",
     suggestionPrevious: "Önceki öneri",
     suggestionNext: "Sonraki öneri",
+    "importDocument": "Word veya Excel metnini taslağa ekle",
+    "documentFailed": "Okunamadı. En fazla 64 KB metin içeren, 5 MB veya daha küçük güvenli bir DOCX veya XLSX seçin.",
     addFiles: "Dosya ekle",
     filesAttached: "Taslağa {{count}} öğe eklendi",
     fileLineReferenceLimit: "Her mesaja en fazla {{count}} dosya satırı başvurusu ekleyebilirsiniz.",

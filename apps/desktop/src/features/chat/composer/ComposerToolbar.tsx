@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from "react";
+import { useRef, type Dispatch, type SetStateAction } from "react";
 import type { TFunction } from "i18next";
 import {
   keybindingDisplayParts,
@@ -20,6 +20,7 @@ import { ComposerControlSlots } from "./ComposerControlSlots";
 import { TooltipButton } from "../../../components/ui";
 import {
   IconArrowUp,
+  IconFileText,
   IconPlus,
   IconSparkles,
   IconStop,
@@ -52,6 +53,7 @@ export type ComposerToolbarProps = {
   attachmentsAllowed?: boolean;
   stopAllowed?: boolean;
   pasting: boolean;
+  importDocument: (file: File) => Promise<void>;
   pickAndAttach: () => Promise<void>;
   configureActiveSession: AppState["configureActiveSession"];
   showToast: AppState["showToast"];
@@ -98,6 +100,7 @@ export function ComposerToolbar({
   attachmentsAllowed = true,
   stopAllowed = true,
   pasting,
+  importDocument,
   pickAndAttach,
   configureActiveSession,
   showToast,
@@ -121,6 +124,7 @@ export function ComposerToolbar({
   submit,
   workSessionId,
 }: ComposerToolbarProps) {
+  const documentPicker = useRef<HTMLInputElement>(null);
   const platform = (window.piDesktop?.platform ?? "darwin") as ShortcutPlatform;
   const steeringShortcut = keybindingDisplayParts("Alt+Enter", platform).join("+");
   return (
@@ -141,6 +145,31 @@ export function ComposerToolbar({
             <IconPlus size={15} aria-hidden="true" />
           </TooltipButton>
         </div>
+        {localToolsAllowed && attachmentsAllowed && (
+          <>
+            <input
+              type="file" hidden accept=".docx,.xlsx" ref={documentPicker}
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (file) void importDocument(file);
+              }}
+            />
+            <TooltipButton
+              type="button"
+              className="icon-btn icon-btn-square"
+              tooltip={t("chat.importDocument")}
+              ariaLabel={t("chat.importDocument")}
+              disabled={controlsBlocked || pasting}
+              onClick={() => {
+                setPermissionOpen(false);
+                documentPicker.current?.click();
+              }}
+            >
+              <IconFileText size={15} aria-hidden="true" />
+            </TooltipButton>
+          </>
+        )}
         {localToolsAllowed ? <LiveVoiceControls t={t} workSessionId={workSessionId} /> : null}
         {localToolsAllowed ? (
           <ComputerUseIndicator sessionId={workSessionId ?? null} abort={abort} />

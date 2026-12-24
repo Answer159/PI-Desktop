@@ -407,6 +407,8 @@ export const ptBR = {
     suggestionPosition: "{{current}} de {{total}}",
     suggestionPrevious: "Sugestão anterior",
     suggestionNext: "Próxima sugestão",
+    "importDocument": "Inserir texto do Word ou Excel no rascunho",
+    "documentFailed": "Falha na leitura. Escolha um DOCX ou XLSX seguro de até 5 MB com até 64 KB de texto.",
     addFiles: "Adicionar arquivos",
     filesAttached: "{{count}} item(ns) adicionado(s) ao rascunho",
     fileLineReferenceLimit: "Adicione até {{count}} referências a linhas de arquivo por mensagem.",

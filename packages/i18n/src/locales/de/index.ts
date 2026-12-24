@@ -409,6 +409,8 @@ export const de = {
     "suggestionPosition": "{{current}} von {{total}}",
     "suggestionPrevious": "Vorheriger Vorschlag",
     "suggestionNext": "Nächster Vorschlag",
+    "importDocument": "Word- oder Excel-Text in den Entwurf einfügen",
+    "documentFailed": "Lesefehler. Sichere DOCX oder XLSX bis 5 MB mit höchstens 64 KB Text auswählen.",
     "addFiles": "Dateien hinzufügen und mehr",
     "filesAttached": "{{count}} Element(e) zum Entwurf hinzugefügt",
     "filesPasted": "{{count}} eingefügte Datei(en) im Sitzungs-Scratch-Ordner gespeichert",

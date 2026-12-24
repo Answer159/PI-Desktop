@@ -47,6 +47,7 @@ type UseComposerAttachmentsOptions = {
   draft: Pick<
     ComposerDraftController,
     | "ref"
+    | "draftRevision"
     | "valueRef"
     | "fileReferencesRef"
     | "applyEditorDraft"
@@ -60,6 +61,7 @@ export type ComposerAttachmentsController = {
   dropTargetActive: boolean;
   setDropTargetActive: (active: boolean) => void;
   droppedDirectories: ComposerDropItem[];
+  importDocument: (file: File) => Promise<void>;
   pickAndAttach: () => Promise<void>;
   pasteClipboardFiles: (event: ClipboardEvent<HTMLDivElement>) => void;
   attachDroppedItems: (items: ComposerDropItem[]) => Promise<void>;
@@ -129,6 +131,34 @@ export function useComposerAttachments({
     const editor = current.draft.ref.current;
     if (editor && sessionId === current.activeSessionId && current.addFileLineReference(reference, editor)) editor.focus();
   }), []);
+
+  const importDocument = async (file: File) => {
+    const editor = draft.ref.current;
+    if (pickerInFlight.current || isInputBlocked || !editor) return;
+    const project = useAppStore.getState().activeProjectPath;
+    const revision = draft.draftRevision(draftKey);
+    const previous = readEditorValue(editor);
+    pickerInFlight.current = true;
+    setPasting(true);
+    try {
+      const { documentExcerpt } = await import("../document-excerpt");
+      const excerpt = await documentExcerpt(file);
+      const state = useAppStore.getState();
+      if (!editor.isConnected || draft.ref.current !== editor ||
+          state.activeSessionId !== activeSessionId || state.activeProjectPath !== project ||
+          pluginDropTarget.current.draftKey !== draftKey ||
+          draft.draftRevision(draftKey) !== revision || readEditorValue(editor) !== previous) return;
+      const text = previous ? previous + "\n\n" + excerpt : excerpt;
+      const references = draft.fileReferencesRef.current;
+      writeComposerDraft(draftKey, { text, fileReferences: references.map(draftFileReference) }, project);
+      draft.applyEditorDraft(text, references, text.length);
+    } catch {
+      useAppStore.getState().showToast(t("chat.documentFailed"), { variant: "error" });
+    } finally {
+      pickerInFlight.current = false;
+      setPasting(false);
+    }
+  };
 
   const pickAndAttach = async () => {
     // The ref closes the gap before React re-renders the disabled button.
@@ -628,6 +658,7 @@ export function useComposerAttachments({
     dropTargetActive,
     setDropTargetActive,
     droppedDirectories,
+    importDocument,
     pickAndAttach,
     pasteClipboardFiles,
     attachDroppedItems,

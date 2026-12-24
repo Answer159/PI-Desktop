@@ -4,9 +4,11 @@ import type { AppUpdater, UpdateInfo } from "electron-updater";
 import type { ProviderRuntimeOptions } from "electron-updater/out/providers/Provider";
 import type { ResolvedUpdateFileInfo } from "electron-updater/out/types";
 import { DESKTOP_RELEASE_REPO } from "@pi-desktop/shared";
+import { raceWithTimeout } from "./update-timeout";
 
 const { Provider } = electronUpdater;
 const LATEST_RELEASE = new URL(`https://api.github.com/repos/${DESKTOP_RELEASE_REPO}/releases/latest`);
+const MIXAI_RELEASE = new URL("https://imixai.xyz/downloads/pi-latest.json");
 const STABLE_TAG = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const SHA512_BASE64 = /^[A-Za-z0-9+/]{86}==$/;
 type InstallerTarget = "win32" | "arm64" | "x64";
@@ -27,7 +29,7 @@ function installerUpdate(
   if (typeof tag !== "string" || !STABLE_TAG.test(tag) ||
       release?.draft !== false || release.prerelease !== false ||
       typeof release.published_at !== "string") {
-    throw new Error("GitHub returned an invalid stable desktop release");
+    throw new Error("Received an invalid stable desktop release");
   }
 
   const version = tag.slice(1);
@@ -79,10 +81,39 @@ export class ReleaseInstallerProvider extends Provider<UpdateInfo> {
     this.updater = updater;
   }
 
-  async getLatestVersion(): Promise<UpdateInfo> {
-    const response = await this.httpRequest(LATEST_RELEASE, { Accept: "application/vnd.github+json" });
+  private async checkFeed(url: URL): Promise<UpdateInfo> {
+    const response = await raceWithTimeout(
+      this.httpRequest(url, { Accept: url === MIXAI_RELEASE ? "application/json" : "application/vnd.github+json" }),
+      5500, "desktop release feed",
+    );
     const payload: unknown = JSON.parse(response ?? "null");
-    return installerUpdate(payload, this.target, this.updater.currentVersion);
+    const info = installerUpdate(payload, this.target, this.updater.currentVersion);
+    if (url === MIXAI_RELEASE) {
+      for (const file of info.files) file.url = new URL(file.url, MIXAI_RELEASE).href;
+    }
+    return info;
+  }
+
+  async getLatestVersion(): Promise<UpdateInfo> {
+    const [github, mixai] = await Promise.allSettled([
+      this.checkFeed(LATEST_RELEASE), this.checkFeed(MIXAI_RELEASE),
+    ]);
+    if (github.status === "rejected") {
+      if (mixai.status === "rejected") throw github.reason;
+      return mixai.value;
+    }
+    if (mixai.status === "rejected") return github.value;
+    const a = github.value;
+    const b = mixai.value;
+    const left = a.version.split(".").map(Number);
+    const right = b.version.split(".").map(Number);
+    for (let i = 0; i < 3; i++) {
+      if (left[i] !== right[i]) return left[i]! > right[i]! ? a : b;
+    }
+    if (a.sha512 !== b.sha512 || a.files[0]?.size !== b.files[0]?.size) {
+      throw new Error("Desktop installer checksums or sizes disagree between release feeds");
+    }
+    return b;
   }
 
   resolveFiles(update: UpdateInfo): ResolvedUpdateFileInfo[] {

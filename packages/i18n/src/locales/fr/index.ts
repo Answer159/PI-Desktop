@@ -409,6 +409,8 @@ export const fr = {
     "suggestionPosition": "{{current}} sur {{total}}",
     "suggestionPrevious": "Suggestion précédente",
     "suggestionNext": "Suggestion suivante",
+    "importDocument": "Insérer le texte Word ou Excel dans le brouillon",
+    "documentFailed": "Lecture impossible. Choisissez un DOCX ou XLSX sûr de 5 Mo au maximum avec 64 Ko de texte maximum.",
     "addFiles": "Ajoutez des fichiers et plus encore",
     "filesAttached": "Ajout de {{count}} élément(s) au brouillon",
     "filesPasted": "Enregistrement de {{count}} fichier(s) collé(s) dans le dossier de travail de la session",

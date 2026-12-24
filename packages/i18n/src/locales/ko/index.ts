@@ -417,6 +417,8 @@ export const ko = {
     suggestionPosition: "{{total}}개 중 {{current}}번째",
     suggestionPrevious: "이전 제안",
     suggestionNext: "다음 제안",
+    "importDocument": "Word 또는 Excel 텍스트를 초안에 삽입",
+    "documentFailed": "읽을 수 없습니다. 본문 64KB 이하, 파일 5MB 이하의 안전한 DOCX 또는 XLSX를 선택하세요.",
     addFiles: "파일 추가",
     filesAttached: "초안에 항목 {{count}}개 추가됨",
     fileLineReferenceLimit: "메시지 하나에 파일 줄 참조를 최대 {{count}}개 추가할 수 있습니다.",

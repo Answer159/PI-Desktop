@@ -236,6 +236,7 @@ export function Composer({
     draft: {
       ref,
       valueRef,
+      draftRevision: draft.draftRevision,
       fileReferencesRef: draft.fileReferencesRef,
       applyEditorDraft,
       snapshotReferences,
@@ -246,6 +247,7 @@ export function Composer({
     pasting,
     dropTargetActive,
     droppedDirectories,
+    importDocument,
     pickAndAttach,
     pasteClipboardFiles,
     onComposerDragEnter,
@@ -681,6 +683,7 @@ export function Composer({
             attachmentsAllowed={attachmentsAllowed}
             stopAllowed={sessionAllows(capabilitySession, "canStop")}
             pasting={pasting}
+            importDocument={importDocument}
             pickAndAttach={pickAndAttach}
             configureActiveSession={configureActiveSession}
             showToast={showToast}

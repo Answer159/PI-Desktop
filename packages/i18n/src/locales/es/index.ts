@@ -409,6 +409,8 @@ export const es = {
     "suggestionPosition": "{{current}} de {{total}}",
     "suggestionPrevious": "Sugerencia anterior",
     "suggestionNext": "Siguiente sugerencia",
+    "importDocument": "Insertar texto de Word o Excel en el borrador",
+    "documentFailed": "No se pudo leer. Elige un DOCX o XLSX seguro de hasta 5 MB con un máximo de 64 KB de texto.",
     "addFiles": "Agregar archivos y más",
     "filesAttached": "Se agregaron {{count}} elementos al borrador",
     "filesPasted": "Se guardaron {{count}} archivos pegados en la carpeta temporal de la sesión",

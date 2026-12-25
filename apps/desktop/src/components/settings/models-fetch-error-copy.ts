@@ -11,8 +11,7 @@ import type { TFunction } from "i18next";
 import { describeModelsFetchError } from "./model-fetch-error";
 
 /**
- * One line: the classified summary plus the short technical remainder the
- * classifier considered safe to repeat (`describeModelsFetchError`).
+ * Only show the localized classification, including for unknown responses.
  *
  * The keys stay literal — the renderer's i18n contract is checked from the
  * `t("…")` call sites, and a dynamic key would leave this copy unchecked.
@@ -51,5 +50,5 @@ export function modelsFetchErrorText(
       summary = t("settings.modelsFetchFailed");
       break;
   }
-  return view.detail ? `${summary} ${view.detail}` : summary;
+  return summary;
 }

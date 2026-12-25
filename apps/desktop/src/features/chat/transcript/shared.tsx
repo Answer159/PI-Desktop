@@ -20,7 +20,7 @@ import { useOpenChatFileRef, useOpenPreviewTarget } from "../../../hooks/use-pre
 import { useChatFileMenu } from "../../../hooks/use-chat-file-menu";
 import { ContextMenu } from "../../../components/ContextMenu";
 import { ImageHoverCard, type ImageHoverAnchor } from "../../../components/ImageHoverCard";
-import { useDisclosureAnchorNotifier } from "../../../lib/disclosure-anchor-context";
+import { chatErrorSummary } from "../../../lib/chat-error-summary";
 import { isThinkingActive } from "../../../lib/turn-process";
 import { resolveShowThinking } from "../../../lib/thinking-visibility";
 import { TranscriptSearchContext } from "../../../lib/transcript-search-context";
@@ -224,10 +224,6 @@ export function MessageMeta({
 
 export function AssistantErrorMessage({ message }: { message: UiMessage }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(true);
-  const detailsToggleRef = useRef<HTMLButtonElement | null>(null);
-  const notifyDisclosureAnchor = useDisclosureAnchorNotifier();
-  const detailsId = useId();
   const dismissed = useAppStore(
     (state) => state.dismissedAssistantErrorMessages[message.id] === true,
   );
@@ -243,26 +239,14 @@ export function AssistantErrorMessage({ message }: { message: UiMessage }) {
     isCertificateVerificationError(
       (networkDetails as { networkCode?: unknown }).networkCode,
     );
-  const localizedKey = certificateFailure
-    ? "errors.providerCertificate"
-    : `errors.${error.code}`;
-  const localized = t(localizedKey);
-  const summary = localized === localizedKey ? t("chat.responseFailed") : localized;
+  const summary = certificateFailure
+    ? t("errors.providerCertificate")
+    : chatErrorSummary(t, error.code, error.message);
   const configurationError = [
     "MODEL_NOT_CONFIGURED",
     "PROVIDER_SECRET_MISSING",
     "PROVIDER_UNAUTHORIZED",
   ].includes(error.code);
-  // The transport errno is what separates "DNS did not resolve" from "TLS was
-  // rejected" from "the socket died" for the user; the localized summary can
-  // only say "can't reach the provider" (issue #234).
-  const networkCode = (() => {
-    const details = error.details;
-    if (!details || typeof details !== "object") return undefined;
-    const value = (details as { networkCode?: unknown }).networkCode;
-    return typeof value === "string" ? value : undefined;
-  })();
-
   return (
     <section className="message-error" aria-label={t("chat.responseError")}>
       <div className="message-error-heading">
@@ -271,29 +255,8 @@ export function AssistantErrorMessage({ message }: { message: UiMessage }) {
         </span>
         <div className="message-error-copy">
           <strong>{summary}</strong>
-          <code>
-            {error.code}
-            {networkCode ? ` · ${networkCode}` : ""}
-          </code>
         </div>
         <div className="message-error-actions">
-          <button
-            type="button"
-            ref={detailsToggleRef}
-            className="message-error-toggle"
-            aria-expanded={open}
-            aria-controls={detailsId}
-            onClick={() => {
-              // The raw detail block changes the row's height, so this manual
-              // disclosure holds its own reading position like the others
-              // (#324).
-              notifyDisclosureAnchor?.(detailsToggleRef.current);
-              setOpen((value) => !value);
-            }}
-          >
-            <IconChevronRight size={12} aria-hidden />
-            {open ? t("chat.hideErrorDetails") : t("chat.showErrorDetails")}
-          </button>
           <button
             type="button"
             className="copy-btn primary"
@@ -325,34 +288,6 @@ export function AssistantErrorMessage({ message }: { message: UiMessage }) {
           >
             <IconX size={14} aria-hidden />
           </button>
-        </div>
-      </div>
-      <div
-        id={detailsId}
-        className={`message-error-details ${open ? "open" : ""}`}
-        hidden={!open}
-      >
-        <dl>
-          {message.providerId ? (
-            <>
-              <dt>{t("chat.errorProvider")}</dt>
-              <dd>{message.providerId}</dd>
-            </>
-          ) : null}
-          {message.modelId ? (
-            <>
-              <dt>{t("chat.errorModel")}</dt>
-              <dd>
-                {message.responseModelId
-                  ? t("chat.servedByModel", { requested: message.modelId, served: message.responseModelId })
-                  : message.modelId}
-              </dd>
-            </>
-          ) : null}
-        </dl>
-        <div className="message-error-raw">
-          <pre className="selectable">{error.message}</pre>
-          <CopyButton text={error.message} label={t("chat.copyErrorDetails")} />
         </div>
       </div>
     </section>

@@ -2,6 +2,21 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.24.27",
+    date: "2026-12-25",
+    highlights: [
+      "Sohbet ve ayarlarda dahili hata ayrıntılarını gizleyen kısa iletiler gösterilir.",
+      "Model web aramasını desteklemiyorsa PI modeli değiştirmenizi veya aramayı kapatmanızı önerir.",
+    ],
+  },
+  {
+    version: "0.24.26",
+    date: "2026-12-24",
+    highlights: [
+      "DOCX ve XLSX dosyalarından taslağa metin ekleyin ve GitHub ile MixAI üzerinden güncellemeleri denetleyin.",
+    ],
+  },
+  {
     version: "0.24.25",
     date: "2026-12-23",
     highlights: [

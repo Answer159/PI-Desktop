@@ -555,7 +555,7 @@ export function createEventsSlice({
             }
           } else if (event.reason === "manual") {
             get().showToast(
-              event.error?.message || i18n.t("contextCompaction.failed"),
+              i18n.t("contextCompaction.failed"),
               { variant: "error" },
             );
           }

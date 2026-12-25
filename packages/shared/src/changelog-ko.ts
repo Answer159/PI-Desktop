@@ -2,6 +2,21 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.24.27",
+    date: "2026-12-25",
+    highlights: [
+      "채팅과 설정에서 내부 오류 세부 정보 대신 짧은 안내를 표시합니다.",
+      "현재 모델이 웹 검색을 지원하지 않으면 모델 변경이나 웹 검색 끄기를 안내합니다.",
+    ],
+  },
+  {
+    version: "0.24.26",
+    date: "2026-12-24",
+    highlights: [
+      "DOCX와 XLSX 파일의 텍스트를 초안에 삽입하고 GitHub와 MixAI에서 업데이트를 확인할 수 있습니다.",
+    ],
+  },
+  {
     version: "0.24.25",
     date: "2026-12-23",
     highlights: [

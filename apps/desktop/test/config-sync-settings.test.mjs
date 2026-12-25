@@ -193,13 +193,7 @@ test("a failed sync reads as one alert, not a stray paragraph", () => {
   assert.match(syncError, /<IconTriangleAlert[\s\S]{0,120}size=\{16\}/);
   assert.match(syncError, /className="settings-config-sync-alert-title"/);
   assert.match(syncError, /className="settings-config-sync-alert-text"/);
-  // The raw host text stays opt-in behind the existing disclosure.
-  assert.match(syncError, /className="settings-config-sync-alert-details"/);
-  assert.match(
-    syncError,
-    /<summary>\{t\("settings\.configSync\.errorDetails"\)\}<\/summary>/,
-  );
-  assert.match(syncError, /<pre>\{message\}<\/pre>/);
+  assert.doesNotMatch(syncError, /<pre>|\{message\}|errorDetails/);
 });
 
 test("the sync alert paints its surface from theme tokens", () => {

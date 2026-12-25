@@ -21,8 +21,6 @@ export type ModelsFetchErrorView = {
   /** i18n key for the one-line summary. */
   summaryKey: string;
   summaryParams?: Record<string, string | number>;
-  /** Short technical remainder; omitted when it repeats the summary. */
-  detail?: string;
 };
 
 const STATUS_RE =
@@ -33,16 +31,6 @@ function statusFrom(text: string): number | undefined {
   if (!match) return undefined;
   const value = Number(match[1] ?? match[2] ?? match[3]);
   return Number.isInteger(value) ? value : undefined;
-}
-
-function sanitizeDetail(raw: string): string | undefined {
-  const collapsed = raw.replace(/\s+/g, " ").trim();
-  if (!collapsed) return undefined;
-  if (collapsed.startsWith("<") || collapsed.length > 180) return undefined;
-  if (/not valid JSON|Unexpected token|JSON\.parse/i.test(collapsed)) {
-    return undefined;
-  }
-  return collapsed.length > 140 ? `${collapsed.slice(0, 140)}…` : collapsed;
 }
 
 export function describeModelsFetchError(raw?: string): ModelsFetchErrorView {
@@ -101,6 +89,5 @@ export function describeModelsFetchError(raw?: string): ModelsFetchErrorView {
   return {
     kind: "unknown",
     summaryKey: "settings.modelsFetchFailed",
-    detail: sanitizeDetail(text),
   };
 }

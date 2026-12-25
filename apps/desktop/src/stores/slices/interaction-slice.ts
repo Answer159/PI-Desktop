@@ -4,6 +4,7 @@ import type {
   PlanResolveRequest,
 } from "@pi-desktop/shared";
 import { api } from "../../lib/api";
+import { isTechnicalFailure } from "../../lib/chat-error-summary";
 import {
   dropAskDraft as removeAskDraft,
   headAsk,
@@ -259,6 +260,9 @@ export function createInteractionSlice({
 
     showToast: (message, options) => {
       const variant = options?.variant ?? "info";
+      if ((variant === "error" || variant === "warning") && isTechnicalFailure(message)) {
+        message = i18n.t("chat.responseFailed") || "The request failed. Please try again.";
+      }
       const duration =
         options?.duration ??
         (variant === "error" ? TOAST_ERROR_DURATION_MS : TOAST_DURATION_MS);

@@ -2,6 +2,21 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhCNEntries: ChangelogEntry[] = [
   {
+    version: "0.24.27",
+    date: "2026-12-25",
+    highlights: [
+      "聊天和设置中的错误提示更简洁，隐藏了内部报错详情。",
+      "当前模型不支持联网搜索时，PI 会提示你切换模型或关闭联网搜索。",
+    ],
+  },
+  {
+    version: "0.24.26",
+    date: "2026-12-24",
+    highlights: [
+      "支持将 DOCX 和 XLSX 的文字插入草稿，并同时从 GitHub 和 MixAI 检查更新。",
+    ],
+  },
+  {
     version: "0.24.25",
     date: "2026-12-23",
     highlights: [

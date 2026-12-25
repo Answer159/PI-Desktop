@@ -21,9 +21,6 @@ export class ErrorBoundary extends Component<
         <div className="flex h-full items-center justify-center bg-bg-primary p-8 text-text-primary">
           <div className="max-w-lg rounded-lg-plus border border-border-default bg-bg-secondary p-5">
             <div className="mb-2 text-base-plus font-semibold">{i18n.t("app.uiCrashed")}</div>
-            <pre className="whitespace-pre-wrap text-sm-plus text-error">
-              {this.state.error.message}
-            </pre>
           </div>
         </div>
       );

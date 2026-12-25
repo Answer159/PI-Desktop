@@ -135,7 +135,7 @@ export function StorageSettingsSection() {
           </SettingsRow> : null}
           {!info.managed ? <p className="settings-storage-message" role="status">{t("settings.storage.environmentManaged")}</p> : null}
           {info.pendingPath ? <p className="settings-storage-message" role="status">{t("settings.storage.pending", { path: info.pendingPath })}</p> : null}
-          {info.lastError ? <p className="settings-storage-message error" role="alert">{t("settings.storage.lastError", { error: info.lastError })}</p> : null}
+          {info.lastError ? <p className="settings-storage-message error" role="alert">{t("settings.storage.lastError", { error: "" })}</p> : null}
         </> : <SettingsRow title={t("settings.storage.dataPath")}>
           {loading ? <span role="status">{t("common.loading")}</span> : <Button variant="secondary" onClick={() => void refresh()}>{t("settings.storage.retry")}</Button>}
         </SettingsRow>}

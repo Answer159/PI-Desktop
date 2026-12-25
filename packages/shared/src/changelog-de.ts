@@ -2,6 +2,21 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.24.27",
+    date: "2026-12-25",
+    highlights: [
+      "Chat und Einstellungen zeigen kurze Hinweise ohne interne Fehlerdetails.",
+      "Unterstützt das Modell keine Websuche, schlägt PI vor, das Modell zu wechseln oder die Suche auszuschalten.",
+    ],
+  },
+  {
+    version: "0.24.26",
+    date: "2026-12-24",
+    highlights: [
+      "Text aus DOCX- und XLSX-Dateien in Entwürfe einfügen und auf GitHub und MixAI nach Updates suchen.",
+    ],
+  },
+  {
     version: "0.24.25",
     date: "2026-12-23",
     highlights: [

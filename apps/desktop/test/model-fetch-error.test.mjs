@@ -36,7 +36,7 @@ test("timeouts, network failures, and HTML JSON dumps stay compact", () => {
   assert.equal(html.summaryKey, "settings.modelsFetchInvalidResponse");
 });
 
-test("other HTTP statuses keep the code; unknown errors keep a short detail", () => {
+test("other HTTP statuses keep the code and unknown responses never expose private details", () => {
   const http = describeModelsFetchError("model list request failed (502)");
   assert.equal(http.kind, "http");
   assert.equal(http.summaryKey, "settings.modelsFetchFailedStatus");
@@ -46,7 +46,7 @@ test("other HTTP statuses keep the code; unknown errors keep a short detail", ()
   const unknown = describeModelsFetchError("provider unavailable: upstream reset");
   assert.equal(unknown.kind, "unknown");
   assert.equal(unknown.summaryKey, "settings.modelsFetchFailed");
-  assert.equal(unknown.detail, "provider unavailable: upstream reset");
+  assert.equal(unknown.detail, undefined);
 
   const dump = describeModelsFetchError(`<html>${"x".repeat(400)}</html>`);
   assert.equal(dump.kind, "unknown");

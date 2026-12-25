@@ -16,12 +16,8 @@ import { headPermission } from "../lib/pending-permissions";
 import { headAsk } from "../lib/pending-asks";
 
 import { isRemoteSession } from "../lib/remote-session-safety";
+import { chatErrorSummary } from "../lib/chat-error-summary";
 const StableComposer = memo(Composer);
-
-function i18nHasError(t: (key: string) => string, code: string) {
-  const key = `errors.${code}`;
-  return t(key) !== key;
-}
 
 function projectName(path?: string | null, name?: string | null) {
   if (name) return name;
@@ -226,10 +222,8 @@ export const ChatSurface = memo(function ChatSurface({
       {noticeError ? (
         <div className="chat-error-layer">
           <div className="chat-error-notice">
-            <span title={noticeError}>
-              {noticeCode && i18nHasError(t, noticeCode)
-                ? t(`errors.${noticeCode}`)
-                : noticeError}
+            <span>
+              {chatErrorSummary(t, noticeCode, noticeError)}
               {showVendorModelError && !error && activeSession?.modelId ? (
                 <>
                   {" "}

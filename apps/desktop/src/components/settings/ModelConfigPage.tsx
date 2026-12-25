@@ -430,12 +430,12 @@ export function ModelConfigPage() {
       if (result.refreshed) {
         showToast(t("settings.modelCatalogUpdated"), { variant: "success" });
       } else {
-        showToast(result.status.lastError || t("settings.modelCatalogUpdateFailed"), {
+        showToast(t("settings.modelCatalogUpdateFailed"), {
           variant: "error",
         });
       }
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : String(error), {
+    } catch {
+      showToast(t("settings.modelCatalogUpdateFailed"), {
         variant: "error",
       });
     } finally {

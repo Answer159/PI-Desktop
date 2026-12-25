@@ -558,17 +558,18 @@ and phases without copying search content, results or credentials.
 |---|---|
 | auth/config (`PROVIDER_SECRET_MISSING`, `MODEL_NOT_CONFIGURED`) | assistant error message with settings CTA |
 | permission denials | inline tool card state |
-| retriable provider/network | assistant error message with diagnostic details and Continue; the session-scoped failed-turn recovery card is a fallback only when no structured assistant error is present |
+| retriable provider/network | localized assistant error summary and Continue; the session-scoped failed-turn recovery card is a fallback only when no structured assistant error is present |
 | internal/host unavailable | degraded banner + recovery tip |
 
 Message-bound provider failures never use a toast or floating global banner.
 A `PROVIDER_RATE_LIMITED` failure remains invisible while its bounded retry
 budget is available; only exhaustion renders the assistant error and lifecycle
-error. The assistant error message shows a localized summary and stable code,
-with an accessible details disclosure containing the redacted provider response,
-provider ID, and model ID. Provider detail is capped at 600 characters and
+error. The assistant error message and retry tooltip show a localized summary.
+Do not include provider responses, identifiers or transport diagnostics in
+visible text, clipboard actions, titles or accessibility labels. This applies
+to historical messages as well. Provider detail is capped at 600 characters and
 common credential/header values are redacted before event emission or
-persistence. When available, the details disclosure may also show bounded
+persistence. Internal diagnostics may include bounded
 `phase`, `providerStatus`, `providerCode`, `providerWaitMs`, `streamMs`,
 `retryAttempt`, `networkCategory`, `networkCode`, `networkSyscall`,
 `networkHost`, `networkRoute`, `requestMessages`, `requestBytes`, and
@@ -576,9 +577,7 @@ persistence. When available, the details disclosure may also show bounded
 fields. The request fields are counts and byte sizes only and the compaction
 field is the checkpoint generation counter; none of them carries message
 content. While a transient provider failure retries, the activity indicator's
-reason popover shows the localized summary, the stable code, and — for a
-network failure — the transport errno (`NETWORK_ERROR · ENOTFOUND`), so the
-failing layer is visible during the retry loop as well as in the log record.
+reason popover remains accessible by keyboard.
 The assistant error card offers a localized
 Continue action that resends the continuation prompt (`继续当前任务` /
 `Continue the current task`) in the same session without truncating the failed
@@ -622,8 +621,7 @@ wrapper codes. Captured fetch causes apply this policy after adapter error
 flattening as well as during direct classification. Unknown and non-certificate
 TLS/protocol errors retain existing recovery behavior.
 
-The transcript keeps the stable error code, transport errno and raw details,
-but uses localized certificate guidance instead of the generic connectivity
+The transcript uses localized certificate guidance instead of the generic connectivity
 summary. It asks the user to check the certificate, clock, and trusted roots
 used by security software/proxies, then restart after changing trust. It does
 not claim that interception is the only possible cause or offer a TLS bypass.

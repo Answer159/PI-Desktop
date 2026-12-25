@@ -120,8 +120,8 @@ export function ModeRunStatusPanel({ run }: { run: ModeRun }) {
           <ModeRunElapsed run={run} />
         </span>
         {run.lastError ? (
-          <span className="mode-run-error" title={run.lastError}>
-            {t("modes.run.lastError", { message: run.lastError })}
+          <span className="mode-run-error">
+            {t("modes.run.lastError", { message: t("chat.responseFailed") })}
           </span>
         ) : null}
       </div>

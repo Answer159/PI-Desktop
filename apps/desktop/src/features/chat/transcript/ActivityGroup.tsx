@@ -1,4 +1,5 @@
 import { SubagentStopButton } from "./SubagentStopButton";
+import { chatErrorSummary } from "../../../lib/chat-error-summary";
 import { activityGroupStartsOpen } from "../../../lib/activity-group-folding";
 import { activityTimingInputs, cachedVisibleActivityItems } from "../../../lib/transcript-activity-summary";
 import { reuseReferences } from "../../../lib/transcript-summary";
@@ -547,22 +548,15 @@ export function RunActivityIndicator({ activity }: { activity: AgentActivity }) 
     };
   }, [retryError]);
   const retryErrorSummary = retryError
-    ? (() => {
-        const key = `errors.${retryError.code}`;
-        const localized = t(key);
-        return localized === key ? t("chat.responseFailed") : localized;
-      })()
+    ? chatErrorSummary(t, retryError.code, retryError.message)
     : undefined;
-  const retryLabel = retryError
-    ? `${label}: ${retryErrorSummary}: ${retryError.message}`
-    : label;
   const labelContent = retryError ? (
     <span
       ref={retryReasonRef}
       className="run-activity-retry-reason"
       tabIndex={0}
       aria-describedby={retryErrorDetailsId}
-      aria-label={retryLabel}
+      aria-label={label}
     >
       <span className="working-indicator-label">{label}</span>
       <span
@@ -577,21 +571,7 @@ export function RunActivityIndicator({ activity }: { activity: AgentActivity }) 
           </span>
           <span className="message-error-copy">
             <strong>{retryErrorSummary}</strong>
-            <code>
-              {retryError.code}
-              {/* The transport errno names the failing layer (ENOTFOUND, a
-                  TLS code, a dropped socket) while the localized summary
-                  cannot; it is a technical token in the same style as the
-                  code beside it, so it needs no translation (issue #234). */}
-              {retryError.networkCode ? ` · ${retryError.networkCode}` : ""}
-              {retryError.providerStatus !== undefined
-                ? ` · HTTP ${retryError.providerStatus}`
-                : ""}
-            </code>
           </span>
-        </span>
-        <span className="run-activity-error-message selectable">
-          {retryError.message}
         </span>
       </span>
     </span>

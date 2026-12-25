@@ -18,7 +18,7 @@ const ERROR_KINDS = {
   LIMIT_EXCEEDED: "limit",
 } as const;
 
-/** Map a host error to a stable recovery message. Server text stays opt-in. */
+/** Map a host error to a stable recovery message without displaying server text. */
 export function configSyncErrorKind(message: string): string {
   const code = /CONFIG_SYNC_([A-Z0-9_]+)/.exec(message)?.[1];
   return code && Object.hasOwn(ERROR_KINDS, code)

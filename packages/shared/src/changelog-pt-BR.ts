@@ -2,6 +2,21 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.24.27",
+    date: "2026-12-25",
+    highlights: [
+      "O chat e as configurações mostram avisos curtos sem detalhes de erros internos.",
+      "Se o modelo não aceitar pesquisa na web, o PI sugere trocar de modelo ou desativar a pesquisa.",
+    ],
+  },
+  {
+    version: "0.24.26",
+    date: "2026-12-24",
+    highlights: [
+      "Insira texto de arquivos DOCX e XLSX em rascunhos e busque atualizações no GitHub e no MixAI.",
+    ],
+  },
+  {
     version: "0.24.25",
     date: "2026-12-23",
     highlights: [

@@ -18,10 +18,6 @@ export function ConfigSyncError({ message }: { message: string }) {
         <p className="settings-config-sync-alert-text">
           {t(`settings.configSync.errors.${configSyncErrorKind(message)}`)}
         </p>
-        <details className="settings-config-sync-alert-details">
-          <summary>{t("settings.configSync.errorDetails")}</summary>
-          <pre>{message}</pre>
-        </details>
       </div>
     </div>
   );

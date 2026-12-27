@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.24.28",
+    date: "2026-12-27",
+    highlights: [
+      "Kopple dein Handy in einem vertrauenswürdigen LAN per QR-Code über temporäres HTTP ohne Zertifikat. Fernverbindungen werden automatisch wiederhergestellt.",
+      "Diktiere über das Mikrofon neben dem Eingabefeld einen bearbeitbaren Entwurf. Nach dem ersten Modelldownload läuft die Erkennung lokal.",
+    ],
+  },
+  {
     version: "0.24.27",
     date: "2026-12-25",
     highlights: [

@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.24.28",
+    date: "2026-12-27",
+    highlights: [
+      "Vincula el móvil por QR mediante HTTP temporal en una red local de confianza sin instalar certificados. Las conexiones remotas se restablecen automáticamente.",
+      "Dicta un borrador editable con el micrófono junto al campo de texto. Tras descargar el modelo por primera vez, la transcripción se realiza en tu equipo.",
+    ],
+  },
+  {
     version: "0.24.27",
     date: "2026-12-25",
     highlights: [

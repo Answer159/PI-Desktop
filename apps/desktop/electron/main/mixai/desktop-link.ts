@@ -141,7 +141,7 @@ async function dispatch(host: LanHost, workspace: LanWorkspace, binding: Binding
     ...(chat.textOnly ? { supportsQueue: false } : {}), liveText: chat.liveText, waiting: chat.waiting, messages: { items, nextCursor: messages.nextCursor ?? null } };
 }
 
-export function createDesktopLink(getHost: () => LanHost | null, workspace: LanWorkspace, changed: () => void) {
+export function createDesktopLink(getHost: () => LanHost | null, workspace: LanWorkspace, changed: () => void, lanOrigin?: () => string | undefined) {
   let binding: Binding | undefined;
   let initialized = false;
   let stopped = false;
@@ -151,8 +151,12 @@ export function createDesktopLink(getHost: () => LanHost | null, workspace: LanW
   let online = false;
   let stopWire: (() => void) | undefined;
   let nextWire = 0;
+  let canWake = false;
+  let wakePending = false;
   let wireHost: LanHost | undefined;
   function disconnect() {
+    canWake = false;
+    wakePending = false;
     stopWire?.();
     stopWire = undefined;
     wireHost = undefined;
@@ -169,7 +173,9 @@ export function createDesktopLink(getHost: () => LanHost | null, workspace: LanW
   }
   async function tick() {
     const version = generation;
-    let delay = Date.now() < activeUntil ? 250 : 1800;
+    timer = undefined;
+    wakePending = false;
+    let delay = Date.now() < activeUntil ? 250 : canWake ? 8000 : 1800;
     try {
       const host = getHost();
       if (wireHost && wireHost !== host) disconnect();
@@ -217,7 +223,25 @@ export function createDesktopLink(getHost: () => LanHost | null, workspace: LanW
             requireActive();
             if (!valid()) throw new LanError(403, "FORBIDDEN");
           }),
-          onClose: () => { if (stopWire === stop) stopWire = undefined; },
+          lanOrigin,
+          onWake: () => {
+            if (stopWire !== stop || !valid()) return;
+            const notify = canWake;
+            canWake = true;
+            if (!notify) return;
+            if (!timer) { wakePending = true; return; }
+            clearTimeout(timer);
+            timer = setTimeout(() => void tick(), 0);
+          },
+          onClose: () => {
+            if (stopWire !== stop) return;
+            stopWire = undefined;
+            canWake = false;
+            if (timer) {
+              clearTimeout(timer);
+              timer = setTimeout(() => void tick(), 250);
+            }
+          },
         });
         wireHost = host;
         stopWire = stop;
@@ -240,7 +264,7 @@ export function createDesktopLink(getHost: () => LanHost | null, workspace: LanW
       delay = 5000;
     }
     finally {
-      if (!stopped && version === generation && (!initialized || binding)) timer = setTimeout(() => void tick(), delay);
+      if (!stopped && version === generation && (!initialized || binding)) timer = setTimeout(() => void tick(), wakePending ? 0 : delay);
     }
   }
   function reset() {

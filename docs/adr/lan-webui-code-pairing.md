@@ -45,6 +45,19 @@ Restart only if the same binding is still allowed and available. An explicit
 disable, device removal or sign-out durably revokes access; fresh installs
 and profiles with no saved opt-in still start off.
 
+### Current transport policy
+
+The temporary HTTP mode deliberately accepts repeated pairing in exchange
+for certificate-free browser setup on a trusted private subnet. Only standard
+access is available. Its cookie is distinct from the HTTPS cookie and bound
+to the network peer. It expires within eight hours and is invalidated when
+the listener closes. No HTTP pairing verifier is written to disk. These
+limits do not prevent on-path interception or modification. Use HTTPS for
+persistent access, untrusted networks or elevated grants. Never downgrade
+an existing HTTPS binding. The QR carries the origin alone.
+
+### Original persistence rationale
+
 Keeping all state in memory requires repeated pairing, while storing reusable
 cookie values would unnecessarily expose credentials to anyone who can read
 the profile. Store SHA-256 verifiers of random 256-bit cookies instead, limit

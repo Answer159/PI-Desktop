@@ -49,6 +49,25 @@ async function startedService(t) {
   return { service, controller, modelManager: controller.modelManager, clock };
 }
 
+test("completion events reach the renderer and duplicate starts cannot release the first lease", async (t) => {
+  fakeClock(t);
+  const events = [];
+  let releases = 0;
+  const win = { isDestroyed: () => false, webContents: { send: (channel, state) => events.push([channel, state.phase]) } };
+  const service = new VoiceService("unused-model-cache-dir", () => win, () => () => { releases++; });
+  t.after(() => service.dispose());
+  await service.getModels();
+  await service.start();
+  await assert.rejects(service.start(), { errorCode: "LIVE_MICROPHONE_BUSY" });
+  assert.equal(releases, 0);
+  await service.stop();
+  assert.equal(releases, 1);
+  assert.deepEqual(events, [
+    ["pi-desktop/voice/event/stateChanged", "listening"],
+    ["pi-desktop/voice/event/stateChanged", "done"],
+  ]);
+});
+
 test("unloads the model one idle window after a recording settles in a terminal phase", async (t) => {
   const { service, modelManager, clock } = await startedService(t);
 

@@ -293,7 +293,7 @@
         if (state.events === source) fail(error);
       }
     });
-    source.addEventListener("error", () => setOffline(true));
+    source.addEventListener("error", () => { if (state.events === source) setOffline(true); });
     source.addEventListener("change", (event) => {
       let data = {};
       try {
@@ -318,9 +318,15 @@
       render({ refresh: true });
     }, 250);
   }
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && state.me) scheduleRefresh();
-  });
+  function resumeLan() {
+    if (document.hidden || !state.me) return;
+    // A suspended mobile tab may retain a dead EventSource. The new stream
+    // authenticates again and refreshes the view without repeating a write.
+    openEvents();
+  }
+  window.addEventListener("online", resumeLan);
+  window.addEventListener("pageshow", event => { if (event.persisted) resumeLan(); });
+  document.addEventListener("visibilitychange", resumeLan);
 
   // ---------- sheet ----------
   let sheetVersion = 0;
@@ -1228,7 +1234,7 @@
     const form = el("form", { class: "pair" }, [
       icon("pair", "lg"),
       el("h1", { text: t("pairTitle") }),
-      el("p", { class: "pair-hint", text: t("pairHint") }),
+      el("p", { class: "pair-hint", text: t(location.protocol === "http:" && location.hostname !== "127.0.0.1" ? "httpPairHint" : "pairHint") }),
       el("label", { for: "pair-code", text: t("codeLabel") }), code,
       el("label", { for: "pair-label", text: t("deviceLabel") }), label,
       submit, status,

@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.24.28",
+    date: "2026-12-27",
+    highlights: [
+      "신뢰할 수 있는 로컬 네트워크에서 인증서 설치 없이 임시 HTTP와 QR 코드로 휴대폰을 연결하세요. 원격 연결은 자동으로 복구됩니다.",
+      "입력란 옆 마이크로 편집 가능한 초안을 받아쓸 수 있습니다. 모델을 처음 다운로드한 후에는 기기에서 음성을 변환합니다.",
+    ],
+  },
+  {
     version: "0.24.27",
     date: "2026-12-25",
     highlights: [

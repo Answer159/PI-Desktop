@@ -47,8 +47,9 @@ export function ConnectionQr({ link, label }: { link: string; label: string }) {
   );
 }
 
-export function LanPairDialog({ origin, directoryLink, code, busy, error, issueCode, onClose }: {
+export function LanPairDialog({ origin, temporary, directoryLink, code, busy, error, issueCode, onClose }: {
   origin: string;
+  temporary: boolean;
   directoryLink: string | null;
   code: LanAdminView["code"];
   busy: boolean;
@@ -57,6 +58,7 @@ export function LanPairDialog({ origin, directoryLink, code, busy, error, issueC
   onClose: () => void;
 }) {
   const { t } = useTranslation("lan");
+  const [directory, setDirectory] = useState(false);
   const seconds = useCountdown(code?.expiresAt);
   const value = code && !busy && seconds > 0 ? code.value : null;
   const digits = (value ?? "······").split("");
@@ -65,7 +67,7 @@ export function LanPairDialog({ origin, directoryLink, code, busy, error, issueC
     <LanDialog
       id="lan-pair"
       title={t("pairTitle")}
-      description={t("pairDescription")}
+      description={t(temporary ? "httpPairDescription" : "pairDescription")}
       icon={<IconSmartphone size={18} />}
       onClose={onClose}
       error={error}
@@ -77,11 +79,19 @@ export function LanPairDialog({ origin, directoryLink, code, busy, error, issueC
       ) : null}
     >
       <div className="lan-pair-content">
-        {directoryLink ? (
+        {temporary ? (
           <div className="lan-pair-scan">
-            <ConnectionQr link={directoryLink} label={t("pairQrLabel")} />
-            <p>{t("pairScan")}</p>
-            <CopyButton text={directoryLink} label={t("copyDirectoryLink")} />
+            <ConnectionQr link={origin} label={t("pairQrLabel")} />
+            <p>{t("httpScan")}</p>
+          </div>
+        ) : directoryLink ? (
+          <div className="lan-pair-scan">
+            <ConnectionQr link={directory ? directoryLink : origin} label={t(directory ? "directoryQr" : "pairQrLabel")} />
+            <p>{t(directory ? "directoryHint" : "pairScan")}</p>
+            <Button size="sm" type="button" onClick={() => setDirectory(!directory)}>
+              {t(directory ? "pairQrLabel" : "directoryQr")}
+            </Button>
+            {directory && <CopyButton text={directoryLink} label={t("copyDirectoryLink")} />}
           </div>
         ) : <p role="status">{t("loopbackHint")}</p>}
         <ol className="lan-pair-steps" role="list">

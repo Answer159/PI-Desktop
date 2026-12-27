@@ -190,13 +190,15 @@ picker; the next-call, model, voice and profile rows appear with the binding
 rather than as empty disabled controls. A currently active binding cannot be
 rewritten while its call is running. Turning Live Voice off ends the call.
 Provider credentials stay in the existing Provider/secret or VendorOAuth
-systems. Legacy local Dictation
-settings and its Composer entry are hidden; existing `voice` values and the
-underlying Dictation capability remain unchanged and are not deleted or rewritten
-by the UI. Old settings with no `liveVoice` value read as disabled with no
-bindings.
+systems. Local dictation is independently available from the Composer.
+It uses a SHA-256 verified Whisper Small Q5 GGUF download after explicit
+confirmation. The model stays in the local cache. Recording starts only
+after a separate microphone action and ends on stop, cancellation or a
+two-minute limit. Audio stays on the desktop. Only the initiating draft
+can receive the result. Legacy voice preferences remain unchanged.
+Old settings with no liveVoice value read as disabled with no bindings.
 
-When the hidden local Dictation capability loads an STT model, it releases the
+When local Dictation loads an STT model, it releases the
 model after ten minutes in a terminal phase without a new recording. Starting a
 recording cancels a pending unload; a later recording lazily reloads the model
 from its on-disk cache. This changes idle memory use and the first-recording

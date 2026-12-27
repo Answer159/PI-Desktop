@@ -29,6 +29,22 @@ workspace admission checks. Legacy HTTPS command polling remains available
 and uses its original trust model. A sticky single worker is needed for
 the live path. No TURN service or inbound firewall rule is required.
 
+## Recovery and discovery
+
+A new gateway sends a payload-free ! frame when a host attaches and after
+queuing a fallback command. Hosts continue polling to handle other workers
+or missed hints. Neither frames nor timers change the command claim rules.
+A recover-capable host accepts numbered WebRTC offers over the same
+authenticated socket. Both sides ignore stale generations. Echo frames
+measure application latency and may include the host's LAN origin only
+during opt-in discovery. They never dispatch workspace commands.
+
+LAN discovery is ephemeral. Announce only a version and port to the local
+multicast group 239.255.71.80:37181 with TTL 1. Derive addresses from
+same-subnet private IPv4 senders, cap the list at 32 and expire stale entries.
+Discovery confers no trust. The normal HTTPS and one-time code remain
+mandatory. Disable announcements when the listener stops or discovery fails.
+
 ## Validation and references
 
 Test ticket replay, expiry, revocation, owner isolation, foreign origin,

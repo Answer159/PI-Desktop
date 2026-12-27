@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhCNEntries: ChangelogEntry[] = [
   {
+    version: "0.24.28",
+    date: "2026-12-27",
+    highlights: [
+      "在可信局域网内可临时开启 HTTP 连接，手机扫码配对，无需安装证书。远程连接中断后会自动重连。",
+      "点击输入框旁的麦克风即可语音输入。首次下载模型后，语音在本机转成可编辑的草稿。",
+    ],
+  },
+  {
     version: "0.24.27",
     date: "2026-12-25",
     highlights: [

@@ -1,3 +1,4 @@
+import { discoverLan } from "./discovery";
 import { createDesktopLink } from "../mixai/desktop-link";
 import { networkInterfaces } from "node:os";
 import {
@@ -32,6 +33,10 @@ export function listLanInterfaces(source = networkInterfaces()): LanInterface[] 
       if (isPrivate) result.push({ address: entry.address, name });
     }
   }
+  // Prefer a physical interface for first-time setup. Never migrate a saved binding.
+  const rank = ({name}: LanInterface) => /virtual|vmware|vbox|docker|vpn|wsl|hyper-v|vethernet/i.test(name) ? 2
+    : /wi-?fi|wlan|wireless|ethernet|无线|以太/i.test(name) ? 0 : 1;
+  result.sort((a,b) => rank(a) - rank(b));
   result.push({ address: "127.0.0.1", name: "loopback" });
   return result;
 }
@@ -66,7 +71,9 @@ export function createLanWebUiService(deps: {
   let disposal: Promise<void> | null = null;
   const notifyAdmin = () => deps.sendToRenderer(IPC.event.lanWebUiChanged, null);
 
-  const cloud = createDesktopLink(deps.workspace.getHost, workspace, notifyAdmin);
+  let discovery: ReturnType<typeof discoverLan> | undefined;
+  const cloud = createDesktopLink(deps.workspace.getHost, workspace, notifyAdmin,
+    () => discovery && edge ? server?.origin() ?? undefined : undefined);
 
   function save(state: LanSavedState) {
     try {
@@ -87,17 +94,24 @@ export function createLanWebUiService(deps: {
     if (!availableInterfaces().some(({ address }) => address === binding.address)) {
       throw new LanError(400, "INVALID_ADDRESS");
     }
+    // HTTP is a foreground, temporary session. Never reuse a TLS verifier or
+    // restart an unencrypted listener after the user changes networks.
+    const local = binding.address === "127.0.0.1";
+    const http = !local && binding.transport === "http";
+    const nic = http ? Object.values(networkInterfaces()).flat().find(ip => ip?.address === binding.address && !ip.internal) : undefined;
+    if (http && !nic?.netmask) throw new LanError(400, "INVALID_ADDRESS");
     const sameBinding = saved.binding?.address === binding.address && saved.binding.port === binding.port;
-    const devices = saved.enabled && sameBinding ? saved.devices : [];
-    const secure = binding.address !== "127.0.0.1";
+    const devices = !http && saved.enabled && sameBinding ? saved.devices : [];
+    const secure = !local && !http;
     const next = createLanServer({
       ...(secure ? { publicOrigin: new URL(`https://${binding.address}:${binding.port}`).origin } : {}),
       handler: workspace, assets: deps.assets(), onChange: notifyAdmin,
-      pairings: { devices, save: (devices) => save({ ...saved, devices }) },
+      temporaryLan: nic ? { address: binding.address, mask: nic.netmask } : undefined,
+      pairings: http ? undefined : { devices, save: (devices) => save({ ...saved, devices }) },
     });
     try {
       const backend = await next.start(secure ? "127.0.0.1" : binding.address, secure ? 0 : binding.port);
-      const bound = secure ? binding : backend;
+      const bound = local ? backend : binding;
       if (secure) {
         contactLink = directoryLink(deps.dataDir, binding);
         edge = await startHttpsEdge(binding, backend.port, () => {
@@ -110,7 +124,7 @@ export function createLanWebUiService(deps: {
         }).catch(() => { throw new LanError(503, "HTTPS_UNAVAILABLE"); });
       }
       if (disposal) throw new LanError(409, "NOT_RUNNING");
-      if (remember) save({ enabled: true, binding: bound, devices });
+      if (remember) save({ enabled: !http, binding: bound, devices });
       server = next;
       restoreError = null;
       deps.log("info", "lan webui started", { port: bound.port });
@@ -125,6 +139,8 @@ export function createLanWebUiService(deps: {
   }
 
   async function close() {
+    discovery?.stop();
+    discovery = undefined;
     const current = server;
     server = null;
     await edge?.stop();
@@ -153,10 +169,12 @@ export function createLanWebUiService(deps: {
 
   function view(error = restoreError): LanAdminView {
     return {
+      nearby: discovery?.peers(),
       directoryLink: contactLink,
       cloud: cloud.view(),
       caFingerprint: edge?.certificate.fingerprint256,
-      enabled: saved.enabled,
+      transport: saved.binding ? saved.binding.transport ?? "https" : "http",
+      enabled: saved.enabled || server !== null,
       running: server !== null,
       origin: server?.origin() ?? null,
       address: saved.binding?.address ?? null,
@@ -180,13 +198,28 @@ export function createLanWebUiService(deps: {
           break;
         case "state":
           break;
+        case "discovery":
+          if (!server || !edge || !saved.binding) throw new LanError(409, "NOT_RUNNING");
+          discovery?.stop();
+          discovery = undefined;
+          if (action.enabled === true) {
+            discovery = discoverLan(saved.binding, notifyAdmin, () => {
+              discovery = undefined;
+              restoreError = "DISCOVERY_FAILED";
+              notifyAdmin();
+            });
+          }
+          restoreError = null;
+          notifyAdmin();
+          break;
         case "exportCa":
           if (!edge || !deps.exportCa) throw new LanError(409, "NOT_RUNNING");
           await deps.exportCa(edge.certificate.raw);
           break;
         case "start": {
           const port = Number.isInteger(action.port) && action.port > 0 && action.port < 65_536 ? action.port : DEFAULT_PORT;
-          await open({ address: action.address, port }, true);
+          const transport = action.transport === "http" ? "http" : "https";
+          await open({ address: action.address, port, transport }, true);
           break;
         }
         case "stop":

@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeE
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Socket } from "node:net";
 import type { LanDevice } from "@pi-desktop/shared";
+import { samePrivateSubnet } from "./discovery";
 import { LanError, type LanChange, type LanRequest } from "./ports";
 import { LABEL_MAX, MAX_DEVICES, type LanPairedDevice } from "./state";
 
@@ -21,7 +22,7 @@ const HEARTBEAT_MS = 25_000;
 const SESSION_COOKIE = "pi_lan";
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-type Device = LanPairedDevice & { streams: Set<ServerResponse>; idempotent: Map<string, Promise<unknown>> };
+type Device = LanPairedDevice & { peer?: string; streams: Set<ServerResponse>; idempotent: Map<string, Promise<unknown>> };
 
 const secret = () => randomBytes(32).toString("base64url");
 const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -93,16 +94,20 @@ export function createLanServer(options: {
   onChange?: () => void;
   now?: () => number;
   publicOrigin?: string;
+  temporaryLan?: { address: string; mask: string };
   pairings?: { devices: readonly LanPairedDevice[]; save: (devices: LanPairedDevice[]) => void };
 }) {
   const now = options.now ?? Date.now;
+  const temporary = options.temporaryLan;
+  const lifetime = temporary ? 8 * 60 * 60 : COOKIE_TTL_SECONDS;
+  const cookieName = temporary ? "pi_lan_temporary" : SESSION_COOKIE;
   let server: Server | null = null;
   let host = "";
   let grantTransport = false;
   let code: { value: string; expiresAt: number; attempts: number; mobileControl: boolean | "modes" } | null = null;
   const folderSigningKey = randomBytes(32);
   const devices = new Map<string, Device>();
-  for (const paired of options.pairings?.devices ?? []) {
+  for (const paired of temporary ? [] : options.pairings?.devices ?? []) {
     if (paired.expiresAt > now()) devices.set(paired.id, liveDevice(paired));
   }
   const sockets = new Set<Socket>();
@@ -112,11 +117,12 @@ export function createLanServer(options: {
   const changed = () => options.onChange?.();
 
   const deviceFor = (request: IncomingMessage): { device: Device; token: string } | null => {
-    const token = cookies(request).get(SESSION_COOKIE);
+    const token = cookies(request).get(cookieName);
     if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
     pruneExpired();
     const hash = tokenHash(token);
     for (const device of devices.values()) {
+      if (temporary && device.peer !== request.socket.remoteAddress) continue;
       if (sameSecret(device.tokenHash, hash)) return { device, token };
     }
     return null;
@@ -148,6 +154,7 @@ export function createLanServer(options: {
   }
 
   function saveDevices(next: Iterable<LanPairedDevice>) {
+    if (temporary) return;
     options.pairings?.save(Array.from(next, ({ id, label, lastActiveAt, tokenHash, expiresAt, lifetimeDays, mobileControl }) => (
       { id, label, lastActiveAt, tokenHash, expiresAt, lifetimeDays, ...(mobileControl ? { mobileControl } : {}) }
     )));
@@ -187,13 +194,14 @@ export function createLanServer(options: {
     const mobileControl = code.mobileControl;
     const device = liveDevice({
       ...(mobileControl ? { mobileControl } : {}),
-      lifetimeDays: 90, id: randomUUID(), label, lastActiveAt, tokenHash: tokenHash(token), expiresAt: lastActiveAt + COOKIE_TTL_SECONDS * 1000,
+      ...(temporary ? { peer: request.socket.remoteAddress } : { lifetimeDays: 90 as const }),
+      id: randomUUID(), label, lastActiveAt, tokenHash: tokenHash(token), expiresAt: lastActiveAt + lifetime * 1000,
     });
     saveDevices([...devices.values(), device]);
     code = null;
     devices.set(device.id, device);
     changed();
-    sendJson(response, 200, { state: "paired" }, { "Set-Cookie": cookie(SESSION_COOKIE, token, COOKIE_TTL_SECONDS) + (mobileControl || options.publicOrigin ? "; Secure" : "") });
+    sendJson(response, 200, { state: "paired" }, { "Set-Cookie": cookie(cookieName, token, lifetime) + (mobileControl || options.publicOrigin ? "; Secure" : "") });
   }
 
   function events(device: Device, request: IncomingMessage, response: ServerResponse, sessionFilter: string | null) {
@@ -235,12 +243,12 @@ export function createLanServer(options: {
     if (url.pathname === "/v1/me" && method === "GET") {
       // Prove possession before extending an unexpired legacy 30-day verifier.
       // Anchor at original issuance, never at activity or restart time.
-      if (!device.lifetimeDays) {
+      if (!temporary && !device.lifetimeDays) {
         const upgraded = { ...device, lifetimeDays: 90 as const, expiresAt: device.expiresAt + 60 * 86_400_000 };
         saveDevices(Array.from(devices.values(), (entry) => entry === device ? upgraded : entry));
         Object.assign(device, upgraded);
       }
-      response.setHeader("Set-Cookie", cookie(SESSION_COOKIE, token, Math.max(0, Math.floor((device.expiresAt - now()) / 1000))) + (options.publicOrigin || device.mobileControl ? "; Secure" : ""));
+      response.setHeader("Set-Cookie", cookie(cookieName, token, Math.max(0, Math.floor((device.expiresAt - now()) / 1000))) + (options.publicOrigin || device.mobileControl ? "; Secure" : ""));
       // Compatibility metadata for already-open browser tabs; not per-device grants.
       const access = { deviceId: device.id, projectScope: "all-local", temporary: true, chat: true, organize: true };
       return sendJson(response, 200, { csrf: csrfFor(token), access, allowAuto: device.mobileControl === "modes", label: device.label });
@@ -251,7 +259,7 @@ export function createLanServer(options: {
     }
     if (url.pathname === "/v1/logout" && method === "POST") {
       removeDevice(device);
-      return sendJson(response, 200, { ok: true }, { "Set-Cookie": cookie(SESSION_COOKIE, "", 0) + (options.publicOrigin ? "; Secure" : "") });
+      return sendJson(response, 200, { ok: true }, { "Set-Cookie": cookie(cookieName, "", 0) + (options.publicOrigin ? "; Secure" : "") });
     }
     if (method === "GET" && url.pathname === "/v1/events") return events(device, request, response, null);
     const sessionEvents = /^\/v1\/sessions\/([^/]+)\/events$/.exec(url.pathname);
@@ -295,6 +303,9 @@ export function createLanServer(options: {
   async function route(request: IncomingMessage, response: ServerResponse) {
     const url = new URL(request.url ?? "/", `http://${host || "localhost"}`);
     if (request.method !== "GET" && request.method !== "POST") throw new LanError(405, "METHOD_NOT_ALLOWED");
+    if (temporary && !samePrivateSubnet(request.socket.remoteAddress ?? "", temporary.address, temporary.mask)) {
+      throw new LanError(403, "FORBIDDEN");
+    }
     if (!sameOrigin(request)) throw new LanError(403, "FORBIDDEN_ORIGIN");
     if (request.method === "GET") {
       const asset = options.assets.get(url.pathname === "/" ? "/index.html" : url.pathname);
@@ -345,7 +356,7 @@ export function createLanServer(options: {
       const bound = next.address();
       const boundPort = typeof bound === "object" && bound ? bound.port : port;
       server = next;
-      grantTransport = address === "127.0.0.1" && (!options.publicOrigin || new URL(options.publicOrigin).protocol === "https:");
+      grantTransport = !temporary && address === "127.0.0.1" && (!options.publicOrigin || new URL(options.publicOrigin).protocol === "https:");
       host = options.publicOrigin ? new URL(options.publicOrigin).host : `${address}:${boundPort}`;
       unsubscribe = options.handler.subscribe((change) => void broadcast(change));
       heartbeat = setInterval(() => {

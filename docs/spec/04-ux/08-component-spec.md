@@ -3645,8 +3645,11 @@ reasoning-level control.
   unknown/custom models without an explicit override, disabled image input, and
   oversized images use the existing canonical `@<path>` file-tool fallback.
   There are no visual previews in MVP.
-- No voice-to-draft input. The opt-in Live Voice path below is separate from
-  the Composer draft and does not restore the hidden Dictation entry.
+- The microphone beside Send starts local dictation for local-tool capable
+  drafts. Confirm the one-time model download, then press the microphone
+  again. Stop appends editable text and keeps attachments. Cancel or Escape
+  discards it. Hide or change the draft to cancel. No automatic submit.
+  The Live Voice waveform remains a separate action.
 
 ### 11.7.1 Live Voice preparation, compact call bar, and details
 

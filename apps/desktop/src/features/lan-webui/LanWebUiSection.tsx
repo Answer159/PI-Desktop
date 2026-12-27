@@ -12,6 +12,8 @@ export function LanWebUiSection() {
   const { t, i18n } = useTranslation("lan");
   const { view, busy, error, loadFailed, run, refresh, clearError } = useLanWebUiAdmin();
   const [preferredAddress, setPreferredAddress] = useState("");
+  const [protocol, setProtocol] = useState<"http" | "https">();
+  const transport = protocol ?? view?.transport ?? "https";
   const [port, setPort] = useState(String(LAN_DEFAULT_PORT));
   const [portError, setPortError] = useState(false);
   const [pairing, setPairing] = useState<ReadonlySet<string> | null>(null);
@@ -24,14 +26,15 @@ export function LanWebUiSection() {
   const running = view?.running === true;
   const enabled = view?.enabled ?? running;
   const interfaces = view?.interfaces ?? [];
-  const selectedAddress = preferredAddress || view?.address;
+  const selectedAddress = interfaces.find(item => item.address === (preferredAddress || view?.address))?.address;
   const address = running ? view?.address
     : selectedAddress ? interfaces.find((entry) => entry.address === selectedAddress)?.address : interfaces[0]?.address;
   const localOnly = address === "127.0.0.1";
+  const temporary = !localOnly && (running ? view?.transport : transport) === "http";
   const paired = pairing && !busy && view?.code === null && view.devices.some((entry) => !pairing.has(entry.id));
 
   useEffect(() => {
-    if (view?.address) setPreferredAddress(view.address);
+    if (view?.address && view.interfaces.some(item => item.address === view.address)) setPreferredAddress(view.address);
     if (view?.port) setPort(String(view.port));
   }, [view?.address, view?.port]);
 
@@ -53,7 +56,7 @@ export function LanWebUiSection() {
     const parsed = Number(port);
     const invalid = !Number.isInteger(parsed) || parsed < 1024 || parsed > 65535;
     setPortError(invalid);
-    if (!invalid && address) void run({ kind: "start", address, port: parsed });
+    if (!invalid && address) void run({ kind: "start", address, port: parsed, transport: temporary ? "http" : "https" });
   };
   const toggle = () => {
     if (enabled) void run({ kind: "stop" });
@@ -69,9 +72,17 @@ export function LanWebUiSection() {
   return (
     <>
       <SettingsCard title={t("title")} caption={t("caption")}>
+        {!running && temporary && <p className="lan-address-hint">{t("httpHelp")}</p>}
+        {!running && !localOnly && view && (
+          <SettingsRow title={t("transport")} description={temporary ? undefined : t("httpsHelp")}>
+            <SettingsMenuSelect label={t("transport")} value={transport} disabled={busy || enabled}
+              options={[{ id: "http", label: t("http") }, { id: "https", label: t("https") }]}
+              onChange={value => { setProtocol(value === "http" ? "http" : "https"); clearError(); }} />
+          </SettingsRow>
+        )}
         <SettingsRow
           title={t("enable")}
-          description={t("enableHelp")}
+          description={t(temporary ? "temporaryHelp" : "enableHelp")}
           detail={(
             <span className="lan-status" role="status">
               <span className={cx("settings-remote-host-pulse", running && !loadFailed && "is-online")} aria-hidden="true" />
@@ -92,7 +103,7 @@ export function LanWebUiSection() {
             <div className="lan-address-copy">
               <div className="lan-address-label">{t("address")}</div>
               <code className="lan-address-url">{view.origin}</code>
-              <div className="lan-address-hint">{t(localOnly ? "loopbackHint" : "addressHint")}</div>
+              <div className="lan-address-hint">{t(localOnly ? "loopbackHint" : temporary ? "httpHelp" : "addressHint")}</div>
             </div>
             <CopyButton text={view.origin} />
           </div>
@@ -129,6 +140,24 @@ export function LanWebUiSection() {
           </>
         ) : null}
 
+        {running && view?.directoryLink && (
+          <>
+            <SettingsRow nested title={t("discovery")} detail={t("discoveryHint")}>
+              <SettingsToggle label={t("discovery")} busy={busy} checked={!!view.nearby}
+                onChange={() => void run({ kind: "discovery", enabled: !view.nearby })} />
+            </SettingsRow>
+            {view.nearby && (
+              <div className="lan-address-hint" role="status">
+                {t(view.nearby.length ? "nearby" : "searching")}
+                {view.nearby.map(url => (
+                  <SettingsRow nested key={url} title={url}>
+                    <CopyButton text={url} />
+                  </SettingsRow>
+                ))}
+              </div>
+            )}
+          </>
+        )}
         {running && view?.caFingerprint && (
           <SettingsRow nested title={t("certificate")} description={t("certificateHelp")}>
             <Button disabled={busy} size="sm" onClick={() => void run({ kind: "exportCa" })}>{t("exportCa")}</Button>
@@ -137,7 +166,7 @@ export function LanWebUiSection() {
         {running && view?.caFingerprint && (
           <code className="lan-address-url">SHA-256 · {view.caFingerprint}</code>
         )}
-        {running && !localOnly ? <p className="lan-address-hint">{t("networkHint")}</p> : null}
+        {running && !localOnly && !temporary ? <p className="lan-address-hint">{t("networkHint")}</p> : null}
         {!pairing && (portErrorText || errorText) ? (
           <p id={portErrorId} className="lan-error" role="alert">{portErrorText || errorText}</p>
         ) : null}
@@ -154,8 +183,8 @@ export function LanWebUiSection() {
               clearError();
               restoreAddFocus.current = true;
               setPairing(new Set(view.devices.map((entry) => entry.id)));
-              pairingGrant.current = grant;
-              void run({ kind: "issueCode", grant });
+              pairingGrant.current = temporary ? "standard" : grant;
+              void run({ kind: "issueCode", grant: pairingGrant.current });
               setGrant("standard");
             }}>
               <IconPlus size={14} aria-hidden="true" />
@@ -163,11 +192,11 @@ export function LanWebUiSection() {
             </Button>
           )}
         >
-          <SettingsRow nested title={t("grantTitle")} description={t("grantHelp")}>
+          {temporary ? <p className="lan-address-hint">{t("httpGrant")}</p> : <SettingsRow nested title={t("grantTitle")} description={t("grantHelp")}>
             <SettingsMenuSelect label={t("grantTitle")} value={grant} disabled={busy || !!pairing}
               options={(["standard", "controls", "modes"] as const).map(id => ({ id, label: t(id) }))}
               onChange={id => setGrant(id === "modes" || id === "controls" ? id : "standard")} />
-          </SettingsRow>
+          </SettingsRow>}
           {view.devices.length ? (
             <ul className="lan-devices" role="list" aria-label={t("devices")}>
               {view.devices.map((entry) => (
@@ -195,6 +224,7 @@ export function LanWebUiSection() {
       {pairing && !paired && view?.origin ? (
         <LanPairDialog
           origin={view.origin}
+          temporary={temporary}
           directoryLink={view.directoryLink ?? null}
           code={view.code}
           busy={busy}

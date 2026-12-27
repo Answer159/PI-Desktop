@@ -45,6 +45,6 @@ declare module "@huggingface/hub" {
     path: string;
     requestInit?: RequestInit;
   }
-  function downloadFile(options: DownloadFileOptions): Promise<Response | null>;
+  function downloadFile(options: DownloadFileOptions): Promise<Blob | Response | null>;
   export { downloadFile };
 }

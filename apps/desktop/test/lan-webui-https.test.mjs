@@ -35,6 +35,72 @@ test("directory link contains only public metadata and survives interface change
   for (const address of ["127.0.0.1", "8.8.8.8", "172.32.0.1", "192.168.1.1/path", "10.00.0.1", "::1"]) assert.throws(() => contact(address));
 });
 
+test("temporary HTTP on a private interface needs no CA and cannot reuse or persist authority", async t => {
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  const nic = Object.values(networkInterfaces()).flat().find(ip => ip?.family === "IPv4" && !ip.internal && /^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(ip.address));
+  if (!nic) return t.skip("requires a private network interface");
+  const dir = await tempDataDir(t);
+  const { address } = nic;
+  const reserve = createServer().listen(0, address);
+  await once(reserve, "listening");
+  const port = reserve.address().port;
+  await new Promise(resolve => reserve.close(resolve));
+  const { desktop } = await import("./helpers/lan-webui-fixture.mjs");
+  const { createLanWebUiService } = await import("../electron/main/lan-webui/service.ts");
+  const fixture = desktop();
+  const create = () => createLanWebUiService({ workspace: fixture.workspaceDeps, dataDir: dir,
+    assets: () => new Map(), sendToRenderer() {}, log() {} });
+  let service = create();
+  t.after(async () => { await service.dispose(); fixture.workspace.dispose(); });
+  assert.equal((await service.admin({ kind: "state" })).transport, "http");
+  const start = { kind: "start", transport: "http", address, port };
+  const { origin, caFingerprint, directoryLink, enabled } = await service.admin(start);
+  assert.equal(origin, `http://${address}:${port}`);
+  assert.equal(enabled, true);
+  assert.equal(caFingerprint, undefined);
+  assert.equal(directoryLink, null);
+  for (const grant of ["modes", "controls"]) {
+    assert.equal((await service.admin({ kind: "issueCode", grant })).error, "FORBIDDEN");
+  }
+  let { code } = await service.admin({ kind: "issueCode" });
+  const pair = (source = origin) => fetch(origin + "/pair", { method: "POST",
+    headers: { "Content-Type": "application/json", Origin: source, Connection: "close" }, body: JSON.stringify({ code: code.value }) });
+  assert.equal((await pair("http://other.example")).status, 403);
+  const res = await pair();
+  assert.equal(res.status, 200);
+  assert.equal((await pair()).status, 403);
+  const cookie = res.headers.get("set-cookie");
+  assert.match(cookie, /^pi_lan_temporary=.*HttpOnly; SameSite=Strict; Max-Age=28800$/);
+  const headers = { Cookie: cookie.split(";")[0], Connection: "close" };
+  const me = () => fetch(origin + "/v1/me", { headers });
+  const identity = await me();
+  assert.equal(identity.status, 200);
+  assert.equal((await identity.json()).allowAuto, false);
+  assert.equal((await fetch(origin + "/v1/directories", { headers })).status, 403);
+  assert.equal((await fetch(origin + "/v1/logout", { method: "POST", headers })).status, 403);
+  const saved = JSON.parse(await readFile(join(dir, "lan-webui.json"), "utf8"));
+  assert.deepEqual(saved.devices, []);
+  assert.equal(saved.enabled, false);
+  await service.dispose();
+  service = create();
+  assert.equal((await service.admin({ kind: "state" })).origin, null);
+  assert.equal((await service.admin(start)).origin, origin);
+  assert.equal((await me()).status, 401);
+  code = (await service.admin({ kind: "issueCode" })).code;
+  const fresh = await pair();
+  assert.equal(fresh.status, 200);
+  headers.Cookie = fresh.headers.get("set-cookie").split(";")[0];
+  now += 7 * 60 * 60 * 1000;
+  const renewal = await me();
+  assert.equal(renewal.status, 200);
+  assert.match(renewal.headers.get("set-cookie"), /Max-Age=3600$/);
+  now += 60 * 60 * 1000;
+  assert.equal((await me()).status, 401);
+  await service.admin({ kind: "stop" });
+  await assert.rejects(me());
+});
+
 test("bundled HTTPS edge forwards traffic and releases only its own listener", {
   skip: process.platform !== "win32" || !process.env.PI_TEST_CADDY_RESOURCES,
 }, async (t) => {

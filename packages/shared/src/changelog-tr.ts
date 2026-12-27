@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.24.28",
+    date: "2026-12-27",
+    highlights: [
+      "Güvenilir yerel ağda sertifika yüklemeden geçici HTTP ve QR koduyla telefonunuzu eşleştirin. Uzak bağlantılar otomatik olarak yeniden kurulur.",
+      "Giriş alanının yanındaki mikrofonla düzenlenebilir bir taslak yazdırın. İlk model indirmesinden sonra konuşma cihazda metne dönüştürülür.",
+    ],
+  },
+  {
     version: "0.24.27",
     date: "2026-12-25",
     highlights: [

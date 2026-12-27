@@ -10,17 +10,15 @@ async function invoke<T = unknown>(channel: string, ...args: unknown[]): Promise
   const bridge = window.piDesktop;
   if (!bridge) throw new Error("piDesktop bridge unavailable");
   const result = await bridge.invoke<T>(channel, ...args);
-  if (!(result as any).ok) {
-    throw new Error((result as any).message ?? "IPC call failed");
-  }
-  return (result as any).data;
+  if (!result.ok) throw new Error(result.error.code);
+  return result.data;
 }
 
 export const voiceIpc = {
   start: (settings?: Record<string, unknown>) =>
     invoke(IPC.invoke.voiceStart, settings),
 
-  stop: () => invoke(IPC.invoke.voiceStop),
+  stop: () => invoke<{ text: string }>(IPC.invoke.voiceStop),
 
   cancel: () => invoke(IPC.invoke.voiceCancel),
 
@@ -28,7 +26,7 @@ export const voiceIpc = {
 
   getDevices: () => invoke<unknown[]>(IPC.invoke.voiceGetDevices),
 
-  getModels: () => invoke<unknown[]>(IPC.invoke.voiceGetModels),
+  getModels: () => invoke<{ info: { id: string }; status: string }[]>(IPC.invoke.voiceGetModels),
 
   downloadModel: (modelId: string) =>
     invoke(IPC.invoke.voiceDownloadModel, { modelId }),

@@ -342,7 +342,19 @@ export function Composer({
     activeSessionId ? savedAgent(activeSessionId) : draftChoice(localWorkspacePath));
   const chatAgent = allowAgentPicker ? activeSession?.assistantLink?.agent ?? sessionAgent : "pi";
   const external = chatAgent !== "pi" ? chatAgent : undefined;
-  const sendBlocked = inputBlocked || (Boolean(revisionPlan || external === "claude") && isRunning);
+  const dictation = useVoiceInput({
+    draftKey: JSON.stringify([draftKey, workspacePath, variant, chatAgent]),
+    enabled: localToolsAllowed && !inputBlocked && !approvalPending,
+    preferences: settings?.voice,
+    onTranscriptionComplete: text => {
+      inputHistory.exitBrowsing();
+      invalidateComposerTransforms();
+      const current = readLiveDraft();
+      const next = current + (current && !/\s$/.test(current) ? " " : "") + text;
+      applyEditorDraft(next, fileReferencesRef.current, next.length);
+    },
+  });
+  const sendBlocked = dictation.active || inputBlocked || (Boolean(revisionPlan || external === "claude") && isRunning);
   // Only the builtin Plan negotiates a proposal; Goal runs as a staged mode.
   const planningLive =
     isRunning && planningState === "planning" && mode === "plan";
@@ -509,20 +521,6 @@ export function Composer({
     return submit(!revisionPlan && (steering || (external === "codex" && isRunning)));
   };
 
-  // Keep the legacy listener for already-started or IPC-owned Dictation, but
-  // the Composer no longer exposes a Dictation control or overlay.
-  useVoiceInput({
-    enabled: localToolsAllowed && import.meta.env.DEV && !!settings?.voice?.enabled,
-    onTranscriptionComplete: (text) => {
-      const current = readLiveDraft();
-      if (!current.trim()) {
-        applyEditorDraft(text, fileReferencesRef.current, text.length);
-      } else {
-        const next = current + " " + text;
-        applyEditorDraft(next, fileReferencesRef.current, next.length);
-      }
-    },
-  });
   const canDelegate = composerPermissionMode !== "read-only";
   const assistantHints = useAssistantHints(allowAgentPicker && canDelegate && !activeSession?.assistantLink ? chatAgent : undefined);
   const completions = useComposerCompletions({
@@ -665,6 +663,7 @@ export function Composer({
             }}
           />
           <ComposerToolbar
+            dictation={dictation}
             childSession={!!activeSession?.assistantLink}
             chatAgent={allowAgentPicker ? chatAgent : undefined}
             t={t}

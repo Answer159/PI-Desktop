@@ -19,6 +19,7 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import { catalogs, flattenCatalog } from "@pi-desktop/i18n";
 import { SystemSettings } from "./src/features/settings/pages/SystemSettings";
+import { pairingQr } from "./src/features/lan-webui/pairing-qr";
 import { lanEn, lanZh } from "./src/locales/lan";
 import "./src/styles/tokens.css";
 import "./src/styles/base.css";
@@ -69,11 +70,19 @@ window.piDesktop = {
           emit(); // Main can notify before the IPC reply arrives.
           return snapshot("PORT_IN_USE");
         }
+        if (action.transport === "http") {
+          Object.assign(view, { enabled: true, running: true, origin: "http://" + action.address + ":" + action.port,
+            address: action.address, port: action.port, directoryLink: null, error: null });
+          break;
+        }
         Object.assign(view, { enabled: true, running: true, address: action.address, port: action.port, directoryLink: "https://imixai.xyz/remote-computers#lan=" + encodeURIComponent(JSON.stringify({ v: 1, id: "50f74f23-1f3d-42ae-9434-02420a000001", name: "Desktop", url: "https://192.168.1.20:38180/" })), origin: "https://" + action.address + ":" + action.port, error: null });
+        break;
+      case "discovery":
+        view.nearby = action.enabled ? ["https://192.168.1.4:37180"] : undefined;
         break;
       case "issueCode":
         issueCount++;
-        view.code = { value: ["000012", "034209", "512309"][issueCount - 1], expiresAt: Date.now() + (issueCount === 1 ? -1000 : 300_000) };
+        view.code = { value: ["000012", "034209", "512309", "231093"][issueCount - 1], expiresAt: Date.now() + (issueCount === 1 ? -1000 : 300_000) };
         break;
       case "revoke":
         view.devices = view.devices.filter((item) => item.id !== action.id);
@@ -164,6 +173,11 @@ window.lanSettingsProbe = async () => {
   click(button(lanEn.copy));
   await wait(() => button(lanEn.copied), "clipboard feedback");
 
+  const discover = () => q('[role="switch"][aria-label="' + lanEn.discovery + '"]');
+  click(discover());
+  await wait(() => section().textContent.includes("https://192.168.1.4:37180"), "nearby address becomes available");
+  click(discover());
+  await wait(() => !section().textContent.includes("https://192.168.1.4:37180"), "disabling discovery clears addresses");
   click(button(lanEn.addDevice));
   await wait(() => title() === lanEn.pairTitle && dialog().textContent.includes(lanEn.codeExpired), "expired pairing code");
   check(fitsDialog(), "pairing fits a narrow dark window");
@@ -173,7 +187,12 @@ window.lanSettingsProbe = async () => {
   await wait(() => q(".lan-code")?.textContent === "034209" && q(".lan-pair-qr"), "replacement code and QR");
   const qr = q(".lan-pair-qr");
   const firstPath = q("path", qr)?.getAttribute("d");
+  check(firstPath === pairingQr(view.origin).path, "offline camera opens only the local HTTPS origin");
   check(firstPath && qr.getAttribute("aria-label") === lanEn.pairQrLabel && fitsDialog(), "scannable code fits the dark window");
+  click(button(lanEn.directoryQr, dialog()));
+  await wait(() => q(".lan-pair-qr path").getAttribute("d") === pairingQr(view.directoryLink).path, "directory QR stays available");
+  click(button(lanEn.pairQrLabel, dialog()));
+  await wait(() => q(".lan-pair-qr path").getAttribute("d") === firstPath, "return to offline QR");
   click(button(lanEn.copyCode, dialog()));
   await wait(() => button(lanEn.copied, dialog()), "code clipboard feedback");
   await wait(() => dialog().contains(document.activeElement), "focus in pair dialog");
@@ -207,6 +226,18 @@ window.lanSettingsProbe = async () => {
   await failRestore();
   click(toggle());
   await wait(() => toggle().getAttribute("aria-checked") === "false" && !button(lanEn.addDevice), "service stopped");
+  view.transport = "http";
+  emit();
+  await wait(() => section().textContent.includes(lanEn.httpHelp), "trusted Wi-Fi disclaimer before starting HTTP");
+  click(toggle());
+  await wait(() => button(lanEn.addDevice), "HTTP started");
+  click(button(lanEn.addDevice));
+  await wait(() => q(".lan-pair-qr path")?.getAttribute("d") === pairingQr("http://192.168.1.20:38180").path, "phone QR opens a private HTTP origin");
+  check(dialog().textContent.includes(lanEn.httpPairDescription) && !button(lanEn.directoryQr, dialog()) && !q(".lan-dialog input"), "temporary access does not advertise certificate setup or account imports");
+  press("Escape");
+  await wait(() => !dialog() && !toggle().disabled, "close HTTP dialog");
+  click(toggle());
+  await wait(() => !button(lanEn.addDevice), "HTTP stopped");
   await i18n.changeLanguage("zh-CN");
   await wait(() => q('[role="switch"][aria-label="允许局域网连接"]'), "Chinese LAN settings strings");
   rootNode.unmount();
@@ -268,11 +299,14 @@ app.whenReady().then(async () => {
 test("Desktop development Settings shows a code, registers the paired device directly, and removes it", electronTestOptions, async (t) => {
   assert.deepEqual(await runSettingsFixture(t, true), {
     writes: [
-      { kind: "start", address: "192.168.1.20", port: 38180 },
-      { kind: "start", address: "192.168.1.20", port: 38180 },
+      { kind: "start", address: "192.168.1.20", port: 38180, transport: "https" },
+      { kind: "start", address: "192.168.1.20", port: 38180, transport: "https" },
+      { kind: "discovery", enabled: true }, { kind: "discovery", enabled: false },
       { kind: "issueCode", grant: "standard" }, { kind: "issueCode", grant: "standard" }, { kind: "issueCode", grant: "standard" },
       { kind: "revoke", id: "device" },
-      { kind: "start", address: "192.168.1.20", port: 38180 }, { kind: "stop" },
+      { kind: "start", address: "192.168.1.20", port: 38180, transport: "https" }, { kind: "stop" },
+      { kind: "start", address: "192.168.1.20", port: 38180, transport: "http" },
+      { kind: "issueCode", grant: "standard" }, { kind: "stop" },
     ],
     copied: ["https://192.168.1.20:38180", "034209"],
     remainingListeners: 0,

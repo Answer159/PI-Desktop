@@ -2,13 +2,21 @@ import { ipcRenderer } from "electron";
 
 ipcRenderer.once("rtc", ({ ports: [port] }, { stun }) => {
   const peer = new RTCPeerConnection({ iceServers: stun ? [{ urls: stun }] : [] });
+  let grace;
+  let closed = false;
   const close = () => {
+    if (closed) return;
+    closed = true;
+    clearTimeout(timeout);
+    clearTimeout(grace);
     peer.close();
     port.postMessage({ closed: true });
   };
   const timeout = setTimeout(close, 20000);
   peer.onconnectionstatechange = () => {
-    if (["failed", "disconnected"].includes(peer.connectionState)) close();
+    clearTimeout(grace);
+    if (peer.connectionState === "failed") close();
+    if (peer.connectionState === "disconnected") grace = setTimeout(close, 1500);
   };
   peer.onicecandidate = ({ candidate }) => {
     if (candidate) port.postMessage({ signal: { candidate: candidate.toJSON() } });

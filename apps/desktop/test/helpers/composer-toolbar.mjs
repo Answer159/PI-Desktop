@@ -15,6 +15,7 @@ const unavailable = async () => ({
 
 export const TOOLBAR_PROPS = {
   t: (key) => key,
+  dictation: { enabled: true, phase: "idle", active: false, start: idle, cancel: noop, stop: idle },
   mode: "agent",
   planningLive: false,
   providerId: "provider-1",

@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.24.28",
+    date: "2026-12-27",
+    highlights: [
+      "在可信任的區域網路可暫時開啟 HTTP 連線，手機掃碼配對，無需安裝憑證。遠端連線中斷後會自動重連。",
+      "按一下輸入框旁的麥克風即可語音輸入。首次下載模型後，語音會在本機轉成可編輯的草稿。",
+    ],
+  },
+  {
     version: "0.24.27",
     date: "2026-12-25",
     highlights: [

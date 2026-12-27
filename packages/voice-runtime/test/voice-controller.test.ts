@@ -84,6 +84,36 @@ describe("VoiceController", () => {
     expect(controller.state.phase).toBe("listening");
   });
 
+  it("can dictate again after a result or transcription error", async () => {
+    await controller.start();
+    await controller.stop();
+    const phases: string[] = [];
+    controller.on("stateChange", state => phases.push(state.phase));
+    await controller.start();
+    expect(phases).not.toContain("idle");
+    engine.transcribe.mockRejectedValueOnce(new Error("failed"));
+    await expect(controller.stop()).rejects.toThrow("failed");
+    await controller.start();
+    expect(controller.state.phase).toBe("listening");
+  });
+
+  it("does not open the microphone after cancelling model preparation", async () => {
+    const start = controller.start();
+    controller.cancel();
+    await expect(start).rejects.toThrow();
+    expect(factory.create).not.toHaveBeenCalled();
+    expect(controller.state.phase).toBe("idle");
+  });
+
+  it("drops a late transcript after cancellation", async () => {
+    await controller.start();
+    const result = controller.stop();
+    await Promise.resolve();
+    controller.cancel();
+    await expect(result).rejects.toThrow();
+    expect(controller.state.phase).toBe("idle");
+  });
+
   it("cancel returns to idle", async () => {
     await controller.start();
     controller.cancel();

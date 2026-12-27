@@ -28,7 +28,7 @@ reopening it retains the web session until PI exits.
 
 ## Windows remote access update, December 2026
 
-For the Windows build with Caddy, a private IPv4 interface uses HTTPS.
+Windows x64 offers temporary HTTP and persistent HTTPS on a private IPv4 interface.
 Loopback is local only. The directory QR and link identify the computer
 and address without granting access. Pairing still requires a separate
 one-time code. Explain port reachability separately from certificate trust.
@@ -49,10 +49,28 @@ uploads after two idle minutes. A video message contains a JPEG preview
 and a session-bound handle for downloading the original on demand. The
 model receives a file reference, with no claim of native video decoding.
 
+### Device center and offline discovery
+
+Opening the dashboard without a device shows bound computers and the LAN
+address book together. An account QR selects the intended computer. The offline QR contains only the selected origin. Enter the one-time code
+separately. New profiles offer temporary HTTP first. Existing profiles keep
+HTTPS. Only HTTPS offers an online address-book QR and discovery.
+
+On an active private HTTPS listener, users may opt in to discovery until
+the listener stops. The desktop announces its service port to the selected
+LAN and lists nearby private endpoints. Verify the destination and certificate
+on the other computer before pairing. The selected account client can also
+see this computer's private HTTPS origin during a live connection. It never
+automatically visits or persists a discovered URL. No LAN credentials are
+sent over the account channel.
+
 ### Automatic routing for account-bound computers
 
-The web client can use the legacy command endpoint while negotiating a
-live relay. After authentication it can upgrade to a WebRTC data channel.
+The first read waits up to 650 ms for a live relay, falling back sooner if
+unavailable. A live connection shows application round-trip time. Brief
+disconnections get a 1.5 second grace period. New peers retry a failed
+direct path over the same live relay. The legacy command endpoint remains
+available while reconnecting. After authentication it can upgrade to a WebRTC data channel.
 The account socket stays connected for authorization and signalling.
 Lease loss closes its data channel. The next request uses an available
 route. Never replay a submitted mutation on another route. Session events
@@ -91,16 +109,17 @@ numbers refer to the [WebUI acceptance catalog](../06-delivery/e2e/live-and-remo
    port, and sees the exact origin after starting. Bind only the selected
    address; never fall back to a wildcard, another adapter, or public
    exposure. IPv6-only networks are outside this first release.
-2. **Transport decision (product owner, 2026-11-25): plain HTTP on the LAN; no
-   certificate or HTTPS validation in the MVP.** Traffic on the local network is
-   therefore not encrypted, and the settings copy says so. In place of TLS the
-   listener rejects any request whose `Host` is not the bound origin (DNS
-   rebinding) or whose `Origin` is foreign, requires a CSRF token on every
-   authenticated mutation, and serves a restrictive CSP. Adding HTTPS later must
-   not change the browser API.
+2. HTTP is for trusted private networks only. Bind to one selected IPv4
+   interface and check the socket peer against its private subnet. Allow
+   standard access only. Pairings are bound to the source IP, held in memory
+   for up to eight hours and revoked on shutdown. Never restart HTTP
+   automatically. Traffic, including the code and cookie, is unencrypted.
+   On Windows x64 the optional HTTPS listener supports persistent pairings,
+   discovery and elevated grants. HTTPS failures must never downgrade.
+   Both modes enforce Host, Origin, CSRF and content security policy.
 3. Once the listener is on, **Add device** shows the address and a copyable
    one-time 6-digit code. For a LAN address, Desktop generates a QR code locally.
-   Scanning opens the browser with the code prefilled, not submitted. The
+   Scanning opens the browser. Enter the code on the phone. The
    dialog discloses access to local and temporary conversations and supported changes. A valid
    code immediately issues the device cookie; no additional Desktop approval
    or permission configuration is required. No project data is sent before
@@ -116,8 +135,8 @@ numbers refer to the [WebUI acceptance catalog](../06-delivery/e2e/live-and-remo
 5. Minimizing or hiding Desktop does not stop the service. Phone backgrounding,
    Wi-Fi loss or closing a tab does not stop it. A browser cannot generate a
    pairing code or submit a tool or plan approval. Sleep makes Desktop
-   unreachable. Quitting Desktop closes the listener. On its next launch,
-   Desktop tries the last explicitly enabled address and port, and the same
+   unreachable. Quitting Desktop closes the listener. Temporary HTTP stays
+   off. For persistent HTTPS or loopback only, on its next launch Desktop tries the last explicitly enabled address and port, and the same
    browser can reconnect without a new code while its pairing is valid.
    An unavailable address or port leaves the listener down without changing
    the saved preference. Settings shows the cause and lets the user retry or
@@ -298,18 +317,14 @@ Session archive is **owner-only** in RACP. The LAN WebUI does not reuse RACP
 its organize operations against the current local catalog and only writes
 the same Desktop organization record the sidebar uses (§5).
 
-Use a Host-issued `HttpOnly`, host-only, `SameSite=Strict` cookie (no `Secure`
-flag because the MVP is HTTP), exact Host/Origin validation, and CSRF tokens
-for authenticated mutations. Both browser and server expire the pairing after
-30 days from redemption. Desktop stores a verifier of the random cookie, not
-its value, in a machine-local profile file with the listener preference and
-device metadata. Pairing codes, streams and in-flight request state are never
-persisted. An explicit disable, removal or sign-out is saved before it is
-acknowledged. Invalid saved state is not used to open the listener. No session
-credentials in URLs, local storage or logs. A QR may include the one-time
-code in a fragment; the browser removes it before sending requests, and
-submits it only in the pairing POST body. Serve assets locally
-under a restrictive CSP; never cache authenticated data (`no-store`). Logs
+Use a host-only HttpOnly SameSite=Strict cookie, exact Host/Origin validation
+and CSRF tokens for authenticated mutations. Temporary HTTP pairings expire
+after eight hours and carry no elevated grant. HTTPS pairings use Secure
+cookies and expire after 90 days. Persistent state contains only verifiers,
+device metadata and listener preferences. Never persist codes or in-flight
+requests. New QR codes contain only the address. Older clients may supply
+a code fragment, which the page removes before submitting the form.
+Serve assets locally under a restrictive CSP. Never cache authenticated data (`no-store`). Logs
 record only start/stop and failure codes, not prompts, history, codes or
 cookies. Bound request bodies (300 KiB), prompts (256 KiB), pages (50 items)
 and devices (16); never silently truncate input.
@@ -408,7 +423,7 @@ settings) and `apps/desktop/src/features/lan-webui/lan-catalog-sync.ts`
 
 | Area | Delivered | Not yet |
 |---|---|---|
-| W01 | Off by default; remembers opt-in, binding and unexpired pairings across launches; one-time-code pairing with copy and QR; explicit disable revokes access | HTTPS (deliberately deferred) |
+| W01 | Off by default; remembers opt-in, binding and unexpired pairings across launches; one-time-code pairing with copy and QR; explicit disable revokes access | Persistent pairing over private HTTP |
 | W02/W03 | Local projects and temporary conversations; search; archived filter; rename, pin, archive/restore with revision conflicts; new session in the explicit project; conversations of an archived project read-only until the project is restored | Reuse of an existing empty session |
 | W04 | Paged history; live assistant text; send; queue; cancel queued; stop the named turn; “waiting on Desktop” for approvals and input | Answering ordinary questions from the browser; model label is the raw model id |
 | W05 | Idempotency keys for every mutation; SSE change notices with refetch; reconnect banner | Cursor-based replay (refetch is used instead) |

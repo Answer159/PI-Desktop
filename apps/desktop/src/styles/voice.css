@@ -2,6 +2,20 @@
    aliases never existed in tokens.css, so each value below used to fall back
    to a hardcoded literal that no contributed theme could reach. */
 
+.dictation-controls,
+.dictation-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dictation-controls .dictation-stop {
+  width: auto;
+  color: var(--ds-error);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-xs);
+}
+
 .voice-mic-active {
   animation: voice-pulse 1.2s ease-in-out infinite;
 }

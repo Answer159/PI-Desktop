@@ -12,6 +12,8 @@ type Options = {
   dispatch(id: string, command: unknown, requireActive: () => void): Promise<unknown>;
   direct: typeof createDirectPeer;
   onClose(): void;
+  onWake?(): void;
+  lanOrigin?(): string | undefined;
 };
 
 function createPeer(options: Options, relay: (value: string) => void, disconnect: () => void) {
@@ -24,7 +26,9 @@ function createPeer(options: Options, relay: (value: string) => void, disconnect
   const stun = process.env.PI_DESKTOP_STUN_URL ?? "stun:stun.cloudflare.com:3478";
   const server = /^stun:[a-z0-9.-]+(:[0-9]+)?$/i.test(stun) ? stun : "";
   let direct: Awaited<ReturnType<typeof createDirectPeer>> | undefined;
-  let attempted = false;
+  let generation = 0;
+  let candidateGeneration = 0;
+  let lastOffer = -Infinity;
   let revision = 0;
   const handshake = setTimeout(disconnect, 10000);
   const unsubscribe = options.workspace.subscribe(({ sessionId }) => {
@@ -62,7 +66,7 @@ function createPeer(options: Options, relay: (value: string) => void, disconnect
       key = createHash("sha256").update(curve.computeSecret(Buffer.from(frame.slice(2), "base64"))).digest();
       clearTimeout(handshake);
       relay("K:" + pub.toString("base64"));
-      send({ ready: true, stun: server }, true);
+      send({ ready: true, stun: server, recover: true }, true);
       return;
     }
     const data = Buffer.from(frame, "base64");
@@ -74,21 +78,46 @@ function createPeer(options: Options, relay: (value: string) => void, disconnect
     highest = Math.max(highest, seq);
     seen.add(seq);
     for (const n of seen) if (n <= highest - 128) seen.delete(n);
+    if (Number.isSafeInteger(message.probe) && message.probe > 0) {
+      if (!await options.authorized()) throw new Error("Forbidden");
+      send({ echo: message.probe, lan: options.lanOrigin?.() });
+      return;
+    }
     if (message.signal && !viaDirect) {
-      if (!attempted && message.signal.description?.type === "offer") {
-        attempted = true;
+      // Older dashboards send a single unnumbered offer.
+      const next = message.signal.generation ?? 1;
+      if (!Number.isSafeInteger(next) || next < 1 || next < generation) return;
+      if (message.signal.description?.type === "offer") {
+        if (next === generation) return;
+        generation = next;
+        direct?.close();
+        direct = undefined;
+        if (candidateGeneration !== next) candidates.length = 0;
+        candidateGeneration = next;
+        if (performance.now() - lastOffer < 1000) {
+          send({ noDirect: true, generation }, true);
+          return;
+        }
+        lastOffer = performance.now();
         void options.direct(server, packet => {
-          if (packet.signal) send({ signal: packet.signal }, true);
+          if (closed || generation !== next) return;
+          if (packet.signal) send({ signal: { ...packet.signal, generation } }, true);
           if (packet.data) receive(packet.data, true);
         }).then(peer => {
-          if (closed) return peer.close();
+          if (closed || generation !== next) return peer.close();
           direct = peer;
           peer.signal(message.signal);
           for (const candidate of candidates.splice(0)) peer.signal(candidate);
-        }).catch(() => send({ noDirect: true }, true));
+        }).catch(() => {
+          if (generation === next) send({ noDirect: true, generation }, true);
+        });
       } else if (message.signal.candidate) {
-        if (direct) direct.signal(message.signal);
-        else if (candidates.length < 64) candidates.push(message.signal);
+        if (direct && next === generation) direct.signal(message.signal);
+        else if (next >= candidateGeneration) {
+          if (next !== candidateGeneration) candidates.length = 0;
+          candidateGeneration = next;
+          if (candidates.length < 64) candidates.push(message.signal);
+        }
       }
       return;
     }
@@ -147,6 +176,7 @@ export function openLiveLink(options: Options) {
   socket.on("error", () => socket.terminate());
   socket.on("message", raw => {
     const frame = raw.toString();
+    if (frame === "!") return options.onWake?.();
     if (frame.length === 37 && frame[0] === "-") return drop(frame.slice(1));
     if (frame.length === 37 && frame[0] === "+") {
       const id = frame.slice(1);

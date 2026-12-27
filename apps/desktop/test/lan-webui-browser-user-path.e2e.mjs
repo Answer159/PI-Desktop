@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -238,15 +238,15 @@ const journey = String.raw`(async () => {
   return JSON.stringify(result);
 })()`;
 
-async function runPhone(t, script, { scan = false, blockCookie = false, mobileControl = false, width = 390, prepare } = {}) {
+async function runPhone(t, script, { scan = false, blockCookie = false, mobileControl = false, width = 390, prepare, temporaryLan } = {}) {
   const { electronBinary } = resolveElectronBinary();
   const fake = desktop();
   prepare?.(fake);
-  const server = createLanServer({ handler: fake.workspace, assets: await assets() });
-  const { port } = await server.start("127.0.0.1", 0);
+  const server = createLanServer({ handler: fake.workspace, assets: await assets(), temporaryLan });
+  await server.start(temporaryLan?.address ?? "127.0.0.1", 0);
   server.issueCode(mobileControl);
   const code = server.code().value;
-  const origin = `http://127.0.0.1:${port}`;
+  const origin = server.origin();
   const entry = `${origin}/${scan ? `#pair=${code}` : ""}`;
   const temp = await mkdtemp(join(process.env.PI_SCRATCH_DIR ?? tmpdir(), "lan-webui-ui-"));
   t.after(async () => {
@@ -293,6 +293,26 @@ app.whenReady().then(async () => {
   assert.ok(line, stdout + stderr);
   return { result: JSON.parse(line.slice(7)), fake, server };
 }
+
+test("a private HTTP address opens in a mobile browser and accepts the separate pairing code", { timeout: 60_000 }, async t => {
+  const nic = Object.values(networkInterfaces()).flat().find(ip => ip?.family === "IPv4" && !ip.internal && /^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(ip.address));
+  if (!nic) return t.skip("requires a private network interface");
+  const { result } = await runPhone(t, String.raw`(async () => {
+    for (let i = 0; i < 300 && !document.querySelector("#pair-code"); i++) await new Promise(requestAnimationFrame);
+    const input = document.querySelector("#pair-code");
+    const empty = input.value === "" && location.hash === "" && location.search === "";
+    const warning = document.querySelector(".pair-hint").textContent.includes("HTTP");
+    input.value = window.__code;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.form.requestSubmit();
+    for (let i = 0; i < 300; i++) {
+      if (document.body.innerText.includes("Alpha")) return JSON.stringify({ empty, warning, protocol: location.protocol });
+      await new Promise(requestAnimationFrame);
+    }
+    throw Error("Project list unavailable");
+  })()`, { temporaryLan: { address: nic.address, mask: nic.netmask } });
+  assert.deepEqual(result, { empty: true, warning: true, protocol: "http:" });
+});
 
 test("a phone pairs with a formatted paste, uses projects and conversations, and signs out", { timeout: 60_000 }, async (t) => {
   const { result, fake, server } = await runPhone(t, journey);

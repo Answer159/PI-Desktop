@@ -7,6 +7,18 @@ import type { ModelInfo } from "./types.js";
  */
 const CATALOG: ModelInfo[] = [
   {
+    id: "whisper-small-q5",
+    name: "Whisper Small Q5",
+    description: "Multilingual offline dictation (transcribe.cpp GGUF)",
+    languages: ["zh", "en", "ja", "ko", "de", "fr", "es", "pt", "ru", "ar"],
+    sizeBytes: 193_749_056,
+    hfRepo: "ghostwriter-app/whisper-small-gguf",
+    hfFilename: "whisper-small-Q5_K_M.gguf",
+    sha256: "326cd00c3e7217c751667c7c1600eaf7e0de174e186ca2c16b4bf590251c3c3b",
+    supportsStreaming: false,
+    recommended: false,
+  },
+  {
     id: "whisper-large-v3-turbo",
     name: "Whisper Large V3 Turbo",
     description: "Fast and accurate multilingual model (Q8 quantized)",

@@ -26,6 +26,8 @@ import {
   IconStop,
   IconUndo2,
 } from "../../../components/icons";
+import { DictationControl } from "../../voice/DictationControl";
+import type { useVoiceInput } from "../../voice/useVoiceInput";
 import { LiveVoiceControls } from "../../voice/live/LiveVoiceControls";
 import { ComputerUseIndicator } from "../../computer-use/ComputerUseIndicator";
 import { ComposerModelPicker } from "./ComposerModelPicker";
@@ -36,6 +38,7 @@ type ContextUsage = Parameters<typeof ContextUsageInspector>[0];
 
 export type ComposerToolbarProps = {
   t: TFunction;
+  dictation: ReturnType<typeof useVoiceInput>;
   mode: Mode;
   chatAgent?: ChatAgent;
   childSession?: boolean;
@@ -82,6 +85,7 @@ export type ComposerToolbarProps = {
 
 /** Composer controls: mode, permission, model, plugin actions, and send/stop. */
 export function ComposerToolbar({
+  dictation,
   t,
   mode,
   chatAgent,
@@ -294,6 +298,7 @@ export function ComposerToolbar({
             <IconUndo2 size={15} aria-hidden="true" />
           </TooltipButton>
         ) : null}
+        {localToolsAllowed && <DictationControl voice={dictation} />}
         {runActive && !hasDraftContent ? (
           <TooltipButton
             type="button"

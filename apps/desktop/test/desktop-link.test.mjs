@@ -7,6 +7,18 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { desktop } from "./helpers/lan-webui-fixture.mjs";
 const { createDesktopLink } = await import("../electron/main/mixai/desktop-link.ts");
 
+test("LAN announcements can identify only a different private peer on the selected subnet", async () => {
+  const { nearbyOrigin } = await import("../electron/main/lan-webui/discovery.ts");
+  const parse = (packet, source = "192.168.1.10") => nearbyOrigin(packet, source, "192.168.1.5", "255.255.255.0");
+  assert.equal(parse("PI-LAN/1 37180"), "https://192.168.1.10:37180");
+  for (const packet of ["PI-LAN/1 0", "PI-LAN/1 99999", "PI-LAN/1 443/other", "PI-LAN/1 https://other", "unknown"]) {
+    assert.equal(parse(packet), undefined);
+  }
+  for (const source of ["192.168.1.5", "192.168.2.10", "127.0.0.1", "8.8.8.8", "printer.local"]) {
+    assert.equal(parse("PI-LAN/1 443", source), undefined);
+  }
+});
+
 // A one-pixel JPEG.
   const photo = "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==";
 

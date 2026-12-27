@@ -61,7 +61,9 @@
 - **Steps:** Open Voice settings and confirm only Live Voice controls are
   visible; legacy Dictation toggles, microphone selection and transcription
   model controls are absent. Confirm the enabled Composer shows one Live
-  preparation entry without a separate Work or old Dictation microphone button.
+  preparation entry and a separate local dictation microphone. Test fresh
+  download consent, progress, microphone denial, cancel, stop and retry.
+  Check text and attachments survive and switching chats discards late text.
   Bind/select a fixture account for each supported adapter profile. In Settings
   → Shortcuts, customize the Live Voice toggle and use it to start then end a
   fixture call. Cancel a pending startup
@@ -759,9 +761,19 @@ size, including on the Electron-equipped CI runner. Real-device steps remain
 Draft. Use an isolated Desktop profile, disposable devices and deterministic
 fixtures; do not use a user's running instance.
 
-Until real-device acceptance is complete, run these scenarios in a
-development build. In a release build, System settings omit the LAN WebUI
-card and the LAN admin channel is unavailable even with a saved LAN binding.
+On Windows x64 with WAN disconnected, start temporary HTTP on a private
+interface, scan the address QR in a phone browser and enter the code.
+Verify no account request, CA export, folder access or elevated grant.
+Check revocation, rejected replay, expiry and no listener after restart.
+Test the following persistent pairing and discovery flows in HTTPS mode.
+With WAN disconnected, scan the default LAN QR on a trusted client and
+verify the selected local origin opens without a dashboard request. Switch
+to the directory QR and verify neither QR contains the one-time code.
+Enable discovery on two private listeners, verify nearby addresses, then
+disable one and check expiry. Reject public or off-subnet hints. Check
+the account center shows only the selected computer's opted-in origin.
+Switch Wi-Fi during a running turn. Verify relay continuity, direct recovery,
+latency updates and no duplicate user message or approval.
 
 ### E2E-269: Enable, pair and shut down
 
@@ -769,7 +781,7 @@ card and the LAN admin channel is unavailable even with a saved LAN binding.
   on the selected private LAN. Repeat on iOS Safari and Android Chrome.
 - **Steps:** Start on a private interface. Open **Add device**, copy the address
   and code, then try pasting six digits with spaces or full-width digits. Scan
-  a fresh QR with the phone camera and submit the prefilled code. Open a project
+  a fresh QR with the phone camera and enter the code separately. Open a project
   and a temporary conversation; add project C on Desktop. Repeat with cookies
   blocked, wrong and expired codes, and rapid duplicate submit. Quit Desktop
   and launch it again; reopen the same address in the paired browser. Repeat
@@ -779,7 +791,8 @@ card and the LAN admin channel is unavailable even with a saved LAN binding.
   a valid code connects on one submit. The desktop lists the device without
   extra approval. A, B, C and temporary conversations are available. Invalid,
   expired or redeemed codes fail, and blocked cookies show a specific error.
-  Desktop restores the exact binding and unexpired pairings, not unused codes.
+  HTTPS restores the exact binding and unexpired pairings. Temporary HTTP
+  remains off with no pairings. Neither restores unused codes.
   A blocked bind does not fall back and can be retried or disabled. Explicit
   disable invalidates credentials, releases the port and stays off on relaunch.
 - **Acceptance:** A, E; W01, W06.

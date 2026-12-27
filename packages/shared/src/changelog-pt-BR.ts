@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.24.28",
+    date: "2026-12-27",
+    highlights: [
+      "Pareie o celular por QR code via HTTP temporário em uma rede local confiável, sem instalar certificados. A reconexão remota é automática.",
+      "Use o microfone ao lado do campo de texto para ditar um rascunho editável. Após o primeiro download do modelo, a transcrição é local.",
+    ],
+  },
+  {
     version: "0.24.27",
     date: "2026-12-25",
     highlights: [

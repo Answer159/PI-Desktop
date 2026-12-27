@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.24.28",
+    date: "2026-12-27",
+    highlights: [
+      "Pair your phone by QR code over temporary HTTP on a trusted LAN without installing a certificate. Remote sessions reconnect automatically.",
+      "Use the microphone beside the composer to dictate an editable draft. After the first model download, transcription runs locally.",
+    ],
+  },
+  {
     version: "0.24.27",
     date: "2026-12-25",
     highlights: [

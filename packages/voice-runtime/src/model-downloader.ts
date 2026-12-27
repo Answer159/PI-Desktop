@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { once } from "node:events";
 import { mkdir, rename, unlink } from "node:fs/promises";
 import path from "node:path";
 import type { ModelInfo } from "./types.js";
@@ -20,16 +22,21 @@ export async function* downloadModel(
   const targetPath = path.join(targetDir, info.hfFilename);
   const partPath = `${targetPath}.part`;
 
-  // Dynamic import of @huggingface/hub
-  const { downloadFile } = await import("@huggingface/hub");
-
-  const blob = await downloadFile({
-    repo: info.hfRepo,
-    path: info.hfFilename,
-  });
-
-  // In Node the hub SDK returns a Response-like object, not a Blob.
-  const response = blob as unknown as Response;
+  // Pinned public weights can stream over Desktop's proxy-aware fetch without
+  // a Hub token, a parallel Xet download or an in-memory copy of the model.
+  let response: Response;
+  if (info.sha256) {
+    response = await fetch(`https://huggingface.co/${info.hfRepo}/resolve/main/${info.hfFilename}`, {
+      credentials: "omit", signal,
+    });
+    if (!response.ok) throw new Error(`Model download failed (${response.status})`);
+  } else {
+    const { downloadFile } = await import("@huggingface/hub");
+    const file = await downloadFile({ repo: info.hfRepo, path: info.hfFilename });
+    if (!file) throw new Error("Model not found");
+    response = file instanceof Blob ? new Response(file.stream()) : file;
+  }
+  const digest = info.sha256 ? createHash("sha256") : null;
 
   if (!response || !response.body) {
     throw new Error(`Failed to download model: no response body`);
@@ -75,9 +82,10 @@ export async function* downloadModel(
       const { done, value } = await Promise.race([reader.read(), streamFailure]);
       if (done) break;
 
-      writer.write(Buffer.from(value));
+      digest?.update(value);
+      if (!writer.write(value)) await once(writer, "drain");
       received += value.byteLength;
-      yield contentLength > 0 ? received / contentLength : 0;
+      yield contentLength > 0 ? Math.min(0.99, received / contentLength) : 0;
     }
 
     await new Promise<void>((resolve, reject) => {
@@ -87,6 +95,10 @@ export async function* downloadModel(
     if (streamError) throw streamError;
 
     await writerClosed;
+    signal?.throwIfAborted();
+    if (digest && (received !== info.sizeBytes || digest.digest("hex") !== info.sha256)) {
+      throw new Error("Model verification failed");
+    }
     await rename(partPath, targetPath);
     yield 1;
   } catch (error) {

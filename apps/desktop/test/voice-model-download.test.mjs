@@ -55,6 +55,13 @@ async function consume(generator) {
   return last;
 }
 
+test("a model with the right length but wrong digest never reaches the cache", async t => {
+  const dir = await tmpDir(t);
+  t.mock.method(globalThis, "fetch", async () => new Response("123456789"));
+  await assert.rejects(consume(downloadModel({ ...MODEL, sha256: "0".repeat(64) }, dir)), /verification failed/);
+  assert.deepEqual(await readdir(dir), []);
+});
+
 test("a completed download lands at the final path with the .part file gone", async (t) => {
   const dir = await tmpDir(t);
   setBehavior(() => responseFrom([[1, 2, 3], [4, 5], [6, 7, 8, 9]]));

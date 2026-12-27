@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
+import { findModel } from "./model-catalog.js";
 import { PcmChunker } from "./pcm-chunker.js";
-import { convertFrames } from "./pcm-utils.js";
+import { computeRms, convertFrames } from "./pcm-utils.js";
 import { TranscriptionEngine } from "./transcription-engine.js";
 import type {
   AudioCapture,
@@ -34,6 +35,7 @@ export class VoiceController extends EventEmitter {
   private chunker: PcmChunker | null = null;
   private abort: AbortController | null = null;
   private startedAt = 0;
+  private limit?: ReturnType<typeof setTimeout>;
   private disposed = false;
 
   constructor(
@@ -49,7 +51,7 @@ export class VoiceController extends EventEmitter {
   }
 
   /** Pre-load the model for faster first recording. */
-  async prepare(): Promise<void> {
+  async prepare(signal?: AbortSignal): Promise<void> {
     if (this.disposed) return;
 
     const settings = this.getSettings();
@@ -61,8 +63,10 @@ export class VoiceController extends EventEmitter {
 
     try {
       await this.engine.modelManager.ensureLoaded(settings.modelId);
+      signal?.throwIfAborted();
       this.setState({ phase: "ready", durationSeconds: 0, volumeLevel: 0 });
     } catch (error) {
+      if (signal?.aborted) throw error;
       const message = error instanceof Error ? error.message : String(error);
       this.setState({ phase: "error", durationSeconds: 0, volumeLevel: 0, error: message });
       throw error;
@@ -74,18 +78,21 @@ export class VoiceController extends EventEmitter {
     if (this.disposed) throw new Error("Controller is disposed");
 
     const { phase } = this._state;
-    if (phase !== "idle" && phase !== "ready") {
+    // A new request already owns the microphone lease. An intermediate
+    // idle notification here would cancel the request and release its lease.
+    if (phase !== "idle" && phase !== "ready" && phase !== "done" && phase !== "error") {
       throw new Error(`Cannot start from phase: ${phase}`);
     }
 
     const settings = this.getSettings();
     if (!settings.modelId) throw new Error("No model selected");
 
-    this.abort = new AbortController();
+    const operation = this.abort = new AbortController();
 
     // Prepare model if not ready
     if (phase !== "ready") {
-      await this.prepare();
+      await this.prepare(operation.signal);
+      operation.signal.throwIfAborted();
     }
 
     this.setState({ phase: "starting", durationSeconds: 0, volumeLevel: 0 });
@@ -96,12 +103,11 @@ export class VoiceController extends EventEmitter {
         language: settings.languages[0] ?? "en",
         chineseVariant: settings.chineseVariant,
       };
-      this.stream = this.engine.createStream(transcribeOpts);
+      // Batch models should never acquire a native streaming session.
+      this.stream = findModel(settings.modelId)?.supportsStreaming ? this.engine.createStream(transcribeOpts) : null;
 
       // Set up PCM chunker for streaming
-      this.chunker = new PcmChunker((chunk) => {
-        this.stream?.feed(chunk);
-      });
+      this.chunker = this.stream ? new PcmChunker(chunk => this.stream?.feed(chunk)) : null;
 
       // Reset frame collection
       this.allFrames = [];
@@ -136,10 +142,20 @@ export class VoiceController extends EventEmitter {
         this.emit("volumeLevel", rms);
       });
 
-      await this.capture.start();
+      const capture = this.capture;
+      await capture.start();
+      if (operation.signal.aborted) {
+        capture.cancel();
+        operation.signal.throwIfAborted();
+      }
       this.startedAt = performance.now();
+      // Bound capture if the renderer stalls or disappears.
+      this.limit = setTimeout(() => this.cancel(), 125_000);
+      this.limit.unref?.();
       this.setState({ phase: "listening", durationSeconds: 0, volumeLevel: 0 });
     } catch (error) {
+      if (operation.signal.aborted) throw error;
+      this.stream?.cancel();
       this.cleanup();
       const message = error instanceof Error ? error.message : String(error);
       this.setState({ phase: "error", durationSeconds: 0, volumeLevel: 0, error: message });
@@ -154,6 +170,8 @@ export class VoiceController extends EventEmitter {
     }
 
     const settings = this.getSettings();
+    clearTimeout(this.limit);
+    const operation = this.abort!;
     const speechSeconds = (performance.now() - this.startedAt) / 1000;
 
     this.setState({ ...this._state, phase: "transcribing" });
@@ -164,6 +182,7 @@ export class VoiceController extends EventEmitter {
         await this.capture.stop();
       }
 
+      operation.signal.throwIfAborted();
       // Flush remaining chunks
       this.chunker?.flush();
 
@@ -183,6 +202,7 @@ export class VoiceController extends EventEmitter {
         text = await this.batchTranscribe(settings);
       }
 
+      operation.signal.throwIfAborted();
       const transcribeSeconds = (performance.now() - transcribeStart) / 1000;
 
       const result: VoiceResult = {
@@ -202,6 +222,7 @@ export class VoiceController extends EventEmitter {
       this.cleanup();
       return result;
     } catch (error) {
+      if (operation.signal.aborted) throw error;
       this.cleanup();
       const message = error instanceof Error ? error.message : String(error);
       this.setState({
@@ -240,6 +261,7 @@ export class VoiceController extends EventEmitter {
 
   private async batchTranscribe(settings: VoiceSettings): Promise<string> {
     const pcm = convertFrames(this.allFrames);
+    if (settings.modelId === "whisper-small-q5" && (pcm.length < 3200 || computeRms(pcm) < 0.0001)) return "";
     return this.engine.transcribe(
       pcm,
       {
@@ -251,6 +273,7 @@ export class VoiceController extends EventEmitter {
   }
 
   private cleanup(): void {
+    clearTimeout(this.limit);
     this.capture = null;
     this.stream = null;
     this.chunker = null;

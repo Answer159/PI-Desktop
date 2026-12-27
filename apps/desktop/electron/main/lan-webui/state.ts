@@ -7,7 +7,7 @@ import type { LanDevice } from "@pi-desktop/shared";
 export const MAX_DEVICES = 16;
 export const LABEL_MAX = 60;
 
-export type LanBinding = { address: string; port: number };
+export type LanBinding = { address: string; port: number; transport?: "http" | "https" };
 export type LanPairedDevice = LanDevice & { tokenHash: string; expiresAt: number; lifetimeDays?: 90; mobileControl?: true | "modes" };
 export type LanSavedState = {
   enabled: boolean;
@@ -24,10 +24,11 @@ const isSafeInteger = (value: unknown): value is number =>
 function parseBinding(value: unknown): LanBinding | null {
   if (value === null) return null;
   if (!isRecord(value) || typeof value.address !== "string" || !isIPv4(value.address)
+    || (value.transport !== undefined && value.transport !== "http" && value.transport !== "https")
     || !isSafeInteger(value.port) || value.port < 1 || value.port > 65_535) {
     throw new Error("Invalid saved LAN WebUI binding");
   }
-  return { address: value.address, port: value.port };
+  return { address: value.address, port: value.port, transport: value.transport ?? "https" };
 }
 
 function parseDevice(value: unknown): LanPairedDevice {
@@ -46,7 +47,7 @@ function decode(value: unknown): LanSavedState {
     throw new Error("Invalid saved LAN WebUI state");
   }
   const binding = parseBinding(value.binding);
-  if (!value.enabled) return { enabled: false, binding, devices: [] };
+  if (binding?.transport === "http" || !value.enabled) return { enabled: false, binding, devices: [] };
   if (!binding) throw new Error("Missing saved LAN WebUI binding");
   const devices = value.devices.map(parseDevice);
   if (new Set(devices.map(({ id }) => id)).size !== devices.length

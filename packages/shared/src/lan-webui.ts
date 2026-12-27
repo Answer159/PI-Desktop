@@ -94,7 +94,10 @@ export interface LanInterface {
 }
 export interface LanAdminView {
   cloud?: { ready: boolean; bound: boolean; online: boolean; mobileUrl?: string };
+  nearby?: string[];
   caFingerprint?: string;
+  /** Missing on older desktops. Existing bindings always retain HTTPS. */
+  transport?: "http" | "https";
   /** Saved preference; a failed bind can leave the service enabled but not running. */
   enabled: boolean;
   running: boolean;
@@ -109,10 +112,11 @@ export interface LanAdminView {
   error: string | null;
 }
 export type LanAdminAction =
+  | { kind: "discovery"; enabled: boolean }
   | { kind: "cloud"; enabled: boolean }
   | { kind: "state" | "stop" | "exportCa" }
   | { kind: "issueCode"; grant?: "standard" | "controls" | "modes" }
-  | { kind: "start"; address: string; port: number }
+  | { kind: "start"; address: string; port: number; transport?: "http" | "https" }
   | { kind: "revoke"; id: string }
   /** The renderer applied organization patches up to `seq`. */
   | { kind: "ack"; seq: number };

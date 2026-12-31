@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhTWEntries: ChangelogEntry[] = [
   {
+    version: "0.24.29",
+    date: "2027-01-01",
+    highlights: [
+      "在「設定 → 系統 → 連接手機」掃碼，PI 自動選擇連線方式，切換網路後自動重新連線。",
+      "手機任務看板分開顯示待核准和待回覆。傳送時若網路中斷，重新連線後會確認電腦是否收到訊息。",
+    ],
+  },
+  {
     version: "0.24.28",
     date: "2026-12-27",
     highlights: [

@@ -66,7 +66,7 @@ export function useLanWebUiAdmin() {
       setView(next);
       setLoadFailed(false);
       setError(next.error);
-      return next.error === null;
+      return next.error === null && (action.kind !== "cloud" || next.cloud?.bound === action.enabled);
     } catch {
       if (active.current && ticket === generation.current) setError("FAILED");
       return false;

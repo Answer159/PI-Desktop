@@ -12,6 +12,7 @@ export function LanWebUiSection() {
   const { t, i18n } = useTranslation("lan");
   const { view, busy, error, loadFailed, run, refresh, clearError } = useLanWebUiAdmin();
   const [preferredAddress, setPreferredAddress] = useState("");
+  const [expanded, setExpanded] = useState(false);
   const [protocol, setProtocol] = useState<"http" | "https">();
   const transport = protocol ?? view?.transport ?? "https";
   const [port, setPort] = useState(String(LAN_DEFAULT_PORT));
@@ -69,9 +70,20 @@ export function LanWebUiSection() {
   const status = loadFailed ? t("statusUnavailable") : !view ? t("statusLoading")
     : running ? t("statusOn", { count: view.devices.length }) : enabled ? t("statusNotRunning") : t("statusOff");
 
+  if (!enabled && !expanded && !loadFailed && !error) {
+    return (
+      <SettingsCard title={t("offlineTitle")} caption={t("offlineHelp")}>
+        <SettingsRow title={t("offlineOption")}>
+          <Button size="sm" aria-expanded={false} onClick={() => setExpanded(true)}>{t("offlineOpen")}</Button>
+        </SettingsRow>
+      </SettingsCard>
+    );
+  }
   return (
     <>
-      <SettingsCard title={t("title")} caption={t("caption")}>
+      <SettingsCard title={t("title")} caption={t("caption")} action={!enabled && !loadFailed && !error && (
+        <Button size="sm" variant="ghost" aria-expanded onClick={() => setExpanded(false)}>{t("close")}</Button>
+      )}>
         {!running && temporary && <p className="lan-address-hint">{t("httpHelp")}</p>}
         {!running && !localOnly && view && (
           <SettingsRow title={t("transport")} description={temporary ? undefined : t("httpsHelp")}>

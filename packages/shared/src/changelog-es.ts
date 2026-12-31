@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const esEntries: ChangelogEntry[] = [
   {
+    version: "0.24.29",
+    date: "2027-01-01",
+    highlights: [
+      "En Ajustes → Sistema → Conectar teléfono, escanea el código. PI elige la conexión y vuelve a conectarse al cambiar de red.",
+      "El tablero del teléfono separa las aprobaciones de las preguntas. Tras un corte se comprueba si el ordenador recibió el mensaje.",
+    ],
+  },
+  {
     version: "0.24.28",
     date: "2026-12-27",
     highlights: [

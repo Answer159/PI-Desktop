@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const enEntries: ChangelogEntry[] = [
   {
+    version: "0.24.29",
+    date: "2027-01-01",
+    highlights: [
+      "Open Settings → System → Connect phone and scan the code. PI chooses the connection and reconnects after network changes.",
+      "The phone task board separates approvals from questions. After a lost reply, the phone checks delivery before you send again.",
+    ],
+  },
+  {
     version: "0.24.28",
     date: "2026-12-27",
     highlights: [

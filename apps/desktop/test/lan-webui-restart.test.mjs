@@ -16,13 +16,13 @@ async function reserve(port = 0) {
   return { port: socket.address().port, close: () => new Promise((resolve) => socket.close(resolve)) };
 }
 
-async function setup(t, allowLan = true) {
+async function setup(t, allowLan = true, confirmMobileControl) {
   const reservation = await reserve();
   const { port } = reservation;
   await reservation.close();
   const dataDir = await mkdtemp(join(process.env.PI_SCRATCH_DIR ?? tmpdir(), "lan-restart-"));
   const fixture = desktop();
-  const launch = () => createLanWebUiService({ allowLan, workspace: fixture.workspaceDeps, dataDir, assets: () => new Map(), sendToRenderer: () => {}, log: () => {} });
+  const launch = () => createLanWebUiService({ allowLan, confirmMobileControl, workspace: fixture.workspaceDeps, dataDir, assets: () => new Map(), sendToRenderer: () => {}, log: () => {} });
   let service = launch();
   t.after(async () => {
     await service.dispose();
@@ -190,6 +190,16 @@ test("a live legacy cookie upgrades once, measured from its original issue date"
   await lan.restart();
   now = originalDeadline;
   assert.equal((await phone.request("GET", "/v1/me")).status, 401);
+});
+
+test("canceling Connect phone makes no binding and leaves offline access off", async (t) => {
+  let prompts = 0;
+  const companion = await setup(t, false, async () => { prompts++; return "cancel"; });
+  const result = await companion.admin({ kind: "cloud", enabled: true });
+  assert.equal(prompts, 1);
+  assert.equal(result.error, null);
+  assert.equal(result.cloud.bound, false);
+  assert.equal(result.origin, null);
 });
 
 test("packaged settings expose account binding while keeping the LAN listener disabled", async (t) => {

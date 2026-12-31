@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const zhCNEntries: ChangelogEntry[] = [
   {
+    version: "0.24.29",
+    date: "2027-01-01",
+    highlights: [
+      "在「设置 → 系统 → 连接手机」扫码，PI 自动选择连接方式，换网后自动重连。",
+      "手机任务看板区分待审批和待回复。发送途中断网，恢复连接后会核对电脑是否已收到消息。",
+    ],
+  },
+  {
     version: "0.24.28",
     date: "2026-12-27",
     highlights: [

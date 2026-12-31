@@ -66,7 +66,11 @@ test("account binding delivers only supported local conversations and forgets re
     {id:"projects",command:{op:"projects"}},
     {id:"unsafe",command:{op:"send",session:"s-a1",text:"unsafe",input:{images:["../../file"]}}},
     {id:"large",command:{op:"send",session:"s-a1",text:"large",input:{images:[photo.repeat(300)]}}},
-    {id:"chat",command:{op:"send",session:"s-a1",text:"Analyze the code",input:{images:[photo]}}},
+    {id:"chat",command:{op:"send",session:"s-a1",text:"Analyze the code",input:{images:[photo], clientMessageId:"f9dfe6c8-850b-4aac-9c65-23d284ee72f1"}}},
+    {id:"duplicate",command:{op:"send",session:"s-a1",text:"Analyze the code",input:{images:[photo], clientMessageId:"f9dfe6c8-850b-4aac-9c65-23d284ee72f1"}}},
+    {id:"changed",command:{op:"send",session:"s-a1",text:"Different instruction",input:{clientMessageId:"f9dfe6c8-850b-4aac-9c65-23d284ee72f1"}}},
+    {id:"receipt",command:{op:"conversation",session:"s-a1",input:{clientMessageId:"f9dfe6c8-850b-4aac-9c65-23d284ee72f1"}}},
+    {id:"unseen",command:{op:"conversation",session:"s-a1",input:{clientMessageId:"f9dfe6c8-850b-4aac-9c65-23d284ee72f2"}}},
     {id:"restricted",command:{op:"git_review",session:"s-a1"}},
     {id:"running",command:{op:"conversation",session:"s-a1"}},
     {id:"stale",command:{op:"interrupt",session:"s-a1",input:{turnId:"old-turn"}}},
@@ -116,6 +120,12 @@ test("account binding delivers only supported local conversations and forgets re
   assert.equal(replies.get("unsafe").error, "INVALID_ARGUMENT");
   assert.equal(replies.get("large").error, "INVALID_ARGUMENT");
   assert.equal(replies.get("chat").result.id,"turn-1");
+  assert.equal(replies.get("transcript").result.supportsReceipts, true);
+  assert.equal(replies.get("duplicate").result.id, "turn-1");
+  assert.equal(replies.get("changed").error, "CONFLICT");
+  assert.equal(replies.get("receipt").result.delivery, "accepted");
+  assert.equal(replies.get("unseen").result.delivery, "unknown");
+  assert.equal(replies.get("running").result.delivery, undefined);
   assert.equal(replies.get("restricted").error,"REBIND_REQUIRED");
   assert.equal(replies.get("running").result.activeTurnId, "run-turn-1");
   assert.equal(replies.get("stale").result.stopped, false);

@@ -1,16 +1,22 @@
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { access, constants, readdir, realpath, stat } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 import { hostname } from "node:os";
 import { MIXAI_ORIGIN } from "@pi-desktop/shared";
 import { createMixaiAccount } from "./account";
 import { createMixaiClient, object, positiveId } from "./client";
-import { LanError } from "../lan-webui/ports";
+import { LanError, type LanRequest } from "../lan-webui/ports";
 import type { LanHost, LanWorkspace } from "../lan-webui/workspace";
 
 const secretRef = "mixai:desktop-link:v1";
 type Binding = { id: string; secret: string; owner: number; browse?: boolean; workbench?: boolean; mobileControl?: boolean | "modes" };
 type Reply = { id: string; result?: unknown; error?: string };
+type Receipt = {
+  session: string;
+  fingerprint: string;
+  state: "received" | "accepted" | "unknown";
+  result?: unknown;
+};
 
 // Handles are authenticated by the local binding, so a browser cannot supply
 // arbitrary paths (including UNC/device names) instead of enumerated entries.
@@ -56,7 +62,7 @@ export async function desktopFolders(host: LanHost, binding: Pick<Binding, "brow
   return { items: paths.slice(start, end).map(path => ({ id: folderId(path, binding), title: basename(path) || path })), nextCursor: end < paths.length ? String(end) : null };
 }
 
-async function dispatch(host: LanHost, workspace: LanWorkspace, binding: Binding, id: string, raw: unknown, requireActive: () => void) {
+async function dispatch(host: LanHost, workspace: LanWorkspace, binding: Binding, receipts: Map<string, Receipt>, id: string, raw: unknown, requireActive: () => void) {
   const cmd = object(raw);
   const query = new URLSearchParams();
   query.set("usage", "0");
@@ -126,13 +132,48 @@ async function dispatch(host: LanHost, workspace: LanWorkspace, binding: Binding
       break;
     default: throw new LanError(400, "INVALID_OPERATION");
   }
-  const result = await workspace.handle({ path, method, query, body, deviceId: binding.id, mobileControl: binding.mobileControl === true || binding.mobileControl === "modes", modeControl: binding.mobileControl === "modes", desktopLink: true, requireActive }, id);
+  const messageId = (cmd.op === "send" || cmd.op === "conversation" || cmd.op === "enqueue") && cmd.input != null
+    ? object(cmd.input).clientMessageId : undefined;
+  if (messageId !== undefined && (typeof messageId !== "string" || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(messageId))) {
+    throw new LanError(400, "INVALID_ARGUMENT");
+  }
+  const request: LanRequest = { path, method, query, body, deviceId: binding.id, mobileControl: binding.mobileControl === true || binding.mobileControl === "modes", modeControl: binding.mobileControl === "modes", desktopLink: true, requireActive };
+  if (typeof messageId === "string" && cmd.op !== "conversation") {
+    requireActive();
+    const fingerprint = createHash("sha256").update(JSON.stringify([cmd.op, cmd.session, body])).digest("hex");
+    const prior = receipts.get(messageId);
+    if (prior) {
+      if (prior.fingerprint !== fingerprint) throw new LanError(409, "CONFLICT");
+      if (prior.state !== "accepted") throw new LanError(409, "CHECK_DELIVERY");
+      return prior.result;
+    }
+    // Keep only admission metadata. An ambiguous submission is never replayed.
+    if (receipts.size >= 256) {
+      const oldest = Array.from(receipts).find(([, item]) => item.state !== "received");
+      if (!oldest) throw new LanError(409, "BUSY");
+      receipts.delete(oldest[0]);
+    }
+    const receipt: Receipt = { session: String(cmd.session), fingerprint, state: "received" };
+    receipts.set(messageId, receipt);
+    try {
+      receipt.result = await workspace.handle(request, messageId);
+      receipt.state = "accepted";
+      return receipt.result;
+    } catch (error) {
+      receipt.state = "unknown";
+      throw error;
+    }
+  }
+  const result = await workspace.handle(request, id);
   if (cmd.op !== "conversation") return result;
+  const receipt = typeof messageId === "string" ? receipts.get(messageId) : undefined;
   const chat = object(result), messages = object(chat.messages);
   const items = Array.isArray(messages.items) ? messages.items.filter(item =>
     item && (item.role === "user" || item.role === "assistant") && typeof item.text === "string" && (item.text.trim() || item.images?.length || item.video)
   ) : [];
   return {
+    supportsReceipts: true,
+    ...(messageId ? { delivery: receipt && receipt.session === cmd.session ? receipt.state : "unknown" } : {}),
     ...(chat.review ? { review: chat.review } : {}),
     ...(chat.parentId ? { parentId: chat.parentId } : {}),
     ...(chat.children ? { children: chat.children } : {}),
@@ -143,6 +184,7 @@ async function dispatch(host: LanHost, workspace: LanWorkspace, binding: Binding
 
 export function createDesktopLink(getHost: () => LanHost | null, workspace: LanWorkspace, changed: () => void, lanOrigin?: () => string | undefined) {
   let binding: Binding | undefined;
+  const receipts = new Map<string, Receipt>();
   let initialized = false;
   let stopped = false;
   let generation = 0;
@@ -203,6 +245,7 @@ export function createDesktopLink(getHost: () => LanHost | null, workspace: LanW
       if (response.status === 401) {
         disconnect();
         await host.call("secrets.delete", { secretRef });
+        receipts.clear();
         binding = undefined; pending = undefined; status(false); changed(); return;
       }
       if (!response.ok) throw new Error("exchange unavailable");
@@ -219,7 +262,7 @@ export function createDesktopLink(getHost: () => LanHost | null, workspace: LanW
         const stop = openLiveLink({
           url, secret: current.secret, workspace, direct: createDirectPeer,
           authorized: async () => (await account(host).status()).user?.id === current.owner && valid(),
-          dispatch: (id, command, requireActive) => dispatch(host, workspace, current, id, command, () => {
+          dispatch: (id, command, requireActive) => dispatch(host, workspace, current, receipts, id, command, () => {
             requireActive();
             if (!valid()) throw new LanError(403, "FORBIDDEN");
           }),
@@ -251,7 +294,7 @@ export function createDesktopLink(getHost: () => LanHost | null, workspace: LanW
       if (typeof job.id !== "string") return;
       if ((await account(host).status()).user?.id !== current.owner || version !== generation || stopped) return;
       let reply: Reply;
-      try { reply = { id: job.id, result: await dispatch(host, workspace, current, job.id, job.command, () => {
+      try { reply = { id: job.id, result: await dispatch(host, workspace, current, receipts, job.id, job.command, () => {
         if (version !== generation || stopped || binding !== current) throw new LanError(403, "FORBIDDEN");
       }) }; }
       catch (error) { reply = { id: job.id, error: error instanceof LanError ? error.code : "FAILED" }; }
@@ -268,6 +311,7 @@ export function createDesktopLink(getHost: () => LanHost | null, workspace: LanW
     }
   }
   function reset() {
+    receipts.clear();
     disconnect();
     generation++; clearTimeout(timer); active?.abort(); pending = undefined; status(false);
   }

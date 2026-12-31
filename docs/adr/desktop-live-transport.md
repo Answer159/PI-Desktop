@@ -1,6 +1,14 @@
-# Authenticated remote desktop transport
+# ADR desktop-live-transport — Authenticated remote desktop transport
+
+## Status
 
 Accepted for the Windows candidate on 2026-12-16.
+
+## Context
+
+Phones need timely progress and approval updates across different networks.
+Users should be able to switch networks without manually selecting a route
+or authorizing a second execution of an interrupted command.
 
 ## Decision
 
@@ -44,6 +52,29 @@ multicast group 239.255.71.80:37181 with TTL 1. Derive addresses from
 same-subnet private IPv4 senders, cap the list at 32 and expire stale entries.
 Discovery confers no trust. The normal HTTPS and one-time code remain
 mandatory. Disable announcements when the listener stops or discovery fails.
+
+## Activity and delivery after reconnect
+
+The account link sends a coalesced activity hint without a session ID or
+content, after checking session visibility and account ownership. Clients
+read the authorized board again and retain foreground polling for older
+hosts. A new online event may replace an incomplete handshake. An active
+peer keeps its existing recovery and revocation rules.
+
+When a conversation advertises receipt support, a phone may attach a UUID
+to a send or enqueue command. The host keeps at most 256 receipts in memory
+per binding. An identical accepted request can return its original result.
+Conflicting payloads and pending or ambiguous attempts never cause a second
+dispatch. Only a permitted read of the original session can check delivery.
+Receipt data expires on eviction, process exit, or binding reset. An unknown
+result requires manual review. No transport retries a mutation automatically.
+A receipt confirms admission only, not completion of the AI task.
+
+## Consequences
+
+The foreground board can refresh without polling every conversation.
+After a restart the phone may still need the user to inspect history
+because admission receipts are volatile.
 
 ## Validation and references
 

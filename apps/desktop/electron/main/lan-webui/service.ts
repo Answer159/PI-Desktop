@@ -44,7 +44,7 @@ export function listLanInterfaces(source = networkInterfaces()): LanInterface[] 
 export function createLanWebUiService(deps: {
   allowLan?: boolean | "loopback";
   exportCa?(der: Buffer): Promise<void>;
-  confirmMobileControl?(lan: boolean): Promise<boolean | "modes">;
+  confirmMobileControl?(lan: boolean): Promise<boolean | "modes" | "cancel">;
   workspace: Omit<LanWorkspaceDeps, "organization" | "notifyDesktop">;
   dataDir: string;
   assets: () => ReadonlyMap<string, LanAsset>;
@@ -193,9 +193,12 @@ export function createLanWebUiService(deps: {
         throw new LanError(403, "FORBIDDEN");
       }
       switch (action?.kind) {
-        case "cloud":
-          await cloud.set(action.enabled === true, action.enabled === true && !cloud.view().bound && (await deps.confirmMobileControl?.(false) ?? false));
+        case "cloud": {
+          const enabled = action.enabled === true;
+          const grant = enabled && !cloud.view().bound && (await deps.confirmMobileControl?.(false) ?? false);
+          if (grant !== "cancel") await cloud.set(enabled, grant);
           break;
+        }
         case "state":
           break;
         case "discovery":

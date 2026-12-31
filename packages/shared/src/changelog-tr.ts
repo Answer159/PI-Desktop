@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const trEntries: ChangelogEntry[] = [
   {
+    version: "0.24.29",
+    date: "2027-01-01",
+    highlights: [
+      "Ayarlar → Sistem → Telefonu bağla bölümündeki kodu tarayın. PI bağlantıyı seçer ve ağ değiştiğinde yeniden bağlanır.",
+      "Telefondaki görev panosu onayları ve soruları ayrı gösterir. Kesinti sonrası bilgisayarın mesajı alıp almadığı kontrol edilir.",
+    ],
+  },
+  {
     version: "0.24.28",
     date: "2026-12-27",
     highlights: [

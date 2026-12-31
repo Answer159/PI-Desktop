@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const deEntries: ChangelogEntry[] = [
   {
+    version: "0.24.29",
+    date: "2027-01-01",
+    highlights: [
+      "Unter Einstellungen → System → Telefon verbinden den Code scannen. PI wählt die Verbindung und stellt sie nach einem Netzwechsel wieder her.",
+      "Auf dem Handy werden Freigaben und Rückfragen getrennt angezeigt. Nach einer Unterbrechung prüft PI den Empfang der Nachricht.",
+    ],
+  },
+  {
     version: "0.24.28",
     date: "2026-12-27",
     highlights: [

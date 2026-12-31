@@ -1,4 +1,15 @@
-# Access local project conversations through the MixAI account
+# ADR mixai-account-remote-computers — Access local project conversations through the MixAI account
+
+## Status
+
+Accepted
+
+## Context
+
+A phone can be on a different network from the desktop that owns the project.
+The user needs access without configuring a public listener or port forwarding.
+
+## Decision
 
 Desktop users can explicitly bind a computer in System settings. A signed-in phone browser selects that computer in the web playground. The desktop makes outbound HTTPS requests to the configured MixAI origin, so the phone and computer can use different networks.
 
@@ -6,7 +17,13 @@ The server scopes enrollment, discovery, conversation commands and revocation to
 
 The service can read relayed prompts and conversation results. It holds one outstanding command per device in the database so separate API instances can handle the browser and desktop requests. The browser request removes the row on completion or disconnect. Exchanges sweep expired rows after a server interruption. A claim is conditional and a claimed command is never redelivered. A timed-out phone submission can already have started a turn, so the phone refreshes the conversation before the user decides whether to resend.
 
-The desktop accepts project listing, session listing and creation, conversation reads, and user messages. Each goes through the existing local-project eligibility and remote agent permission checks. Tool approvals stay on Desktop. The account binding is independent of the LAN listener and its pairing codes.
+The desktop accepts project listing, session listing and creation, conversation reads, and user messages. Each goes through the existing local-project eligibility and remote agent permission checks. Standard access leaves approvals on Desktop. A mobile control grant allows specific reviews under the [account policy](../spec/01-product/03-lan-webui-mvp.md#linked-mixai-account-interactions).
+
+## Consequences
+
+The account binding is independent of the LAN listener and its pairing codes.
+The [live transport](desktop-live-transport.md) adds a direct route and
+delivery checks while preserving the same authorization boundary.
 
 ## Remote workspace regression scenarios (2026-12-16)
 

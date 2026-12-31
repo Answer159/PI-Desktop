@@ -35,7 +35,7 @@ let launches = 0;
 const copied = [];
 const view = {
   enabled: false, running: false, origin: null, address: null, port: null, code: null, devices: [], error: null,
-  cloud: { bound: true, ready: true, online: true, mobileUrl: "https://imixai.xyz/remote-computers?device=desktop" },
+  cloud: { bound: false, ready: true, online: false },
   interfaces: [{ address: "192.168.1.20", name: "Wi-Fi" }],
 };
 let stateReads = 0;
@@ -64,6 +64,10 @@ window.piDesktop = {
     }
     writes.push(action);
     switch (action.kind) {
+      case "cloud":
+        view.cloud = { bound: action.enabled, ready: true, online: false,
+          mobileUrl: action.enabled ? "https://imixai.xyz/remote-computers?device=desktop" : undefined };
+        break;
       case "start":
         if (startFails) {
           startFails = false;
@@ -141,20 +145,31 @@ function fitsDialog() {
 window.lanSettingsProbe = async () => {
   if (!import.meta.env.DEV) {
     await wait(() => q(".settings-card-block"), "System settings");
-    await wait(() => section() && toggle(), "release settings offer the opt-in LAN listener");
+    await wait(() => button("Connect phone") && !button("Connect phone").disabled, "guided phone entry");
+    check(!field() && !toggle(), "network settings are hidden on first use");
     click(button("Open remote computers"));
     await wait(() => launches === 1, "launch without binding this computer");
-    await wait(() => button(lanEn.phoneScan), "bound phone entry");
-    click(button(lanEn.phoneScan));
+    check(writes.length === 0, "opening the controller never binds this device");
+    click(button("Connect phone"));
     await wait(() => q("#phone-connect-title") && q(".lan-pair-qr"), "show phone QR without the LAN listener");
+    check(writes.length === 1 && writes[0].kind === "cloud" && writes[0].enabled, "bind once without changing LAN settings");
+    check(dialog().textContent.includes(lanEn.cloudOffline), "waiting for computer connection");
+    view.cloud.online = true;
+    emit();
+    await wait(() => dialog().textContent.includes(lanEn.cloudOnline), "QR reflects connection changes");
     click(button(lanEn.copy));
     await wait(() => copied.includes(view.cloud.mobileUrl), "copy only device selection URL");
-    check(writes.length === 0, "opening the controller never binds this device");
+    press("Escape");
+    await wait(() => !dialog(), "close phone QR");
+    click(button("Offline connection"));
+    await wait(() => section() && toggle() && field(), "advanced settings are available on demand");
     rootNode.unmount();
     return { visible: true };
   }
   await wait(() => button(lanEn.retry, section()), "state error and Retry");
   click(button(lanEn.retry, section()));
+  await wait(() => button("Offline connection"), "offline option");
+  click(button("Offline connection"));
   await wait(() => toggle() && !toggle().disabled, "initial state");
   check(toggle().getAttribute("aria-checked") === "false" && !button(lanEn.addDevice), "service starts off");
 

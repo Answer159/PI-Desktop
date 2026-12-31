@@ -51,8 +51,12 @@ model receives a file reference, with no claim of native video decoding.
 
 ### Device center and offline discovery
 
-Opening the dashboard without a device shows bound computers and the LAN
-address book together. An account QR selects the intended computer. The offline QR contains only the selected origin. Enter the one-time code
+In Settings → System, Connect phone asks for the account grant before
+displaying the QR code. Cancel leaves the computer unbound. Reopening
+the code does not change the grant or start a LAN listener. The device
+center shows account computers, scanning and paste first. The address
+book and private interface settings are under Offline connection.
+An account QR selects the intended computer. The offline QR contains only the selected origin. Enter the one-time code
 separately. New profiles offer temporary HTTP first. Existing profiles keep
 HTTPS. Only HTTPS offers an online address-book QR and discovery.
 
@@ -76,6 +80,10 @@ Lease loss closes its data channel. The next request uses an available
 route. Never replay a submitted mutation on another route. Session events
 publish the authorized assistant preview and trigger a history refresh at
 turn boundaries. Stop identifies both the local session and exact turn.
+The phone board separates approvals and questions, and links to the exact
+project and task, including delegated sessions. Recheck live authority on
+each decision. When delivery is uncertain, preserve the draft and query
+the original session for a receipt. Never resubmit on the user's behalf.
 The standalone LAN WebUI and pairing directory remain independent.
 See [account-bound live transport](../../adr/desktop-live-transport.md).
 

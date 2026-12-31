@@ -749,6 +749,22 @@ editing/Browser/editor detection. No model, user profile or external SSH server
 participates. Real SSH transport and native Windows/Linux behavior require
 their separate platform acceptance.
 
+## Connect phone and account task board
+
+1. Use an isolated profile. Cancel the system grant and check that no account
+   binding or offline listener was created. Connect again, grant mobile
+   controls and check the QR and copy action identify the same computer.
+2. Sign into the same account on a phone. Open the board and select a
+   delegated task. A question and a tool approval have distinct badges.
+   Revoke a grant or change the request before confirmation. No stale
+   decision may reach the agent.
+3. Drop a live connection during a send, reconnect and verify only one
+   submission. Check the draft after both accepted and unknown receipts.
+   Reopen the same task on another network without choosing a transport.
+4. On Android 17+, opening the device list must not request nearby access.
+   Decline it during live connection and verify relay operation. Check
+   offline setup separately on a trusted network.
+
 ## LAN WebUI MVP acceptance
 
 These scenarios qualify the [LAN companion](../../01-product/03-lan-webui-mvp.md),

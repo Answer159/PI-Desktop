@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const koEntries: ChangelogEntry[] = [
   {
+    version: "0.24.29",
+    date: "2027-01-01",
+    highlights: [
+      "설정 → 시스템 → 휴대폰 연결에서 코드를 스캔하세요. PI가 연결 방식을 선택하고 네트워크 변경 후 다시 연결합니다.",
+      "휴대폰 작업 보드에 승인 요청과 질문이 따로 표시됩니다. 연결이 끊기면 복구 후 컴퓨터의 메시지 수신 여부를 확인합니다.",
+    ],
+  },
+  {
     version: "0.24.28",
     date: "2026-12-27",
     highlights: [

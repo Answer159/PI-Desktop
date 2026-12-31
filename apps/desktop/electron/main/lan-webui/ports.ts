@@ -27,4 +27,4 @@ export interface LanRequest {
   directoryKey?: string;
 }
 
-export type LanChange = { sessionId?: string };
+export type LanChange = { sessionId?: string; activity?: boolean };

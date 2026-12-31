@@ -167,15 +167,17 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
   const admitting = new Map<string, number>();
   const listeners = new Set<(change: LanChange) => void>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  const activityChanges = new Set<string>();
 
   const emit = (change: LanChange) => {
     for (const listener of listeners) listener(change);
   };
-  const emitSoon = (sessionId: string) => {
+  const emitSoon = (sessionId: string, activity = true) => {
+    if (activity) activityChanges.add(sessionId);
     if (timers.has(sessionId)) return;
     timers.set(sessionId, setTimeout(() => {
       timers.delete(sessionId);
-      emit({ sessionId });
+      emit({ sessionId, activity: activityChanges.delete(sessionId) });
     }, 200));
   };
 
@@ -355,10 +357,16 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
     if (activity) {
       const agent = bridge();
       const tasks = items.flatMap(item => {
-        const status = agent.agentHost.pendingApprovals(item.id).some(a => a.sessionId === item.id) || agent.agentHost.pendingInputRequests(item.id).length ? "waiting"
+        const reason = agent.agentHost.pendingApprovals(item.id).some(a => a.sessionId === item.id) ? "approval"
+          : agent.agentHost.pendingInputRequests(item.id).some(q => q.input.sessionId === item.id) ? "input" : undefined;
+        const status = reason ? "waiting"
           : item.status === "running" ? "running" : agent.queue.list(item.id).length ? "queued"
           : failed.has(item.id) ? "failed" : undefined;
-        return status ? [{ id: item.id, title: item.title, projectLabel: item.projectLabel, updatedAt: item.updatedAt, status, projectId: item.projectId ?? LAN_TEMPORARY_PROJECT }] : [];
+        if (!status) return [];
+        const assistant = deps.assistantLink?.(item.id);
+        return [{ id: item.id, title: item.title, projectLabel: item.projectLabel, updatedAt: item.updatedAt, status,
+          ...(reason ? { reason } : {}), ...(assistant ? { agent: assistant.agent } : {}),
+          projectId: item.projectId ?? LAN_TEMPORARY_PROJECT }];
       });
       tasks.sort((a, b) => Number(a.status === "failed") - Number(b.status === "failed") || b.updatedAt.localeCompare(a.updatedAt));
       return page(tasks, query.get("cursor"));
@@ -911,7 +919,7 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
             values.some(v => typeof v !== "string" || !v.trim())))) throw new LanError(400, "INVALID_ARGUMENT");
         request.requireActive?.();
         await agent.respondInput(principal, { inputId: input.id, answers, context });
-        emit({ sessionId: id });
+        emit({ sessionId: id, activity: true });
         return { ok: true };
       }
       if (typeof approvalId !== "string" || Object.keys(body).length !== (decision === "approve" ? 3 : 2) ||
@@ -927,7 +935,7 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
       request.requireActive?.();
       const result = await agent.respondApproval(principal, { approvalId, decision, context, ...(decision === "approve" ? { permissionMode: "ask" } : {}) });
       if (result.alreadyResolved || result.status !== "resolved") throw new LanError(409, "CONFLICT");
-      emit({ sessionId: id });
+      emit({ sessionId: id, activity: true });
       return { ok: true };
     } finally { release(); }
   }
@@ -1081,14 +1089,17 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
         default:
           return;
       }
-      emitSoon(sessionId);
+      const activity = event.type === "agent_start" || event.type === "agent_end" || event.type === "error"
+        || event.type === "tool_permission_request" || event.type === "asktool_request" || event.type === "status";
+      emitSoon(sessionId, activity);
       const link = deps.assistantLink?.(sessionId);
-      if (link) emitSoon(link.parentId);
+      if (link) emitSoon(link.parentId, false);
     },
 
     dispose(): void {
       for (const timer of timers.values()) clearTimeout(timer);
       timers.clear();
+      activityChanges.clear();
       listeners.clear();
       videos?.dispose();
       live.clear();

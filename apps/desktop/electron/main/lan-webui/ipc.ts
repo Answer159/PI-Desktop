@@ -30,8 +30,8 @@ export function registerLanWebUiIpc(options: {
     async confirmMobileControl(lan) {
       const zh = app.getLocale().startsWith("zh");
       const { response } = await dialog.showMessageBox({
-        type: "question", defaultId: 0, cancelId: 0,
-        buttons: zh ? ["标准访问", "移动控制", "完整控制（含全自动）"] : ["Standard access", "Mobile controls", "Full control (includes Auto)"],
+        type: "question", defaultId: 0, cancelId: 3,
+        buttons: zh ? ["标准访问", "移动控制", "完整控制（含全自动）", "取消"] : ["Standard access", "Mobile controls", "Full control (includes Auto)", "Cancel"],
         message: zh ? (lan ? "允许配对设备做什么？" : "允许 MixAI 账号远程做什么？")
           : (lan ? "What can the paired device do?" : "What can your MixAI account do remotely?"),
         detail: zh
@@ -44,6 +44,7 @@ export function registerLanWebUiIpc(options: {
             "\nFull control also allows Auto without further prompts, sharing recent chat with Codex and Claude Code, using their credentials and quota, and approving commands and edits" +
             (lan ? "." : ", reviewing plans and Git diffs, and installing updates that restart PI."),
       });
+      if (response === 3) return "cancel";
       return response === 2 ? "modes" : response === 1;
     },
     workspace: options.workspace,

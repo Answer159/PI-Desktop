@@ -2,6 +2,14 @@ import type { ChangelogEntry } from "./changelog.js";
 
 export const ptBREntries: ChangelogEntry[] = [
   {
+    version: "0.24.29",
+    date: "2027-01-01",
+    highlights: [
+      "Em Configurações → Sistema → Conectar celular, escaneie o código. O PI escolhe a conexão e se reconecta ao trocar de rede.",
+      "O quadro de tarefas separa aprovações de perguntas. Após uma queda de conexão, o celular verifica se o computador recebeu a mensagem.",
+    ],
+  },
+  {
     version: "0.24.28",
     date: "2026-12-27",
     highlights: [

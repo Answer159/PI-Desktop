@@ -208,6 +208,11 @@ test("linked account reviews a plan and answers questions only in the active ses
   }, null);
   const chat = await send(null, {}, "");
   assert.equal(chat.waiting, "approval");
+  const task = async () => {
+    const page = await send({ action: "activity" }, { path: "/v1/workbench" });
+    return page.items.find(row => row.id === sessionId);
+  };
+  assert.equal((await task()).reason, "approval");
   assert.equal(chat.session.readOnly, true);
   assert.ok(chat.review);
   assert.equal((await send(null, { modeControl: false }, "")).review, undefined);
@@ -233,6 +238,7 @@ test("linked account reviews a plan and answers questions only in the active ses
   const input = { id: "q1", sessionId, questions };
   agent.pendingInputRequests = () => [{ input }];
   assert.equal((await send(null, {}, "")).waiting, "input");
+  assert.equal((await task()).reason, "input");
   assert.deepEqual((await send()).inputs, [{ id: input.id, questions }]);
   const answer = { inputId: "q1", answers: [["PDF"]] };
   await assert.rejects(send({ ...answer, answers: [] }));
@@ -247,6 +253,7 @@ test("linked account reviews a plan and answers questions only in the active ses
   };
   await send(answer);
   await assert.rejects(send(answer));
+  assert.equal((await task())?.reason, undefined);
 });
 
 test("account control previews the command and file target without unrelated arguments or credentials", async t => {

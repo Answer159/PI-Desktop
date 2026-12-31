@@ -7,7 +7,7 @@ import type { createDirectPeer } from "./desktop-rtc";
 type Options = {
   url: URL;
   secret: string;
-  workspace: Pick<LanWorkspace, "subscribe" | "livePreview">;
+  workspace: Pick<LanWorkspace, "subscribe" | "livePreview" | "mayReveal">;
   authorized(): Promise<boolean>;
   dispatch(id: string, command: unknown, requireActive: () => void): Promise<unknown>;
   direct: typeof createDirectPeer;
@@ -31,8 +31,24 @@ function createPeer(options: Options, relay: (value: string) => void, disconnect
   let lastOffer = -Infinity;
   let revision = 0;
   const handshake = setTimeout(disconnect, 10000);
-  const unsubscribe = options.workspace.subscribe(({ sessionId }) => {
-    if (!sessionId || sessionId !== session || closed) return;
+  let activityTimer: ReturnType<typeof setTimeout> | undefined;
+  const unsubscribe = options.workspace.subscribe(({ sessionId, activity }) => {
+    if (!sessionId || closed || !key) return;
+    // One content-free hint across sessions. The board always reads a fresh,
+    // permission-filtered snapshot, even when the phone has no open chat.
+    if (activity && !activityTimer) {
+      activityTimer = setTimeout(async () => {
+        activityTimer = undefined;
+        try {
+          if (closed || !await options.workspace.mayReveal(sessionId)) return;
+          if (!await options.authorized()) return disconnect();
+          if (!closed) send({ activity: true });
+        } catch {
+          disconnect();
+        }
+      }, 300);
+    }
+    if (sessionId !== session) return;
     const current = ++revision;
     void Promise.all([options.authorized(), options.workspace.livePreview(sessionId)]).then(([allowed, text]) => {
       if (!allowed) return disconnect();
@@ -145,6 +161,7 @@ function createPeer(options: Options, relay: (value: string) => void, disconnect
     close() {
       closed = true;
       clearTimeout(handshake);
+      clearTimeout(activityTimer);
       unsubscribe();
       direct?.close();
     },
